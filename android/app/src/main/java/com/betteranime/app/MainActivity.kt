@@ -10,10 +10,16 @@ import com.betteranime.app.ui.BetterAnimeApp
 import com.betteranime.app.ui.theme.BetterAnimeTheme
 
 class MainActivity : ComponentActivity() {
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        com.betteranime.app.data.ArtCache.onTrimMemory(level)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         com.betteranime.app.data.AppState.initialize(this)
         com.betteranime.app.data.HomeCatalog.warmUp(this)
+        com.betteranime.app.data.Ads.init(this)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)

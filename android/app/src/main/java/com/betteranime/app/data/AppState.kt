@@ -119,7 +119,8 @@ object AppState {
     /** Atualiza nome/VIP a partir do servidor. Se a conta foi apagada no painel, encerra a sessão. */
     suspend fun refreshProfile() {
         if (!signedIn) return
-        runCatching { applyProfile(Cloud.profile()) }.onFailure { if (it is Cloud.CloudError) logout() }
+        // Falha de rede ou erro temporário do servidor mantém o usuário logado; só sessão inválida desloga.
+        runCatching { applyProfile(Cloud.profile()) }.onFailure { if (it is Cloud.SessionInvalid) logout() }
     }
 
     fun login(name: String) { displayName = name.trim().take(40).ifBlank { "Visitante" }; signedIn = true; persist() }
@@ -128,7 +129,7 @@ object AppState {
         val n = displayName
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { Cloud.updateName(n) } }
     }
-    fun logout() { signedIn = false; vipUntil = null; email = ""; Cloud.clear(); persist() }
+    fun logout() { Ads.reset(); signedIn = false; vipUntil = null; email = ""; Cloud.clear(); persist() }
     fun updateSlideAutoPlay(value: Boolean) { slideAutoPlay = value; persist() }
     fun isFavorite(ref: CatalogRef) = favorites.any { it.path == ref.path }
     fun isCompleted(ref: CatalogRef) = completed.any { it.path == ref.path }

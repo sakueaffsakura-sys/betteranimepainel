@@ -110,9 +110,16 @@ object DetailSource {
 
     private fun cacheKey(hero: CatalogRef, season: Int) = "${hero.path}:$season"
 
+    // O JSON salvo só é reprocessado quando muda: telas e o player consultam o mesmo detalhe várias vezes.
+    private val parsed = android.util.LruCache<String, Pair<String, CatalogDetail>>(24)
+
     fun snapshot(context: Context, hero: CatalogRef, season: Int = 1): CatalogDetail? {
+        val key = cacheKey(hero, season) + "|" + hero.title
         val saved = context.getSharedPreferences("catalog_details_v29", 0).getString(cacheKey(hero, season), null)
-        saved?.let { parse(it, hero.title, season)?.let { detail -> return detail } }
+        if (saved != null) {
+            parsed.get(key)?.takeIf { it.first == saved }?.let { return it.second }
+            parse(saved, hero.title, season)?.let { detail -> parsed.put(key, saved to detail); return detail }
+        }
         if (season == 1) {
             val legacy = context.getSharedPreferences("catalog_details_v23", 0).getString(hero.path, null)
             legacy?.let { parse(it, hero.title, 1)?.let { detail -> return detail } }
@@ -152,7 +159,7 @@ object DetailSource {
             }
         }
         failures.remove(key)
-        val result = AnimeDetailApiSource.load(hero)
+        val result = AnimeDetailApiSource.load(hero, fresh = force)
         if (result.restricted) {
             failures[key] = result.error ?: "Classificação não permitida"
             // Uma classificação explicitamente incompatível nunca reutiliza dados antigos.

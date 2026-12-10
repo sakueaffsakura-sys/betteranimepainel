@@ -30,6 +30,12 @@ object ArtCache {
 
     fun peek(url: String): Bitmap? = memory.get(url)
 
+    /** Pressão de memória do sistema: libera metade (ou tudo, em segundo plano) do cache de imagens. */
+    fun onTrimMemory(level: Int) {
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) memory.trimToSize(memory.maxSize() / 2)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) memory.evictAll()
+    }
+
     /** Começa a baixar/decodificar as imagens em segundo plano, na ordem recebida. */
     fun prefetch(context: Context, urls: List<String>) {
         val app = context.applicationContext

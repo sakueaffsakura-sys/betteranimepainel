@@ -151,12 +151,17 @@ object HeroSource {
         return sample
     }
 
+    /** JPEG não tem transparência: RGB_565 usa metade da memória por imagem, sem diferença visível em capas. */
+    private fun BitmapFactory.Options.opaque(bounds: BitmapFactory.Options) {
+        if (bounds.outMimeType == "image/jpeg") inPreferredConfig = Bitmap.Config.RGB_565
+    }
+
     internal fun decodeBytes(bytes: ByteArray): Bitmap? = runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
-            BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, bounds.outHeight) })
+            BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, bounds.outHeight); opaque(bounds) })
     }.getOrNull()
 
     internal fun decodeFile(path: String): Bitmap? = runCatching {
@@ -164,7 +169,7 @@ object HeroSource {
         BitmapFactory.decodeFile(path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         BitmapFactory.decodeFile(path,
-            BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, bounds.outHeight) })
+            BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, bounds.outHeight); opaque(bounds) })
     }.getOrNull()
 
     internal fun getBitmap(url: String): Bitmap? = getBytes(url)?.let { decodeBytes(it) }

@@ -37,9 +37,12 @@ fun CloudGate(content: @Composable () -> Unit) {
     var config by remember { mutableStateOf<Cloud.Config?>(null) }
     var dismissedOptional by rememberSaveable { mutableStateOf(false) }
 
+    val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(Unit) {
         while (true) {
-            runCatching { Cloud.config() }.onSuccess { config = it; Ads.configure(context, it) }
+            // Em segundo plano não consulta o servidor: economiza dados, bateria e requisições.
+            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))
+                runCatching { Cloud.config() }.onSuccess { if (it != config) config = it; Ads.configure(context, it) }
             delay(10 * 60_000L)
         }
     }
@@ -59,7 +62,10 @@ fun CloudGate(content: @Composable () -> Unit) {
             dismissButton = { TextButton(onClick = { dismissedOptional = true }) { Text("Depois") } }
         )
     }
-    if (AppState.signedIn) NotificationsDialog(context)
+    if (AppState.signedIn) {
+        LaunchedEffect(Cloud.userId) { Ads.appOpened() }
+        NotificationsDialog(context)
+    }
 }
 
 @Composable
@@ -67,8 +73,10 @@ private fun NotificationsDialog(context: Context) {
     val prefs = remember { context.getSharedPreferences("cloud_notices", Context.MODE_PRIVATE) }
     val key = "last_" + (Cloud.userId ?: "")
     val queue = remember { mutableStateListOf<Cloud.Notice>() }
+    val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(Cloud.userId) {
         while (true) {
+            if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) { delay(5_000L); continue }
             AppState.refreshProfile()
             val last = prefs.getLong(key, 0L)
             runCatching { Cloud.notificationsAfter(last) }.onSuccess { list ->

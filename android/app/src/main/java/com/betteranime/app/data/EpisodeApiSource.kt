@@ -89,7 +89,7 @@ internal object EpisodeApiSource {
             val now = System.currentTimeMillis()
             cache.entries.removeAll { now - it.value.timestamp >= TTL }
             if (force) cache.remove(key) else cache[key]?.let { return@withLock it.result }
-            val response = MetadataHttp.request(BASE + id + "?v=3")
+            val response = MetadataHttp.request(BASE + id + "?v=3", fresh = force)
             val raw = response.body ?: return@withLock EpisodeLookup(error = response.error ?: "API indisponível")
             val data = parse(raw, ref, id, season, number)
                 ?: return@withLock EpisodeLookup(error = "Formato ou identificação divergente", ageSeconds = response.ageSeconds)

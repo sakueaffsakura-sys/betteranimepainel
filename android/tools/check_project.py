@@ -317,3 +317,11 @@ assert "BuildConfig.VERSION_CODE" in gate and "updateRequired" in gate and "Upda
 assert "AppState.isVip" in (src / "java/com/betteranime/app/data/Ads.kt").read_text()
 assert "buildConfig = true" in (base / "app/build.gradle.kts").read_text() and "unity-ads" in (base / "app/build.gradle.kts").read_text()
 print("OK: V52 — painel Supabase: login, VIP, notificações, Unity Ads e atualização obrigatória.")
+
+# V53: navegação protegida, cache de rede e monitoramento de anúncios.
+nav_src = (src / "java/com/betteranime/app/ui/Navigation.kt").read_text()
+assert "fun back(from: Route? = null)" in nav_src and "GUARD_MS" in nav_src
+assert "inflight" in (src / "java/com/betteranime/app/data/MetadataHttp.kt").read_text()
+ads_src = (src / "java/com/betteranime/app/data/Ads.kt").read_text()
+assert '"abandoned"' in ads_src and "NET_CAPABILITY_VALIDATED" in ads_src
+print("OK: V53 — navegação protegida, cache de rede e monitoramento de anúncios.")

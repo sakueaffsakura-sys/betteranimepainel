@@ -17,8 +17,13 @@ data class PlaybackAvailability(val sources: List<AuthorizedMedia>, val verified
 object CatalogPlayback {
     private const val MAX_BYTES = 512 * 1024
 
-    private fun config(context: Context): JSONObject =
-        JSONObject(context.resources.openRawResource(R.raw.authorized_media).bufferedReader().use { it.readText() })
+    @Volatile private var cachedConfig: JSONObject? = null
+    private fun config(context: Context): JSONObject = cachedConfig
+        ?: JSONObject(context.resources.openRawResource(R.raw.authorized_media).bufferedReader().use { it.readText() }).also { cachedConfig = it }
+
+    // O diálogo de idioma e o player consultam o mesmo episódio em sequência: reaproveita por 60 s.
+    private const val INSPECT_TTL = 60_000L
+    private val recent = android.util.LruCache<String, Pair<Long, PlaybackAvailability>>(16)
 
     private fun parse(config: JSONObject, data: JSONObject, ref: CatalogRef, episode: Int, season: Int): List<AuthorizedMedia> {
         val hostArray = config.optJSONArray("authorizedHosts") ?: return emptyList()
@@ -46,6 +51,14 @@ object CatalogPlayback {
         inspect(context, ref, episode, season, episodeId, forceRefresh).sources
 
     suspend fun inspect(context: Context, ref: CatalogRef, episode: Int, season: Int = 1, episodeId: String? = null, forceRefresh: Boolean = false): PlaybackAvailability {
+        val memoKey = "${ref.path}:$season:$episode:$episodeId"
+        if (!forceRefresh) recent.get(memoKey)?.takeIf { System.currentTimeMillis() - it.first < INSPECT_TTL }?.let { return it.second }
+        return inspectUncached(context, ref, episode, season, episodeId, forceRefresh).also {
+            if (it.sources.isNotEmpty()) recent.put(memoKey, System.currentTimeMillis() to it) else recent.remove(memoKey)
+        }
+    }
+
+    private suspend fun inspectUncached(context: Context, ref: CatalogRef, episode: Int, season: Int, episodeId: String?, forceRefresh: Boolean): PlaybackAvailability {
         fun unavailable(issue: PlaybackIssue) = PlaybackAvailability(emptyList(), issue = issue)
         if (!HeroSource.validDetailPath(ref.path) || episode !in 1..10000 || season !in 1..100)
             return unavailable(PlaybackIssue.EPISODE_NOT_FOUND)

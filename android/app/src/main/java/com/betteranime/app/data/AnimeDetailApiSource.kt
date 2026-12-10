@@ -88,9 +88,9 @@ internal object AnimeDetailApiSource {
         }.getOrNull()
     }
 
-    suspend fun load(ref: CatalogRef): DetailApiResult {
+    suspend fun load(ref: CatalogRef, fresh: Boolean = false): DetailApiResult {
         if (!HeroSource.validDetailPath(ref.path)) return DetailApiResult(error = "Rota inválida")
-        val response = MetadataHttp.request(BASE + ref.path + "?v=3")
+        val response = MetadataHttp.request(BASE + ref.path + "?v=3", fresh = fresh)
         val raw = response.body ?: return DetailApiResult(error = response.error ?: "API indisponível")
         val hero = runCatching { JSONObject(raw).optJSONObject("data")?.optJSONObject("hero") }.getOrNull()
             ?: return DetailApiResult(error = "Resposta sem dados da obra")

@@ -34,10 +34,15 @@ import com.betteranime.app.ui.theme.BAColors
 import kotlinx.coroutines.launch
 
 @Composable
-fun BetterAnimeApp() = com.betteranime.app.ui.screens.CloudGate { BetterAnimeContent() }
+fun BetterAnimeApp() {
+    // A pilha fica acima do gate do painel: avisos, atualização de perfil ou configuração
+    // não recriam a navegação nem devolvem o usuário para a tela inicial.
+    val nav = remember { AppNavigator() }
+    com.betteranime.app.ui.screens.CloudGate { BetterAnimeContent(nav) }
+}
 
 @Composable
-private fun BetterAnimeContent() {
+private fun BetterAnimeContent(nav: AppNavigator) {
     var showSplash by rememberSaveable { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         if (showSplash) {
@@ -53,17 +58,24 @@ private fun BetterAnimeContent() {
         AuthFlow()
         return
     }
-    val nav = remember { AppNavigator() }
     val route = nav.current
+    val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    // Guarda rolagem/estado só das telas ainda na pilha; telas fechadas liberam a memória.
+    val kept = remember { mutableSetOf<String>() }
+    val stackKeys = nav.stack.map { it.toString() }.toSet()
+    LaunchedEffect(stackKeys) {
+        (kept - stackKeys).forEach { holder.removeState(it) }
+        kept.retainAll(stackKeys); kept.addAll(stackKeys)
+    }
 
     // O player ocupa uma raiz independente. O menu e a tela anterior saem da
     // composição durante a reprodução, sem offsets do drawer ao girar.
     val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
     LaunchedEffect(route) { if (route is Route.CatalogPlayer) com.betteranime.app.data.Ads.maybeShow(activity) }
     if (route is Route.CatalogPlayer) {
-        BackHandler(enabled = nav.canGoBack) { nav.back() }
+        BackHandler(enabled = nav.canGoBack) { nav.back(route) }
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
-            CatalogPlayerScreen(route.ref, route.episode, route.language, onBack = { nav.back() })
+            key(route) { CatalogPlayerScreen(route.ref, route.episode, route.language, onBack = { nav.back(route) }) }
         }
         return
     }
@@ -72,7 +84,7 @@ private fun BetterAnimeContent() {
     val scope = rememberCoroutineScope()
 
     BackHandler(enabled = drawerState.isOpen || nav.canGoBack) {
-        if (drawerState.isOpen) scope.launch { drawerState.close() } else nav.back()
+        if (drawerState.isOpen) scope.launch { drawerState.close() } else nav.back(route)
     }
 
     val openMenu: () -> Unit = { scope.launch { drawerState.open() } }
@@ -94,7 +106,7 @@ private fun BetterAnimeContent() {
         }
     ) {
         Box(Modifier.fillMaxSize().background(BAColors.Background)) {
-            when (route) {
+            holder.SaveableStateProvider(route.toString()) { key(route) { when (route) {
                 Route.Favorites -> LibraryScreen("Favoritos", AppState.favorites.toList(), openMenu, openSearch, openAnime)
                 Route.Completed -> LibraryScreen("Completos", AppState.completed.toList(), openMenu, openSearch, openAnime)
                 Route.Home -> HomeScreen(openMenu, openSearch, openAnime, resume, onPlay = { ref, episode, language -> nav.push(Route.CatalogPlayer(ref, episode, language)) })
@@ -103,12 +115,12 @@ private fun BetterAnimeContent() {
                 Route.Films -> AnimeListScreen(openMenu, openSearch, openAnime, films = true)
                 Route.Calendar -> CalendarScreen(openMenu, openSearch, onOpenRemote = { nav.push(Route.OnlineDetail(CatalogRef(it.title, it.path))) })
                 Route.History -> HistoryScreen(openMenu, openSearch, resume)
-                Route.Search -> SearchScreen(onBack = { nav.back() }, onOpenAnime = openAnime)
+                Route.Search -> SearchScreen(onBack = { nav.back(route) }, onOpenAnime = openAnime)
                 Route.Account -> AccountScreen(openMenu, openSearch)
                 Route.Settings -> SettingsScreen(openMenu, openSearch)
                 is Route.OnlineDetail -> OnlineDetailScreen(route.hero, onPlayer = { ep, language -> nav.push(Route.CatalogPlayer(route.hero, ep, language)) })
                 is Route.CatalogPlayer -> Unit // Tratado na raiz exclusiva acima.
-            }
+            } } }
         }
     }
 }

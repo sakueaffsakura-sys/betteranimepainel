@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -22,7 +23,9 @@ object Cloud {
         val unityGameId: String, val unityAdUnit: String, val unityTest: Boolean,
         val latestVersion: Int, val updateRequired: Boolean, val updateNotice: String, val apkUrl: String
     )
-    class CloudError(msg: String) : Exception(msg)
+    open class CloudError(msg: String, val status: Int = 0) : Exception(msg)
+    /** Sessão realmente inválida (conta apagada, refresh recusado). Só isso encerra o login. */
+    class SessionInvalid(msg: String) : CloudError(msg, 401)
 
     private lateinit var prefs: SharedPreferences
     private var access: String? = null
@@ -51,13 +54,16 @@ object Cloud {
         c.setRequestProperty("apikey", KEY)
         c.setRequestProperty("Authorization", "Bearer " + (if (auth) access ?: KEY else KEY))
         c.setRequestProperty("Content-Type", "application/json")
+        if (method == "POST" && path.startsWith("/rest/")) c.setRequestProperty("Prefer", "return=minimal")
         if (body != null) { c.doOutput = true; c.outputStream.use { it.write(body.toByteArray()) } }
         val code = c.responseCode
-        val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+        // Lê e fecha o stream sem disconnect(): a conexão TLS é reaproveitada na próxima chamada.
+        val text = try { (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty() }
+            catch (e: java.io.IOException) { c.disconnect(); throw e }
         if (code !in 200..299) {
             val o = runCatching { JSONObject(text) }.getOrNull()
             val raw = o?.optString("msg")?.ifBlank { null } ?: o?.optString("error_description")?.ifBlank { null } ?: o?.optString("message")?.ifBlank { null } ?: "Erro $code"
-            throw CloudError(translate(raw))
+            throw CloudError(translate(raw), code)
         }
         return text
     }
@@ -70,10 +76,20 @@ object Cloud {
         else -> m
     }
 
-    private suspend fun ensureToken() {
+    // Uma renovação por vez: duas renovações paralelas com o mesmo refresh token derrubariam a sessão.
+    private val refreshLock = kotlinx.coroutines.sync.Mutex()
+
+    private suspend fun ensureToken() = refreshLock.withLock { ensureTokenLocked() }
+
+    private fun ensureTokenLocked() {
         if (access != null && System.currentTimeMillis() < expiresAt) return
-        val r = refresh ?: throw CloudError("Sessão expirada.")
-        saveSession(JSONObject(http("POST", "/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", r).toString(), auth = false)))
+        val r = refresh ?: throw SessionInvalid("Sessão expirada.")
+        val o = try {
+            JSONObject(http("POST", "/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", r).toString(), auth = false))
+        } catch (e: CloudError) {
+            if (e.status in 400..401) throw SessionInvalid("Sessão expirada. Entre novamente.") else throw e
+        }
+        saveSession(o)
     }
 
     suspend fun signIn(email: String, password: String) = withContext(Dispatchers.IO) {
@@ -90,7 +106,7 @@ object Cloud {
     suspend fun profile(): Profile = withContext(Dispatchers.IO) {
         ensureToken()
         val arr = JSONArray(http("GET", "/rest/v1/profiles?select=id,name,email,validity&id=eq.$userId"))
-        if (arr.length() == 0) throw CloudError("Conta não encontrada.")
+        if (arr.length() == 0) throw SessionInvalid("Conta não encontrada.")
         val o = arr.getJSONObject(0)
         Profile(o.getString("id"), o.optString("name"), o.optString("email"),
             o.optString("validity").takeIf { it.isNotBlank() && it != "null" }?.let { parseTime(it) })
@@ -110,6 +126,12 @@ object Cloud {
         val o = JSONArray(http("GET", "/rest/v1/app_config?select=*&id=eq.1", auth = false)).getJSONObject(0)
         Config(o.optString("unity_game_id"), o.optString("unity_ad_unit"), o.optBoolean("unity_test_mode"),
             o.optInt("latest_version_code"), o.optBoolean("update_required"), o.optString("update_notice"), o.optString("apk_url"))
+    }
+
+    /** Envia eventos de anúncio em lote (JSON array). Retorna true se o servidor aceitou. */
+    suspend fun sendAdEvents(rows: JSONArray): Boolean = withContext(Dispatchers.IO) {
+        if (rows.length() == 0 || !hasSession) return@withContext true
+        runCatching { ensureToken(); http("POST", "/rest/v1/ad_events", rows.toString()); true }.getOrDefault(false)
     }
 
     private fun parseTime(s: String): Long? = runCatching { java.time.OffsetDateTime.parse(s.replace(" ", "T")).toInstant().toEpochMilli() }.getOrNull()

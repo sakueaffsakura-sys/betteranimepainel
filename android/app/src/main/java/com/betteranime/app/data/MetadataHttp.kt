@@ -3,6 +3,7 @@ package com.betteranime.app.data
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.atomic.AtomicLong
@@ -22,9 +23,31 @@ internal object MetadataHttp {
 
     suspend fun get(endpoint: String): String? = request(endpoint).body
 
-    suspend fun request(endpoint: String): Response = requests.withPermit {
-        if (System.currentTimeMillis() < limitedUntil.get()) Response(status = 429, error = "Limite temporário de solicitações (HTTP 429)")
-        else execute(endpoint)
+    // Respostas recentes em memória (só corpos pequenos) e pedidos idênticos simultâneos compartilhados:
+    // abrir o mesmo anime pela Home, pelo diálogo e pelo player gera uma única requisição.
+    private const val CACHE_TTL_MS = 90_000L
+    private const val CACHE_MAX_BODY = 768 * 1024
+    private val cache = android.util.LruCache<String, Pair<Long, Response>>(48)
+    private val inflight = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<Response>>()
+    private val shared = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
+    /** Remove o cache em memória de um endereço (usado em "tentar novamente"). */
+    fun invalidate(endpoint: String) { cache.remove(endpoint) }
+
+    suspend fun request(endpoint: String, fresh: Boolean = false): Response {
+        val now = System.currentTimeMillis()
+        if (!fresh) cache.get(endpoint)?.takeIf { now - it.first < CACHE_TTL_MS }?.let { return it.second }
+        if (now < limitedUntil.get()) return Response(status = 429, error = "Limite temporário de solicitações (HTTP 429)")
+        val job = inflight.computeIfAbsent(endpoint) {
+            shared.async {
+                try {
+                    requests.withPermit { execute(endpoint) }.also { r ->
+                        if (r.body != null && r.body.length <= CACHE_MAX_BODY) cache.put(endpoint, System.currentTimeMillis() to r)
+                    }
+                } finally { inflight.remove(endpoint) }
+            }
+        }
+        return job.await()
     }
 
     private suspend fun execute(endpoint: String): Response = withContext(Dispatchers.IO) {
@@ -33,6 +56,7 @@ internal object MetadataHttp {
             if (url.protocol != "https" || url.host != "api.animefire.one" ||
                 url.userInfo != null || url.port !in setOf(-1,443)) return@withContext Response(error = "Endereço inválido")
             val conn = url.openConnection() as HttpsURLConnection
+            var ok = false
             try {
                 conn.requestMethod = "GET"
                 conn.connectTimeout = 6500
@@ -40,7 +64,7 @@ internal object MetadataHttp {
                 conn.instanceFollowRedirects = false
                 conn.setRequestProperty("Accept", "application/json, text/plain")
                 conn.setRequestProperty("Accept-Language", "pt-BR,pt;q=0.9")
-                conn.setRequestProperty("User-Agent", "BetterAnime/51 (Android; +app)")
+                conn.setRequestProperty("User-Agent", "BetterAnime/52 (Android; +app)")
                 conn.useCaches = false
                 val status = conn.responseCode
                 if (status == 429) {
@@ -69,8 +93,12 @@ internal object MetadataHttp {
                     (value is org.json.JSONObject || value is org.json.JSONArray || value is Number) && parser.nextClean() == '\u0000'
                 }.getOrDefault(false)
                 if (!valid) return@withContext Response(status = status, error = "JSON inválido")
+                ok = true
                 Response(body, status, ageSeconds = conn.getHeaderField("Age")?.toLongOrNull()?.takeIf { it >= 0 })
-            } finally { conn.disconnect() }
+            } finally {
+                // Sem disconnect() no sucesso: o socket HTTPS volta ao pool e a próxima requisição não refaz o handshake TLS.
+                if (!ok) conn.disconnect()
+            }
         } catch (e: CancellationException) { throw e }
         catch (_: SocketTimeoutException) { Response(error = "Tempo de conexão esgotado") }
         catch (_: UnknownHostException) { Response(error = "Servidor não encontrado") }
