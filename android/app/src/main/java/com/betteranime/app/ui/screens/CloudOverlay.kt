@@ -1,0 +1,131 @@
+package com.betteranime.app.ui.screens
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
+import com.betteranime.app.BuildConfig
+import com.betteranime.app.R
+import com.betteranime.app.data.Ads
+import com.betteranime.app.data.AppState
+import com.betteranime.app.data.Cloud
+import kotlinx.coroutines.delay
+
+/** Lê a configuração do painel, aplica atualização obrigatória e mostra as notificações. */
+@Composable
+fun CloudGate(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    var config by remember { mutableStateOf<Cloud.Config?>(null) }
+    var dismissedOptional by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            runCatching { Cloud.config() }.onSuccess { config = it; Ads.configure(context, it) }
+            delay(10 * 60_000L)
+        }
+    }
+
+    val cfg = config
+    val outdated = cfg != null && cfg.latestVersion > BuildConfig.VERSION_CODE
+    if (outdated && cfg!!.updateRequired) { UpdateScreen(cfg, context); return }
+
+    content()
+
+    if (outdated && !dismissedOptional) {
+        AlertDialog(
+            onDismissRequest = { dismissedOptional = true },
+            title = { Text("Nova versão disponível") },
+            text = { Text(cfg!!.updateNotice.ifBlank { "Há uma atualização do Better Anime." }) },
+            confirmButton = { TextButton(onClick = { openApk(context, cfg!!.apkUrl) }) { Text("Baixar") } },
+            dismissButton = { TextButton(onClick = { dismissedOptional = true }) { Text("Depois") } }
+        )
+    }
+    if (AppState.signedIn) NotificationsDialog(context)
+}
+
+@Composable
+private fun NotificationsDialog(context: Context) {
+    val prefs = remember { context.getSharedPreferences("cloud_notices", Context.MODE_PRIVATE) }
+    val key = "last_" + (Cloud.userId ?: "")
+    val queue = remember { mutableStateListOf<Cloud.Notice>() }
+    LaunchedEffect(Cloud.userId) {
+        while (true) {
+            AppState.refreshProfile()
+            val last = prefs.getLong(key, 0L)
+            runCatching { Cloud.notificationsAfter(last) }.onSuccess { list ->
+                list.filter { n -> queue.none { it.id == n.id } }.forEach { queue.add(it) }
+            }
+            delay(60_000L)
+        }
+    }
+    val n = queue.firstOrNull() ?: return
+    val vip = n.kind == "vip"
+    val crown: (@Composable () -> Unit)? = if (vip) { { Text("👑", fontSize = 34.sp) } } else null
+    AlertDialog(
+        onDismissRequest = {},
+        icon = crown,
+        title = { Text(n.about, fontWeight = FontWeight.Bold, color = if (vip) Color(0xFFF5C542) else Color.Unspecified) },
+        text = { Text(n.message) },
+        confirmButton = {
+            TextButton(onClick = {
+                prefs.edit().putLong(key, maxOf(prefs.getLong(key, 0L), n.id)).apply()
+                queue.removeAt(0)
+            }) { Text("OK") }
+        },
+        properties = DialogProperties(dismissOnClickOutside = false)
+    )
+}
+
+@Composable
+private fun UpdateScreen(cfg: Cloud.Config, context: Context) {
+    Box(
+        Modifier.fillMaxSize().background(Color(0xFF302C47)).systemBarsPadding().padding(28.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Image(painterResource(R.drawable.logo_ba_light), "Better Anime", Modifier.fillMaxWidth(0.6f))
+            Spacer(Modifier.height(32.dp))
+            Text("Atualização obrigatória", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            Text(cfg.updateNotice.ifBlank { "Instale a nova versão para continuar usando o app." },
+                color = Color(0xFFD0D0DA), fontSize = 14.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(28.dp))
+            Box(
+                Modifier.fillMaxWidth().height(48.dp).background(
+                    Brush.verticalGradient(listOf(Color(0xFF2F3FF7), Color(0xFF4A6AD9))), RoundedCornerShape(10.dp)
+                ),
+                contentAlignment = Alignment.Center
+            ) {
+                TextButton(onClick = { openApk(context, cfg.apkUrl) }, modifier = Modifier.fillMaxSize()) {
+                    Text("Baixar atualização", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("Versão instalada: ${BuildConfig.VERSION_CODE} • nova: ${cfg.latestVersion}", color = Color(0xFF8A8AA0), fontSize = 12.sp)
+        }
+    }
+}
+
+private fun openApk(context: Context, url: String) {
+    if (!url.startsWith("https://")) return
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}

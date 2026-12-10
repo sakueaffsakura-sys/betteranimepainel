@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Baixar Better Anime</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,Segoe UI,Roboto,sans-serif;
+  background:radial-gradient(circle at 20% 10%,#3b2f6b 0,#1a1726 45%,#0d0f14 100%);color:#e7e9ee;padding:24px}
+.card{width:100%;max-width:420px;background:#161a22cc;border:1px solid #2a3040;border-radius:20px;padding:32px 26px;text-align:center;backdrop-filter:blur(6px)}
+h1{margin:0 0 6px;font-size:28px;background:linear-gradient(90deg,#ff4d6d,#7c5cff);-webkit-background-clip:text;color:transparent}
+.ver{color:#8a93a6;font-size:13px;margin-bottom:22px}
+.notice{background:#0f1218;border:1px solid #252b37;border-radius:12px;padding:14px;text-align:left;font-size:14px;line-height:1.5;white-space:pre-wrap;margin-bottom:22px}
+.notice b{display:block;color:#a995ff;font-size:12px;margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em}
+a.btn{display:block;background:linear-gradient(90deg,#ff4d6d,#7c5cff);color:#fff;text-decoration:none;font-weight:700;padding:15px;border-radius:12px;font-size:16px}
+a.btn.off{opacity:.4;pointer-events:none}
+.req{display:inline-block;background:#3a1a1f;color:#ff7b8a;border-radius:99px;padding:3px 10px;font-size:11px;font-weight:700;margin-bottom:12px}
+.help{color:#8a93a6;font-size:12px;margin-top:18px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Better Anime</h1>
+  <div class="ver" id="ver">Carregando…</div>
+  <div id="req" class="req" hidden>Atualização obrigatória</div>
+  <div class="notice" id="notice" hidden><b>Novidades</b><span id="nt"></span></div>
+  <a class="btn off" id="dl" href="#">Baixar APK</a>
+  <p class="help">Depois de baixar, abra o arquivo e permita "instalar apps desconhecidos" se o Android pedir.</p>
+</div>
+<script>
+fetch("https://rexhwwqjmblsmwfyfnwo.supabase.co/rest/v1/app_config?select=latest_version_code,update_notice,update_required,apk_url&id=eq.1",
+  { headers: { apikey: "sb_publishable_cSHuHcGW0-zy9Wl4rA-15A_Nq4pNTkG" } })
+  .then(r => r.json()).then(([c]) => {
+    if (!c || !c.apk_url) { document.getElementById("ver").textContent = "Nenhuma versão publicada ainda."; return; }
+    document.getElementById("ver").textContent = "Versão " + c.latest_version_code;
+    const dl = document.getElementById("dl"); dl.href = c.apk_url; dl.classList.remove("off");
+    if (c.update_notice) { document.getElementById("nt").textContent = c.update_notice; document.getElementById("notice").hidden = false; }
+    document.getElementById("req").hidden = !c.update_required;
+  }).catch(() => document.getElementById("ver").textContent = "Não foi possível carregar.");
+</script>
+</body>
+</html>

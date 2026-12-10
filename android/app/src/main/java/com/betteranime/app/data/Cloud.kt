@@ -1,0 +1,116 @@
+package com.betteranime.app.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** Ligação com o Supabase do BetterAnime Painel (login, perfil/VIP, notificações e configuração). */
+object Cloud {
+    const val URL_BASE = "https://rexhwwqjmblsmwfyfnwo.supabase.co"
+    const val KEY = "sb_publishable_cSHuHcGW0-zy9Wl4rA-15A_Nq4pNTkG"
+
+    data class Profile(val id: String, val name: String, val email: String, val validityMillis: Long?) {
+        val isVip get() = validityMillis != null && validityMillis > System.currentTimeMillis()
+    }
+    data class Notice(val id: Long, val about: String, val message: String, val kind: String)
+    data class Config(
+        val unityGameId: String, val unityAdUnit: String, val unityTest: Boolean,
+        val latestVersion: Int, val updateRequired: Boolean, val updateNotice: String, val apkUrl: String
+    )
+    class CloudError(msg: String) : Exception(msg)
+
+    private lateinit var prefs: SharedPreferences
+    private var access: String? = null
+    private var refresh: String? = null
+    private var expiresAt = 0L
+    var userId: String? = null; private set
+
+    fun init(context: Context) {
+        prefs = context.getSharedPreferences("cloud_session", Context.MODE_PRIVATE)
+        access = prefs.getString("access", null); refresh = prefs.getString("refresh", null)
+        expiresAt = prefs.getLong("exp", 0); userId = prefs.getString("uid", null)
+    }
+    val hasSession get() = refresh != null
+
+    private fun saveSession(o: JSONObject) {
+        access = o.getString("access_token"); refresh = o.getString("refresh_token")
+        expiresAt = System.currentTimeMillis() + o.optLong("expires_in", 3600) * 1000 - 60_000
+        userId = o.getJSONObject("user").getString("id")
+        prefs.edit().putString("access", access).putString("refresh", refresh).putLong("exp", expiresAt).putString("uid", userId).apply()
+    }
+    fun clear() { access = null; refresh = null; userId = null; prefs.edit().clear().apply() }
+
+    private fun http(method: String, path: String, body: String? = null, auth: Boolean = true): String {
+        val c = URL(URL_BASE + path).openConnection() as HttpURLConnection
+        c.requestMethod = method; c.connectTimeout = 12_000; c.readTimeout = 15_000
+        c.setRequestProperty("apikey", KEY)
+        c.setRequestProperty("Authorization", "Bearer " + (if (auth) access ?: KEY else KEY))
+        c.setRequestProperty("Content-Type", "application/json")
+        if (body != null) { c.doOutput = true; c.outputStream.use { it.write(body.toByteArray()) } }
+        val code = c.responseCode
+        val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) {
+            val o = runCatching { JSONObject(text) }.getOrNull()
+            val raw = o?.optString("msg")?.ifBlank { null } ?: o?.optString("error_description")?.ifBlank { null } ?: o?.optString("message")?.ifBlank { null } ?: "Erro $code"
+            throw CloudError(translate(raw))
+        }
+        return text
+    }
+    private fun translate(m: String) = when {
+        m.contains("Invalid login", true) -> "Email ou senha incorretos."
+        m.contains("already registered", true) -> "Este email já está cadastrado."
+        m.contains("Email not confirmed", true) -> "Confirme seu email antes de entrar."
+        m.contains("Password should", true) -> "A senha deve ter pelo menos 6 caracteres."
+        m.contains("valid email", true) || m.contains("invalid format", true) -> "Email inválido."
+        else -> m
+    }
+
+    private suspend fun ensureToken() {
+        if (access != null && System.currentTimeMillis() < expiresAt) return
+        val r = refresh ?: throw CloudError("Sessão expirada.")
+        saveSession(JSONObject(http("POST", "/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", r).toString(), auth = false)))
+    }
+
+    suspend fun signIn(email: String, password: String) = withContext(Dispatchers.IO) {
+        saveSession(JSONObject(http("POST", "/auth/v1/token?grant_type=password",
+            JSONObject().put("email", email.trim()).put("password", password).toString(), auth = false)))
+    }
+
+    suspend fun signUp(name: String, email: String, password: String) = withContext(Dispatchers.IO) {
+        val o = JSONObject(http("POST", "/auth/v1/signup", JSONObject().put("email", email.trim()).put("password", password)
+            .put("data", JSONObject().put("name", name.trim())).toString(), auth = false))
+        if (o.has("access_token")) saveSession(o) else throw CloudError("Conta criada! Confirme seu email e depois entre.")
+    }
+
+    suspend fun profile(): Profile = withContext(Dispatchers.IO) {
+        ensureToken()
+        val arr = JSONArray(http("GET", "/rest/v1/profiles?select=id,name,email,validity&id=eq.$userId"))
+        if (arr.length() == 0) throw CloudError("Conta não encontrada.")
+        val o = arr.getJSONObject(0)
+        Profile(o.getString("id"), o.optString("name"), o.optString("email"),
+            o.optString("validity").takeIf { it.isNotBlank() && it != "null" }?.let { parseTime(it) })
+    }
+
+    suspend fun updateName(name: String) = withContext(Dispatchers.IO) {
+        ensureToken(); http("PATCH", "/rest/v1/profiles?id=eq.$userId", JSONObject().put("name", name).toString())
+    }
+
+    suspend fun notificationsAfter(lastId: Long): List<Notice> = withContext(Dispatchers.IO) {
+        ensureToken()
+        val arr = JSONArray(http("GET", "/rest/v1/notifications?select=id,about,message,kind&id=gt.$lastId&order=id.asc&limit=20"))
+        (0 until arr.length()).map { arr.getJSONObject(it) }.map { Notice(it.getLong("id"), it.optString("about"), it.optString("message"), it.optString("kind")) }
+    }
+
+    suspend fun config(): Config = withContext(Dispatchers.IO) {
+        val o = JSONArray(http("GET", "/rest/v1/app_config?select=*&id=eq.1", auth = false)).getJSONObject(0)
+        Config(o.optString("unity_game_id"), o.optString("unity_ad_unit"), o.optBoolean("unity_test_mode"),
+            o.optInt("latest_version_code"), o.optBoolean("update_required"), o.optString("update_notice"), o.optString("apk_url"))
+    }
+
+    private fun parseTime(s: String): Long? = runCatching { java.time.OffsetDateTime.parse(s.replace(" ", "T")).toInstant().toEpochMilli() }.getOrNull()
+}

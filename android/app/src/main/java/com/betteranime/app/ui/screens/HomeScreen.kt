@@ -1,0 +1,422 @@
+package com.betteranime.app.ui.screens
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.betteranime.app.data.AppState
+import com.betteranime.app.data.ArtCache
+import com.betteranime.app.data.HomeCatalog
+import com.betteranime.app.ui.components.RemoteArt
+import com.betteranime.app.ui.components.ArtworkSkeleton
+import com.betteranime.app.data.OnlineRelease
+import com.betteranime.app.ui.components.BATopBar
+import com.betteranime.app.ui.components.CompactCoverLabel
+import com.betteranime.app.ui.components.CatalogPoster
+import com.betteranime.app.ui.components.CatalogCover
+import com.betteranime.app.data.CatalogRef
+import com.betteranime.app.data.WatchEntry
+import com.betteranime.app.data.CatalogEpisode
+import com.betteranime.app.data.CatalogPlayback
+import com.betteranime.app.data.EpisodeArtworkSource
+import com.betteranime.app.ui.components.PosterLabel
+import com.betteranime.app.ui.components.StripedScreen
+import com.betteranime.app.ui.theme.BAColors
+import kotlinx.coroutines.delay
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun HomeScreen(
+    onMenu: () -> Unit,
+    onSearch: () -> Unit,
+    onOpenRemote: (CatalogRef) -> Unit,
+    onResume: (WatchEntry) -> Unit,
+    onPlay: (CatalogRef, CatalogEpisode, String) -> Unit,
+) {
+    val screenWidth = LocalConfiguration.current.screenWidthDp.dp
+    val posterWidth = ((screenWidth - 50.dp) / 3f).coerceIn(85.dp, 150.dp)
+    val releaseWidth = ((screenWidth - 30.dp) * 0.77f).coerceIn(190.dp, 360.dp)
+    val bannerHeight = ((screenWidth - 30.dp) * 0.565f).coerceIn(130.dp, 260.dp)
+    StripedScreen {
+        Column(Modifier.fillMaxSize()) {
+            BATopBar(onMenu, onSearch)
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+            ) {
+                Spacer(Modifier.height(24.dp))
+
+                // ---------- Banner ----------
+                val context = LocalContext.current
+                var catalog by remember { mutableStateOf(HomeCatalog.initial(context)) }
+                var catalogLoading by remember { mutableStateOf(true) }
+                var selectedRelease by remember { mutableStateOf<OnlineRelease?>(null) }
+                val onlineBanners = catalog.banners
+                val onlinePopular = catalog.popular
+                val onlineReleases = catalog.releases
+                var refreshEpoch by remember { mutableIntStateOf(0) }
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        try { catalog = HomeCatalog.refresh(context.applicationContext) }
+                        finally { catalogLoading = false }
+                        refreshEpoch++
+                        delay(120_000)
+                    }
+                }
+                LaunchedEffect(catalog.banners, catalog.popular) {
+                    ArtCache.prefetch(context.applicationContext, (catalog.banners + catalog.popular).map { it.imageUrl })
+                }
+                val bannerCount = onlineBanners.size
+                val pager = rememberPagerState(pageCount = { bannerCount })
+                val slideScope = rememberCoroutineScope()
+                LaunchedEffect(pager, AppState.slideAutoPlay, bannerCount) {
+                    if (!AppState.slideAutoPlay) return@LaunchedEffect
+                    while (true) {
+                        delay(4000)
+                        if (!pager.isScrollInProgress && bannerCount > 1)
+                            pager.animateScrollToPage((pager.currentPage + 1) % bannerCount)
+                    }
+                }
+                if (bannerCount > 0) Box(
+                    Modifier
+                        .padding(horizontal = 15.dp)
+                        .fillMaxWidth()
+                        .height(bannerHeight)
+                        .background(BAColors.Surface)
+                ) {
+                    HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+                        val remote = onlineBanners.getOrNull(page)
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .clickable {
+                                    if (remote != null) onOpenRemote(CatalogRef(remote.title, remote.path, imageUrl = remote.imageUrl))
+                                }
+                        ) {
+                            if (remote != null) {
+                                RemoteArt(remote.imageUrl, remote.title, Modifier.fillMaxSize(), skeleton = true)
+                            }
+                            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color(0x9910121A)))))
+                        }
+                    }
+                    Row(
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = 12.dp, bottom = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.5.dp)
+                    ) {
+                        (0 until bannerCount).forEach { i ->
+                            Box(
+                                Modifier
+                                    .size(10.dp)
+                                    .clickable { slideScope.launch { pager.animateScrollToPage(i) } }
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (i == pager.currentPage) Color(0xFF0A84FF) else Color(0xFF7A7A80)
+                                    )
+                            )
+                        }
+                    }
+                    PosterLabel(
+                        onlineBanners.getOrNull(pager.currentPage)?.title.orEmpty(),
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(start = 95.dp, end = 8.dp, bottom = 4.dp),
+                        fontSize = 12.sp
+                    )
+                } else if (catalogLoading) {
+                    ArtworkSkeleton(Modifier.padding(horizontal = 15.dp).fillMaxWidth().height(bannerHeight))
+                }
+
+                // ---------- Continue assistindo ----------
+                val continuing = AppState.history.filter { !it.hidden && it.positionMs > 0 && it.positionMs < it.durationMs }
+                    .distinctBy { it.ref.path }
+                if (continuing.isNotEmpty()) {
+                    if (bannerCount > 0) Spacer(Modifier.height(43.dp))
+                    HomeSectionTitle("CONTINUE ASSISTINDO")
+                    Spacer(Modifier.height(17.dp))
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 15.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(continuing, key = { it.ref.path }) { entry ->
+                            ContinueCard(entry, posterWidth,
+                                onClick = { onResume(entry) }, onRemove = { AppState.hideContinue(entry) })
+                        }
+                    }
+                }
+
+                // ---------- Lançamentos ----------
+                Spacer(Modifier.height(24.dp))
+                HomeSectionTitle("LANÇAMENTOS")
+                Spacer(Modifier.height(17.dp))
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 15.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (onlineReleases.isNotEmpty()) {
+                        items(onlineReleases, key = { it.key }) { rel ->
+                            val detailHero = (onlinePopular + onlineBanners).firstOrNull { it.title == rel.title }
+                            val ref = rel.detailPath?.let { CatalogRef(rel.title, it, imageUrl = detailHero?.imageUrl.orEmpty()) }
+                            ReleaseCardContent(
+                                title = rel.title, episode = rel.episode, cardWidth = releaseWidth,
+                                art = { modifier ->
+                                    ReleaseEpisodeArt(rel, ref, modifier, refreshEpoch)
+                                },
+                                onPlay = { if (ref != null) selectedRelease = rel },
+                                onOpenDetail = ref?.let { item -> { onOpenRemote(item) } },
+                                playLabel = "Assistir episódio ${rel.episode}",
+                                favoriteLabel = ref?.let { if (AppState.isFavorite(it)) "Remover dos favoritos" else "Favoritar" },
+                                onFavorite = ref?.let { item -> { AppState.toggleFavorite(item) } }
+
+                            )
+                        }
+                    } else if (catalogLoading) {
+                        items(2) {
+                            ArtworkSkeleton(Modifier.width(releaseWidth).aspectRatio(248f / 159f))
+                        }
+                    }
+                }
+                selectedRelease?.let { rel ->
+                    val path = rel.detailPath
+                    if (path != null) {
+                        val cover = (onlinePopular + onlineBanners).firstOrNull { it.path == path }?.imageUrl.orEmpty()
+                        val ref = CatalogRef(rel.title, path, imageUrl = cover)
+                        val episode = CatalogEpisode(rel.episode, "", rel.language, rel.season, rel.episodeId)
+                        val availability by androidx.compose.runtime.produceState(com.betteranime.app.data.PlaybackAvailability(emptyList()), ref.path, rel.episode, rel.season, rel.episodeId) {
+                            value = CatalogPlayback.inspect(context, ref, rel.episode, rel.season, rel.episodeId)
+                        }
+                        val authorized = availability.sources.map { it.language }.distinct()
+                        val languages = episodeLanguageOptions(rel.language)
+                        EpisodeOptionsDialog(
+                            onDismiss = { selectedRelease = null },
+                            onConfirm = { language, _, _ -> selectedRelease = null; onPlay(ref, episode, language) },
+                            languages = languages,
+                            authorizedLanguages = authorized,
+                            availabilityKnown = availability.verified
+                        )
+                    }
+                }
+
+                // ---------- Favoritos ----------
+                if (AppState.favorites.isNotEmpty()) {
+                    Spacer(Modifier.height(24.dp))
+                    HomeSectionTitle("FAVORITOS")
+                    Spacer(Modifier.height(17.dp))
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 15.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(AppState.favorites.toList(), key = { it.path }) { ref ->
+                            CatalogPoster(ref, onClick = { onOpenRemote(ref) }, cardWidth = posterWidth, skeleton = true)
+                        }
+                    }
+                }
+
+                // ---------- Mais populares ----------
+                Spacer(Modifier.height(24.dp))
+                HomeSectionTitle("MAIS POPULARES")
+                Spacer(Modifier.height(17.dp))
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 15.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (onlinePopular.isNotEmpty()) {
+                        items(onlinePopular, key = { it.path }) { a ->
+                            Box(
+                                Modifier.width(posterWidth).aspectRatio(103f / 160f)
+                                    .clickable { onOpenRemote(CatalogRef(a.title, a.path, imageUrl = a.imageUrl)) }
+                            ) {
+                                CatalogCover(CatalogRef(a.title, a.path, imageUrl = a.imageUrl), Modifier.matchParentSize())
+                                CompactCoverLabel(
+                                    a.title,
+                                    Modifier.align(Alignment.BottomEnd).padding(start = 3.dp, end = 2.dp, bottom = 3.dp)
+                                )
+                            }
+                        }
+                    } else if (catalogLoading) {
+                        items(3) {
+                            ArtworkSkeleton(Modifier.width(posterWidth).aspectRatio(103f / 160f))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+/** Carrega somente a imagem referente à temporada e ao episódio exibidos. */
+@Composable
+private fun ReleaseEpisodeArt(release: OnlineRelease, ref: CatalogRef?, modifier: Modifier, refreshEpoch: Int) {
+    val context = LocalContext.current
+    var image by remember(ref?.path, release.season, release.episode, release.episodeId, release.episodeImageUrl) {
+        mutableStateOf(release.episodeImageUrl.ifBlank {
+            ref?.let { EpisodeArtworkSource.snapshot(context, it, release.season, release.episode, release.episodeId) }.orEmpty()
+        })
+    }
+    var loading by remember(ref?.path, release.season, release.episode, release.episodeId, release.episodeImageUrl) {
+        mutableStateOf(ref != null && image.isBlank())
+    }
+    LaunchedEffect(ref?.path, release.season, release.episode, release.episodeId, release.episodeImageUrl, refreshEpoch) {
+        try {
+            if (ref != null && image.isBlank()) {
+                loading = true
+                image = EpisodeArtworkSource.load(context.applicationContext, ref, release.season, release.episode, release.episodeId)
+            }
+        } finally { loading = false }
+    }
+    if (image.isNotBlank()) {
+        RemoteArt(image, "${release.title} — Episódio ${release.episode}", modifier, skeleton = true)
+    } else if (loading) {
+        ArtworkSkeleton(modifier)
+    } else if (release.imageUrl.isNotBlank()) {
+        RemoteArt(release.imageUrl, "${release.title} — Episódio ${release.episode}", modifier, skeleton = true)
+    } else {
+        Box(modifier.background(BAColors.Surface), contentAlignment = Alignment.Center) {
+            Text("Imagem do episódio indisponível", fontSize = 10.sp, color = BAColors.TextDim)
+        }
+    }
+}
+
+@Composable
+private fun ContinueCard(entry: WatchEntry, cardWidth: Dp, onClick: () -> Unit, onRemove: () -> Unit) {
+    Box(Modifier.width(cardWidth).aspectRatio(103f / 160f).clickable(onClick = onClick)) {
+        CatalogCover(entry.ref, Modifier.matchParentSize())
+        CompactCoverLabel(entry.ref.title, Modifier.align(Alignment.BottomEnd).padding(3.dp), entry.episode.number)
+        val progress = (entry.positionMs.toFloat() / entry.durationMs.coerceAtLeast(1)).coerceIn(0f, 1f)
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress).height(3.dp).background(if (AppState.isWatched(entry.ref, entry.episode.number, entry.episode.season)) BAColors.Green else BAColors.RedBar))
+        Box(Modifier.align(Alignment.TopEnd).padding(2.dp).size(19.dp).background(BAColors.Red).clickable(onClick = onRemove),
+            contentAlignment = Alignment.Center) { Text("X", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+    }
+}
+
+@Composable
+private fun ReleaseCardContent(
+    title: String, episode: Int, cardWidth: Dp, art: @Composable (Modifier) -> Unit,
+    onOpenDetail: (() -> Unit)?, onPlay: () -> Unit, playLabel: String,
+    favoriteLabel: String?, onFavorite: (() -> Unit)?
+) {
+    var menu by remember { mutableStateOf(false) }
+    // Dimensionamento pelo cartão, em vez de uma etiqueta de tamanho fixo.
+    val titleSize = (cardWidth.value * 0.043f).coerceIn(10f, 14f).sp
+    val episodeSize = (cardWidth.value * 0.040f).coerceIn(10f, 13f).sp
+    val menuSize = (cardWidth * 0.093f).coerceIn(22.dp, 30.dp)
+    Box(
+        Modifier
+            .width(cardWidth)
+            .aspectRatio(248f / 159f)
+            .clickable(enabled = onOpenDetail != null, onClick = onPlay)
+    ) {
+        art(Modifier.matchParentSize())
+
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 4.dp, end = 3.dp)
+        ) {
+            Box(
+                Modifier
+                    .size(menuSize)
+                    .background(Color(0xCC202025), RoundedCornerShape(3.dp))
+                    .clickable { menu = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.MoreVert, "Mais", tint = Color(0xFFDDDDE2), modifier = Modifier.size(menuSize * 0.78f))
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text(playLabel) }, enabled = onOpenDetail != null, onClick = { menu = false; onPlay() })
+                if (onOpenDetail != null) DropdownMenuItem(text = { Text("Ver detalhes") }, onClick = { menu = false; onOpenDetail() })
+                if (favoriteLabel != null && onFavorite != null) DropdownMenuItem(
+                    text = { Text(favoriteLabel) },
+                    onClick = { menu = false; onFavorite() }
+                )
+            }
+        }
+
+        Column(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 4.dp, bottom = 4.dp)
+                .widthIn(max = cardWidth * 0.58f)
+                .background(Color(0xBD24242C), RoundedCornerShape(5.dp))
+                .padding(horizontal = 5.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                title, color = Color(0xFFEDEDF0), fontSize = titleSize,
+                lineHeight = titleSize * 1.18f, fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.End, maxLines = 2, overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                "Episódio $episode", color = Color(0xFFD5D5DB), fontSize = episodeSize,
+                lineHeight = episodeSize * 1.18f, textAlign = TextAlign.End,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeSectionTitle(title: String) {
+    Column(Modifier.padding(start = 15.dp)) {
+        Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Normal)
+        Box(Modifier.padding(top = 3.dp).width(47.dp).height(2.dp).background(BAColors.Underline))
+    }
+}

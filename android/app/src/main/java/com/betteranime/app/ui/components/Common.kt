@@ -1,0 +1,220 @@
+package com.betteranime.app.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.betteranime.app.R
+import com.betteranime.app.data.CatalogRef
+import com.betteranime.app.ui.theme.BAColors
+import androidx.compose.foundation.Image
+
+/** Fundo listrado azul (bg_stripes) + conteúdo. Usado em todas as telas "principais". */
+@Composable
+fun StripedScreen(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().background(BAColors.Background)) {
+        Image(
+            painter = painterResource(R.drawable.bg_stripes),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(520.dp)
+        )
+        Box(Modifier.fillMaxWidth().height(520.dp).background(Brush.verticalGradient(listOf(Color(0x000A1220), Color(0x30101220), BAColors.Background))))
+        content()
+    }
+}
+
+/** Barra superior: menu, logo "BETTER ANIME", busca. */
+@Composable
+fun BATopBar(onMenu: () -> Unit, onSearch: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(BAColors.TopBar)
+            .statusBarsPadding()
+            .height(74.dp)
+    ) {
+        IconButton(
+            onClick = onMenu,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 12.dp)
+        ) {
+            Icon(Icons.Filled.Menu, "Menu", tint = BAColors.IconGrey, modifier = Modifier.size(30.dp))
+        }
+        Image(
+            painter = painterResource(R.drawable.logo_text),
+            contentDescription = "Better Anime",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth(0.30f)
+                .height(46.dp)
+        )
+        IconButton(
+            onClick = onSearch,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 12.dp)
+        ) {
+            Icon(Icons.Filled.Search, "Buscar", tint = BAColors.IconGrey, modifier = Modifier.size(30.dp))
+        }
+    }
+}
+
+/** Título de seção da Home (ex.: CONTINUE ASSISTINDO) com sublinhado azul curto. */
+@Composable
+fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Column(modifier.padding(start = 15.dp)) {
+        Text(text, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Normal)
+        Box(
+            Modifier
+                .padding(top = 3.dp)
+                .width(47.dp)
+                .height(2.dp)
+                .background(BAColors.Underline)
+        )
+    }
+}
+
+/** Título de página (Temporada / Calendário / Histórico). */
+@Composable
+fun PageTitle(text: String, modifier: Modifier = Modifier, startPadding: Int = 25) {
+    Column(modifier.padding(start = startPadding.dp)) {
+        Text(text, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Normal)
+        Box(
+            Modifier
+                .padding(top = 3.dp)
+                .width(93.dp)
+                .height(2.dp)
+                .background(BAColors.Underline)
+        )
+    }
+}
+
+/** Etiqueta escura translúcida sobre o pôster. */
+@Composable
+fun PosterLabel(text: String, modifier: Modifier = Modifier, fontSize: TextUnit = 14.sp) {
+    Box(
+        modifier
+            .background(BAColors.LabelBg, RoundedCornerShape(6.dp))
+            .padding(horizontal = 6.dp, vertical = 3.dp)
+    ) {
+        Text(
+            text, color = Color(0xFFE8E8EC), fontSize = fontSize, fontWeight = FontWeight.Medium,
+            maxLines = 2, lineHeight = fontSize * 1.2f, overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+fun CompactCoverLabel(title: String, modifier: Modifier = Modifier, episode: Int? = null) {
+    BoxWithConstraints(modifier) {
+        val measurer = rememberTextMeasurer()
+        val availablePx = with(LocalDensity.current) { (maxWidth - 8.dp).coerceAtLeast(0.dp).roundToPx() }
+        // Medir antes de desenhar: evita que o título quebre em duas linhas
+        // e deixe uma grande área vazia no fundo da etiqueta.
+        val titleSize = (listOf(11f, 10.5f, 10f, 9.5f, 9f).firstOrNull { size ->
+            measurer.measure(
+                text = title,
+                style = TextStyle(fontSize = size.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+                softWrap = false
+            ).size.width <= availablePx
+        } ?: 9f).sp
+
+        Column(
+            Modifier
+                .background(Color(0xB324242C), RoundedCornerShape(4.dp))
+                .padding(horizontal = 4.dp, vertical = 3.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            Text(
+                title, color = Color(0xFFF5F5F7), fontSize = titleSize,
+                fontWeight = FontWeight.Bold, lineHeight = 12.sp,
+                textAlign = TextAlign.End, maxLines = 1, softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (episode != null) {
+                Text(
+                    "Episódio %02d".format(episode), color = Color(0xFFF0F0F2),
+                    fontSize = 10.sp, fontWeight = FontWeight.SemiBold, lineHeight = 12.sp,
+                    textAlign = TextAlign.End, maxLines = 1, softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+/** Pôster adaptável com proporção fixa e legenda compacta de uma linha. */
+@Composable
+fun CatalogPoster(ref: CatalogRef, onClick: () -> Unit, modifier: Modifier = Modifier, cardWidth: Dp = 103.dp, expand: Boolean = false, skeleton: Boolean = false) {
+    Box(modifier.then(if (expand) Modifier.fillMaxWidth() else Modifier.width(cardWidth))
+        .aspectRatio(103f / 160f).clickable(onClick = onClick)) {
+        CatalogCover(ref, Modifier.matchParentSize())
+        CompactCoverLabel(ref.title, Modifier.align(Alignment.BottomEnd).padding(start = 3.dp, end = 2.dp, bottom = 3.dp))
+    }
+}
+
+/** Barra de rolagem fina à direita (usada no diálogo de opções). */
+fun Modifier.verticalScrollbar(state: ScrollState): Modifier = drawWithContent {
+    drawContent()
+    if (state.maxValue <= 0 || state.maxValue == Int.MAX_VALUE || size.height <= 0f) return@drawWithContent
+    val h = size.height
+    val total = h + state.maxValue
+    val barH = h * h / total
+    val y = if (state.maxValue > 0) state.value.toFloat() / state.maxValue * (h - barH) else 0f
+    drawRoundRect(
+        color = Color(0xFF8A8A99),
+        topLeft = Offset(size.width - 3.dp.toPx(), y),
+        size = Size(3.dp.toPx(), barH),
+        cornerRadius = CornerRadius(2.dp.toPx())
+    )
+}

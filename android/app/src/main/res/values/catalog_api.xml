@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Rota GET confirmada pelos cabeçalhos da requisição enviados pelo usuário. -->
+    <string name="schedule_api_endpoint" translatable="false">https://api.animefire.one/animes/lancamentos?v=3</string>
+    <!-- Parâmetro de busca da API de catálogo. -->
+    <string name="search_api_query_parameter" translatable="false">q</string>
+</resources>

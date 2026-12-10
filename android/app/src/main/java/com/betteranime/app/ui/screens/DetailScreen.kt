@@ -1,0 +1,399 @@
+package com.betteranime.app.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.betteranime.app.R
+import com.betteranime.app.data.AppState
+import com.betteranime.app.data.CatalogEpisode
+import com.betteranime.app.data.DetailSource
+import com.betteranime.app.data.CatalogRef
+import com.betteranime.app.data.CatalogPlayback
+import android.graphics.Bitmap
+import com.betteranime.app.ui.theme.BAColors
+
+@Composable
+fun OnlineDetailScreen(hero: CatalogRef, onPlayer: (CatalogEpisode, String) -> Unit) {
+    val context = LocalContext.current
+    val key = hero.path
+    var season by androidx.compose.runtime.saveable.rememberSaveable(key) { mutableStateOf(1) }
+    var detail by remember(key) { mutableStateOf(DetailSource.snapshot(context, hero, season)) }
+    var availableSeasons by remember(key) { mutableStateOf(detail?.seasons.orEmpty()) }
+    var coverBitmap by remember(key) { mutableStateOf<Bitmap?>(null) }
+    var loading by remember(key) { mutableStateOf(true) }
+    var retry by remember(key) { mutableStateOf(0) }
+    var failure by remember(key) { mutableStateOf<String?>(null) }
+    var selected by remember(key) { mutableStateOf<CatalogEpisode?>(null) }
+    LaunchedEffect(key, season, retry) {
+        loading = true
+        failure = null
+        val cached = DetailSource.snapshot(context, hero, season)
+        if (cached != null) detail = cached
+        try {
+            val result = DetailSource.load(context.applicationContext, hero, season, force = retry > 0)
+            failure = DetailSource.failure(hero, season)
+            if (result != null) {
+                detail = result
+                availableSeasons = result.seasons
+            } else if (failure == "Obra fora da classificação permitida" || failure == "Identificação da obra divergente") {
+                detail = null
+                availableSeasons = emptyList()
+            } else if (detail == null && failure == "Temporada não encontrada") {
+                DetailSource.firstAvailable(context, hero)?.let {
+                    detail = it
+                    availableSeasons = it.seasons
+                    season = it.season
+                }
+            }
+        } finally { loading = false }
+    }
+    LaunchedEffect(detail?.imageUrl) {
+        coverBitmap = detail?.let { DetailSource.cover(context.applicationContext, it) }
+    }
+    val item = detail
+    if (item == null) {
+        Box(Modifier.fillMaxSize().background(BAColors.SurfaceDark), contentAlignment = Alignment.Center) {
+            if (loading) CircularProgressIndicator()
+            else Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Detalhes indisponíveis", color = BAColors.TextDim, fontSize = 16.sp)
+                Text(failure ?: "Não foi possível carregar a obra.", color = BAColors.TextDim, fontSize = 13.sp)
+                TextButton(onClick = { retry++ }) { Text("Tentar novamente", color = Color(0xFF9AAAF0)) }
+            }
+        }
+        return
+    }
+    DetailContent(
+        title = item.title, year = item.year.ifBlank { "—" }, quality = "—",
+        releaseDay = item.day.ifBlank { "—" }, genre = item.genres.joinToString(" • ").ifBlank { "—" },
+        views = "—", description = item.description,
+        episodeList = if (item.season == season) item.episodes else emptyList(),
+        seasons = availableSeasons.ifEmpty { item.seasons }, selectedSeason = season,
+        onSeason = { chosen -> if (chosen != season) { selected = null; season = chosen; loading = true } },
+        loadingEpisodes = loading && (item.season != season || item.episodes.isEmpty()),
+        episodeFailure = failure, onRetryEpisodes = { retry++ },
+        favorite = AppState.isFavorite(hero), completed = AppState.isCompleted(hero),
+        onFavorite = { AppState.toggleFavorite(hero) },
+        onCompleted = { AppState.toggleCompleted(hero) },
+        isWatched = { AppState.isWatched(hero, it, season) },
+        toggleWatched = { AppState.toggleWatched(hero, it, season) },
+        onEpisode = { selected = it },
+        cover = { modifier ->
+            val bitmap = coverBitmap ?: hero.preview
+            if (bitmap != null) Image(bitmap.asImageBitmap(), item.title, modifier, contentScale = ContentScale.Crop)
+            else com.betteranime.app.ui.components.CatalogCover(hero.copy(imageUrl = item.imageUrl.ifBlank { hero.imageUrl }), modifier)
+        }
+    )
+    selected?.let { episode ->
+        val availability by androidx.compose.runtime.produceState(com.betteranime.app.data.PlaybackAvailability(emptyList()), hero.path, episode.number, episode.season, episode.episodeId) {
+            value = CatalogPlayback.inspect(context, hero, episode.number, episode.season, episode.episodeId)
+        }
+        val authorized = availability.sources.map { it.language }.distinct()
+        val choices = episodeLanguageOptions(episode.language)
+        EpisodeOptionsDialog(
+            onDismiss = { selected = null },
+            onConfirm = { language, _, _ -> selected = null; onPlayer(episode, language) },
+            languages = choices,
+            authorizedLanguages = authorized,
+            availabilityKnown = availability.verified
+        )
+    }
+}
+
+@Composable
+private fun DetailContent(
+    title: String, year: String, quality: String, releaseDay: String, genre: String,
+    views: String, description: String, episodeList: List<CatalogEpisode>,
+    seasons: List<Int>, selectedSeason: Int, onSeason: (Int) -> Unit, loadingEpisodes: Boolean,
+    episodeFailure: String?, onRetryEpisodes: () -> Unit,
+    favorite: Boolean, completed: Boolean, onFavorite: () -> Unit, onCompleted: () -> Unit,
+    isWatched: (Int) -> Boolean, toggleWatched: (Int) -> Unit, onEpisode: (CatalogEpisode) -> Unit,
+    cover: @Composable (Modifier) -> Unit
+) {
+    val coverWidth = (LocalConfiguration.current.screenWidthDp.dp * 0.36f).coerceIn(102.dp, 180.dp)
+
+    var numberAsc by remember { mutableStateOf(true) }
+    var statusAsc by remember { mutableStateOf(true) }
+    var query by remember(selectedSeason) { mutableStateOf("") }
+
+    val episodes = episodeList
+        .filter { query.isBlank() || "episódio %02d".format(it.number).contains(query.trim(), ignoreCase = true) || it.title.contains(query.trim(), ignoreCase = true) }
+        .let { list ->
+            val sorted = if (numberAsc) list.sortedBy { it.number } else list.sortedByDescending { it.number }
+            // "ASC" = ordem natural; "DESC" = não assistidos primeiro
+            if (statusAsc) sorted else sorted.sortedBy { isWatched(it.number) }
+        }
+
+    Box(Modifier.fillMaxSize().background(BAColors.SurfaceDark)) {
+        LazyColumn(Modifier.fillMaxSize()) {
+
+            // ---------------- Cabeçalho ----------------
+            item {
+                Box(Modifier.fillMaxWidth()) {
+                    Image(
+                        painterResource(R.drawable.bg_stripes), null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize()
+                    )
+                    Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x22090D17), Color(0xBB0B0E1B)))))
+                    Column(
+                        Modifier
+                            .statusBarsPadding()
+                            .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 20.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    title, color = Color(0xFFD5DDEA), fontSize = 17.sp, lineHeight = 21.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    "Ano - $year    Qualidade - $quality",
+                                    color = Color(0xFFC8CDD8), fontSize = 11.sp, lineHeight = 15.sp
+                                )
+                                Text(
+                                    "Dia de Lançamento- $releaseDay",
+                                    color = Color(0xFFE2E6EE), fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold
+                                )
+                                Spacer(Modifier.height(18.dp))
+                                Box(
+                                    Modifier
+                                        .border(BorderStroke(1.dp, Color(0xFF8E96A8)), RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text(genre, color = Color.White, fontSize = 14.sp)
+                                }
+                                Spacer(Modifier.height(24.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    val fav = favorite
+                                    CircleButton(
+                                        bg = if (fav) Color(0xFFA8262E) else Color(0x663F4468),
+                                        ring = if (fav) Color(0xFFC95057) else Color.Transparent,
+                                        onClick = onFavorite
+                                    ) {
+                                        Icon(Icons.Filled.Favorite, "Favorito", tint = Color.White, modifier = Modifier.size(26.dp))
+                                    }
+                                    val done = completed
+                                    CircleButton(
+                                        bg = if (done) Color(0xFF2E7D32) else Color(0x663F4468),
+                                        ring = if (done) Color(0xFF66BB6A) else Color.Transparent,
+                                        onClick = onCompleted
+                                    ) {
+                                        Icon(Icons.Filled.VisibilityOff, "Completo", tint = Color(0xFFDDE2EE), modifier = Modifier.size(26.dp))
+                                    }
+                                }
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                cover(Modifier.width(coverWidth).aspectRatio(263f / 368f))
+                                Spacer(Modifier.height(12.dp))
+                                Box(
+                                    Modifier
+                                        .border(BorderStroke(1.dp, Color(0xFF8E96A8)), RoundedCornerShape(14.dp))
+                                        .padding(horizontal = 9.dp, vertical = 8.dp)
+                                ) {
+                                    Text("Número Views: $views", color = Color.White, fontSize = 11.sp)
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(34.dp))
+                        Text(
+                            description, color = Color(0xFF9DA4B4), fontSize = 12.sp,
+                            lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 5.dp)
+                        )
+                        Spacer(Modifier.height(24.dp))
+                        Row(
+                            Modifier.fillMaxWidth().padding(end = 4.dp),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (seasons.isNotEmpty()) SeasonSelector(seasons, selectedSeason, onSeason)
+                            Spacer(Modifier.weight(1f))
+                            SortButton(Icons.Filled.FormatListNumbered, "Ordem dos episódios", if (numberAsc) "ASC" else "DESC") { numberAsc = !numberAsc }
+                            Spacer(Modifier.width(10.dp))
+                            SortButton(Icons.Filled.Sort, "Ordenar por status de visualização", if (statusAsc) "ASC" else "DESC") { statusAsc = !statusAsc }
+                        }
+                    }
+                }
+            }
+
+            // ---------------- Pesquisa ----------------
+            item {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 10.dp)
+                        .background(BAColors.SearchField, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp)
+                        .height(47.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.Search, null, tint = Color(0xFF9A9AA0), modifier = Modifier.size(26.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Box(Modifier.weight(1f)) {
+                        if (query.isEmpty()) Text("Pesquisa", color = Color(0xFF8E8E94), fontSize = 16.sp)
+                        BasicTextField(
+                            value = query, onValueChange = { query = it }, singleLine = true,
+                            textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                            cursorBrush = SolidColor(Color.White),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+
+            // ---------------- Episódios ----------------
+            if (episodeList.isEmpty()) item {
+                Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) {
+                    if (loadingEpisodes) CircularProgressIndicator(Modifier.size(25.dp), strokeWidth = 2.dp)
+                    else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(episodeFailure ?: "Nenhum episódio disponível nesta temporada", color = BAColors.TextDim, fontSize = 13.sp)
+                        TextButton(onClick = onRetryEpisodes) { Text("Tentar novamente", color = Color(0xFF9AAAF0)) }
+                    }
+                }
+            }
+            items(episodes, key = { "${it.season}:${it.number}" }) { ep ->
+                Column(Modifier.background(BAColors.Surface)) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(58.dp)
+                            .clickable { onEpisode(ep) }
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Episódio %02d".format(ep.number), color = Color(0xFFD3D3D8),
+                            fontSize = 17.sp, modifier = Modifier.weight(1f)
+                        )
+                        val seen = isWatched(ep.number)
+                        Icon(
+                            Icons.Filled.Check, "Assistido",
+                            tint = if (seen) BAColors.Green else BAColors.CheckGrey,
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .clickable { toggleWatched(ep.number) }
+                        )
+                    }
+                    Box(Modifier.fillMaxWidth().height(1.5.dp).background(BAColors.Divider))
+                }
+            }
+            item { Spacer(Modifier.navigationBarsPadding().height(8.dp)) }
+        }
+    }
+
+}
+
+@Composable
+private fun SeasonSelector(seasons: List<Int>, selected: Int, onSelected: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.clip(RoundedCornerShape(6.dp))
+                .background(BAColors.SearchField)
+                .clickable { expanded = true }
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Temporada $selected", color = Color(0xFFD5DDEA), fontSize = 14.sp)
+            Spacer(Modifier.width(4.dp))
+            Icon(Icons.Filled.KeyboardArrowDown, "Selecionar temporada", tint = Color(0xFFD5DDEA), modifier = Modifier.size(20.dp))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            seasons.forEach { season ->
+                DropdownMenuItem(
+                    text = { Text("Temporada $season") },
+                    trailingIcon = { if (season == selected) Icon(Icons.Filled.Check, "Selecionada", tint = BAColors.Green) },
+                    onClick = { expanded = false; onSelected(season) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CircleButton(bg: Color, ring: Color, onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .size(43.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .border(3.dp, ring, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { content() }
+}
+
+@Composable
+private fun SortButton(icon: ImageVector, description: String, label: String, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(icon, "$description: $label", tint = Color(0xFF8E94A4), modifier = Modifier.size(26.dp))
+        Text(label, color = Color(0xFF8E94A4), fontSize = 16.sp)
+    }
+}

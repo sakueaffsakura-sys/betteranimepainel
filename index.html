@@ -89,6 +89,9 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);bord
     <label>APK</label><input id="pFile" type="file" accept=".apk">
     <label>Link do APK</label><input id="pUrl" placeholder="preenchido ao enviar o arquivo, ou cole um link">
     <p class="note">Apps com versionCode menor que o informado recebem o aviso.</p>
+    <p class="note">Compilação automática: cada mudança em <code>android/</code> gera e publica um APK novo. Para escolher aviso e obrigatoriedade, use
+    <a style="color:#a995ff" target="_blank" href="https://github.com/sakueaffsakura-sys/betteranimepainel/actions/workflows/build-apk.yml">Actions → Compilar e publicar APK → Run workflow</a>.
+    Página pública de download: <a style="color:#a995ff" target="_blank" href="download.html">download.html</a></p>
     <button class="btn" id="pBtn">Salvar atualização</button></div>
 </section>
 </main></div>
