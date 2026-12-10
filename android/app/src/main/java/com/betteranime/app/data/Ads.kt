@@ -31,13 +31,14 @@ import java.time.Instant
  * Os eventos ficam numa fila no aparelho e são enviados em lote; sem internet, aguardam.
  */
 object Ads {
-    private const val INTERVAL_MS = 4 * 60_000L
     private const val MAX_QUEUE = 120
     private var placement = ""
     private var gameId = ""
     @Volatile private var ready = false
     @Volatile private var loading = false
-    private var lastShown = 0L
+    var bannerUnit by androidx.compose.runtime.mutableStateOf(""); private set
+    var sdkReady by androidx.compose.runtime.mutableStateOf(false); private set
+    private var everyEpisodes = 5
     private var appContext: Context? = null
     private lateinit var prefs: SharedPreferences
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -65,12 +66,15 @@ object Ads {
 
     fun configure(context: Context, cfg: Cloud.Config) {
         init(context)
-        if (cfg.unityGameId.isBlank() || cfg.unityAdUnit.isBlank()) return
+        everyEpisodes = cfg.adEveryEpisodes.coerceIn(1, 50)
+        if (cfg.unityGameId.isBlank()) return
+        if (bannerUnit != cfg.unityBannerUnit) bannerUnit = cfg.unityBannerUnit
+        if (cfg.unityAdUnit.isBlank()) return
         placement = cfg.unityAdUnit
-        if (UnityAds.isInitialized && gameId == cfg.unityGameId) { load(); return }
+        if (UnityAds.isInitialized && gameId == cfg.unityGameId) { sdkReady = true; load(); return }
         gameId = cfg.unityGameId
         UnityAds.initialize(context.applicationContext, cfg.unityGameId, cfg.unityTest, object : IUnityAdsInitializationListener {
-            override fun onInitializationComplete() { track("init_ok"); load() }
+            override fun onInitializationComplete() { sdkReady = true; track("init_ok"); load() }
             override fun onInitializationFailed(error: UnityAds.UnityAdsInitializationError?, message: String?) {
                 track("init_failed", "${error?.name ?: "UNKNOWN"} ${message.orEmpty()}")
             }
@@ -92,17 +96,46 @@ object Ads {
         })
     }
 
-    /** Ao abrir um episódio: mostra um intersticial no máximo a cada 4 minutos e registra a oportunidade. */
-    fun maybeShow(activity: Activity?) {
-        if (activity == null || AppState.isVip || placement.isBlank()) return
-        if (System.currentTimeMillis() - lastShown < INTERVAL_MS) return
+    // ---------- Anúncio a cada N episódios ----------
+    // Conta episódios assistidos (≥ 70% ou até o fim), cada episódio uma vez só.
+    // Ao abrir o próximo episódio com o contador em N, o anúncio aparece antes do vídeo.
+
+    /** Chamado pelo player a cada gravação de progresso. */
+    fun onProgress(key: String, positionMs: Long, durationMs: Long) {
+        if (appContext == null || durationMs <= 0 || positionMs < durationMs * 7 / 10) return
+        val counted = prefs.getStringSet("counted", emptySet()).orEmpty()
+        if (key in counted) return
+        val next = (counted + key).let { if (it.size > 300) it.drop(it.size - 300).toSet() else it }
+        val n = prefs.getInt("since_ad", 0) + 1
+        prefs.edit().putStringSet("counted", next).putInt("since_ad", n).apply()
+        track("episode_watched", "$n/$everyEpisodes")
+    }
+
+    /** Há anúncio pendente antes deste episódio? (nunca para VIP ou sem anúncio configurado) */
+    fun dueBeforeEpisode(): Boolean =
+        appContext != null && !AppState.isVip && placement.isNotBlank() && prefs.getInt("since_ad", 0) >= everyEpisodes
+
+    /**
+     * Mostra o anúncio pendente e chama [onDone] ao terminar (concluído, pulado ou falha).
+     * Concluído/pulado zera o contador. Falha ou anúncio indisponível mantém o contador:
+     * o próximo episódio tenta de novo. Espera até 6 s o anúncio carregar.
+     */
+    suspend fun showBeforeEpisode(activity: Activity?, onDone: () -> Unit) {
+        if (activity == null || !dueBeforeEpisode()) { onDone(); return }
+        if (!ready) {
+            load()
+            var waited = 0
+            while (!ready && waited < 6000) { delay(250); waited += 250 }
+        }
         if (!ready) {
             track("opportunity", if (UnityAds.isInitialized) "not_ready" else "not_initialized")
-            load(); flush(); return
+            flush(); onDone(); return
         }
         track("opportunity", "ready")
-        ready = false; lastShown = System.currentTimeMillis()
+        ready = false
         val shownPlacement = placement
+        var finished = false
+        fun finish() { if (!finished) { finished = true; onDone() } }
         UnityAds.show(activity, shownPlacement, UnityAdsShowOptions(), object : IUnityAdsShowListener {
             override fun onUnityAdsShowStart(placementId: String?) {
                 prefs.edit().putBoolean("showing", true).putString("showing_placement", shownPlacement).apply()
@@ -110,15 +143,14 @@ object Ads {
             }
             override fun onUnityAdsShowFailure(placementId: String?, error: UnityAds.UnityAdsShowError?, message: String?) {
                 prefs.edit().putBoolean("showing", false).apply()
-                lastShown = 0L // falha não conta como anúncio visto: tenta de novo no próximo episódio
                 track("show_failed", "${error?.name ?: "UNKNOWN"} ${message.orEmpty()}")
-                load(); flush()
+                load(); flush(); finish()
             }
             override fun onUnityAdsShowClick(placementId: String?) {}
             override fun onUnityAdsShowComplete(placementId: String?, state: UnityAds.UnityAdsShowCompletionState?) {
-                prefs.edit().putBoolean("showing", false).apply()
+                prefs.edit().putBoolean("showing", false).putInt("since_ad", 0).apply()
                 track("show_complete", state?.name ?: "")
-                load(); flush()
+                load(); flush(); finish()
             }
         })
     }
@@ -145,7 +177,11 @@ object Ads {
     }
 
     /** Ao sair da conta: descarta eventos pendentes para não atribuí-los à próxima conta. */
-    fun reset() { if (appContext != null) prefs.edit().clear().apply(); openedFor = null }
+    fun reset() {
+        if (appContext == null) return
+        // Mantém o contador de episódios (trocar de conta não "zera" anúncios); descarta só a fila de eventos.
+        prefs.edit().remove("queue").apply(); openedFor = null
+    }
 
     /** Envia a fila; o que falhar continua guardado para a próxima tentativa. */
     fun flush() {

@@ -1,5 +1,7 @@
 package com.betteranime.app.ui.screens
 
+import kotlinx.coroutines.launch
+
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -101,6 +103,7 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
     var selectedLanguage by rememberSaveable(ref.path, episode.season, episode.number) { mutableStateOf(language) }
     var showComments by rememberSaveable { mutableStateOf(false) }
     var pendingEpisode by remember { mutableStateOf<CatalogEpisode?>(null) }
+    val adScope = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(ref.path, episode.season) {
         detail = DetailSource.load(context.applicationContext, ref, episode.season) ?: detail
     }
@@ -206,9 +209,12 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
         EpisodeOptionsDialog(
             onDismiss = { pendingEpisode = null },
             onConfirm = { selected, _, _ ->
-                selectedNumber = target.number
-                selectedLanguage = selected
                 pendingEpisode = null
+                val switchTo = { selectedNumber = target.number; selectedLanguage = selected }
+                // A cada N episódios assistidos, o anúncio aparece antes do próximo começar.
+                if (com.betteranime.app.data.Ads.dueBeforeEpisode()) {
+                    adScope.launch { com.betteranime.app.data.Ads.showBeforeEpisode(activity) { switchTo() } }
+                } else switchTo()
             },
             languages = observed,
             authorizedLanguages = authorized,

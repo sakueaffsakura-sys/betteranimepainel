@@ -104,7 +104,7 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);bor
     <select id="aFilter" style="max-width:180px"><option value="open">Em aberto</option><option value="all">Todos</option><option value="resolved">Resolvidos</option></select></div>
   <div class="stats"><div class="stat"><b id="aOpen">0</b><span>Em aberto</span></div><div class="stat"><b id="aAband">0</b><span>Fechou durante o anúncio</span></div><div class="stat"><b id="aBlock">0</b><span>Possível bloqueador</span></div><div class="stat"><b id="aMod">0</b><span>Possível app modificado</span></div></div>
   <div class="card" style="padding:0"><div class="tbl" style="border:0"><table><thead><tr><th>Data e hora</th><th>Usuário</th><th>E-mail</th><th>Motivo</th><th></th></tr></thead><tbody id="aBody"></tbody></table></div></div>
-  <p class="note">Regras (últimas 24 h): <b>Abandono</b> — fechou o app no meio do anúncio 3+ vezes. <b>Bloqueador</b> — 6+ episódios sem nenhum anúncio carregar, com 5+ falhas enquanto a internet funcionava, e só quando os anúncios carregam normalmente para a maioria dos outros usuários. <b>App modificado</b> — 5+ aberturas sem nenhum sinal do sistema de anúncios. VIP nunca entra. Um aviso por conta, por motivo, por dia.</p>
+  <p class="note">Regras (últimas 24 h): <b>Abandono</b> — fechou o app no meio do anúncio 3+ vezes. <b>Bloqueador</b> — anúncio devido 3+ vezes sem nunca carregar, com 3+ falhas enquanto a internet funcionava, e só quando os anúncios carregam normalmente para a maioria dos outros usuários. <b>App modificado</b> — muitos episódios assistidos ou 5+ aberturas sem nenhum sinal do sistema de anúncios. VIP nunca entra. Um aviso por conta, por motivo, por dia.</p>
 </section>
 
 <section id="t-notif" class="hidden">
@@ -144,11 +144,21 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);bor
 </section>
 
 <section id="t-ads" class="hidden">
-  <div class="card"><h2>Unity Ads</h2>
-    <div class="row"><div><label>Game ID (Android)</label><input id="uGame"></div><div><label>Ad Unit / Placement ID</label><input id="uUnit" placeholder="Interstitial_Android"></div></div>
-    <div class="chk"><input type="checkbox" id="uTest"><label for="uTest" style="margin:0">Modo de teste</label></div>
-    <p class="note">Usuários VIP não veem anúncios. O app lê essa chave ao abrir.</p>
-    <button class="btn" id="uBtn">Salvar</button></div>
+  <div class="head"><div><h2>Unity Ads</h2><p>Contas VIP nunca veem anúncios. O app lê estes dados ao abrir.</p></div></div>
+  <div class="card"><h3>Projeto</h3>
+    <div class="row"><div><label>Game ID (Android)</label><input id="uGame" placeholder="5724107"></div></div>
+    <div class="chk"><input type="checkbox" id="uTest"><label for="uTest">Modo de teste (anúncios de teste, sem receita)</label></div>
+  </div>
+  <div class="card"><h3>Anúncio entre episódios (tela cheia)</h3>
+    <div class="row"><div><label>Placement ID — Interstitial</label><input id="uUnit" placeholder="Interstitial_Android"></div>
+    <div><label>Mostrar a cada quantos episódios assistidos</label><input id="uEvery" type="number" min="1" max="50" value="5"></div></div>
+    <p class="note">Um episódio conta como assistido quando passa de 70%. Ao atingir o número, o anúncio aparece <b>antes</b> do próximo episódio começar (ex.: com 5, depois do 5º e antes do 6º). Se o anúncio falhar, o contador não zera e ele tenta de novo no episódio seguinte.</p>
+  </div>
+  <div class="card"><h3>Banner</h3>
+    <div class="row"><div><label>Placement ID — Banner (320×50)</label><input id="uBanner" placeholder="BP_Banner_Android"></div></div>
+    <p class="note">Fica fixo embaixo das telas do app (fora do vídeo). Deixe vazio para desligar.</p>
+  </div>
+  <button class="btn" id="uBtn">Salvar</button>
 </section>
 
 <section id="t-upd" class="hidden">
@@ -345,11 +355,16 @@ async function loadCfg(){
   const { data:c } = await sb.from("app_config").select("*").eq("id",1).single(); if (!c) return;
   fillLook(c);
   $("vipMsg").value = c.vip_message; $("uGame").value = c.unity_game_id; $("uUnit").value = c.unity_ad_unit; $("uTest").checked = c.unity_test_mode;
+  $("uBanner").value = c.unity_banner_unit || ""; $("uEvery").value = c.ad_every_episodes || 5;
   $("pVer").value = c.latest_version_code; $("pNotice").value = c.update_notice; $("pReq").checked = c.update_required; $("pUrl").value = c.apk_url;
 }
 async function saveCfg(patch, msg){ const { error } = await sb.from("app_config").update({ ...patch, updated_at:new Date().toISOString() }).eq("id",1); toast(error ? error.message : msg); }
 $("vipBtn").onclick = () => saveCfg({ vip_message:$("vipMsg").value.trim() }, "Aviso VIP salvo");
-$("uBtn").onclick = () => saveCfg({ unity_game_id:$("uGame").value.trim(), unity_ad_unit:$("uUnit").value.trim(), unity_test_mode:$("uTest").checked }, "Unity Ads salvo");
+$("uBtn").onclick = () => {
+  const every = Math.min(50, Math.max(1, parseInt($("uEvery").value) || 5));
+  saveCfg({ unity_game_id:$("uGame").value.trim(), unity_ad_unit:$("uUnit").value.trim(), unity_banner_unit:$("uBanner").value.trim(),
+            ad_every_episodes: every, unity_test_mode:$("uTest").checked }, "Unity Ads salvo");
+};
 $("pBtn").onclick = async () => {
   const f = $("pFile").files[0];
   if (f) {

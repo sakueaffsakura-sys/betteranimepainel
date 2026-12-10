@@ -170,6 +170,7 @@ object AppState {
     fun clearHistory() { history.clear(); persist() }
     fun recordPlayback(ref: CatalogRef, ep: CatalogEpisode, language: String, position: Long, duration: Long) {
         if (position <= 0 || duration <= 0) return
+        Ads.onProgress("${ref.path}:${ep.season}:${ep.number}", position, duration)
         history.removeAll { it.ref.path == ref.path && it.episode.number == ep.number && it.episode.season == ep.season && it.language == language }
         history.add(0, WatchEntry(ref, ep, language, System.currentTimeMillis(), position, duration))
         while (history.size > 100) history.removeAt(history.lastIndex)

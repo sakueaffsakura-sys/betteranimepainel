@@ -71,11 +71,14 @@ private fun BetterAnimeContent(nav: AppNavigator) {
     // O player ocupa uma raiz independente. O menu e a tela anterior saem da
     // composição durante a reprodução, sem offsets do drawer ao girar.
     val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
-    LaunchedEffect(route) { if (route is Route.CatalogPlayer) com.betteranime.app.data.Ads.maybeShow(activity) }
     if (route is Route.CatalogPlayer) {
         BackHandler(enabled = nav.canGoBack) { nav.back(route) }
+        // A cada N episódios assistidos, o anúncio aparece antes do próximo episódio começar.
+        var adDone by remember(route) { mutableStateOf(!com.betteranime.app.data.Ads.dueBeforeEpisode()) }
+        LaunchedEffect(route) { if (!adDone) com.betteranime.app.data.Ads.showBeforeEpisode(activity) { adDone = true } }
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
-            key(route) { CatalogPlayerScreen(route.ref, route.episode, route.language, onBack = { nav.back(route) }) }
+            if (adDone) key(route) { CatalogPlayerScreen(route.ref, route.episode, route.language, onBack = { nav.back(route) }) }
+            else androidx.compose.material3.CircularProgressIndicator(Modifier.align(androidx.compose.ui.Alignment.Center), color = androidx.compose.ui.graphics.Color.White)
         }
         return
     }
@@ -105,7 +108,8 @@ private fun BetterAnimeContent(nav: AppNavigator) {
             )
         }
     ) {
-        Box(Modifier.fillMaxSize().background(BAColors.Background)) {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(BAColors.Background)) {
+        Box(Modifier.weight(1f).fillMaxSize()) {
             holder.SaveableStateProvider(route.toString()) { key(route) { when (route) {
                 Route.Favorites -> LibraryScreen("Favoritos", AppState.favorites.toList(), openMenu, openSearch, openAnime)
                 Route.Completed -> LibraryScreen("Completos", AppState.completed.toList(), openMenu, openSearch, openAnime)
@@ -121,6 +125,9 @@ private fun BetterAnimeContent(nav: AppNavigator) {
                 is Route.OnlineDetail -> OnlineDetailScreen(route.hero, onPlayer = { ep, language -> nav.push(Route.CatalogPlayer(route.hero, ep, language)) })
                 is Route.CatalogPlayer -> Unit // Tratado na raiz exclusiva acima.
             } } }
+        }
+        // Banner Unity fixo embaixo (fora do player; nunca para VIP).
+        com.betteranime.app.ui.components.BannerAd()
         }
     }
 }
