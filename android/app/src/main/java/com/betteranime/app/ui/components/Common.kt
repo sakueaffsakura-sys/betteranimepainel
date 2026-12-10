@@ -51,21 +51,47 @@ import com.betteranime.app.R
 import com.betteranime.app.data.CatalogRef
 import com.betteranime.app.ui.theme.BAColors
 import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
 
-/** Fundo listrado azul (bg_stripes) + conteúdo. Usado em todas as telas "principais". */
+/**
+ * Fundo das telas principais, cobrindo a tela inteira e fixo atrás do conteúdo (não "acaba" ao rolar).
+ * Padrão: listras diagonais desenhadas em código, nítidas em qualquer resolução.
+ * Se o painel definir uma imagem de fundo, ela é usada com o escurecimento escolhido.
+ */
 @Composable
 fun StripedScreen(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().background(BAColors.Background)) {
-        Image(
-            painter = painterResource(R.drawable.bg_stripes),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(520.dp)
-        )
-        Box(Modifier.fillMaxWidth().height(520.dp).background(Brush.verticalGradient(listOf(Color(0x000A1220), Color(0x30101220), BAColors.Background))))
+        AppBackground(Modifier.matchParentSize())
         content()
+    }
+}
+
+@Composable
+fun AppBackground(modifier: Modifier = Modifier) {
+    val custom = com.betteranime.app.data.Appearance.background
+    if (custom != null) {
+        Box(modifier) {
+            Image(custom.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+            Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = com.betteranime.app.data.Appearance.dim)))
+        }
+    } else StripesBackground(modifier)
+}
+
+/** Listras diagonais finas sobre azul-marinho, com leve vinheta. Desenho vetorial: zero imagem, zero memória extra. */
+@Composable
+fun StripesBackground(modifier: Modifier = Modifier) {
+    val stripe = com.betteranime.app.data.Appearance.stripeColor
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width; val h = size.height
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF0E1A33), Color(0xFF0B1328), BAColors.Background), endY = h))
+        val gap = 4.5.dp.toPx(); val line = 1.2.dp.toPx()
+        val c = stripe.copy(alpha = 0.38f)
+        var x = -h
+        while (x < w) {
+            drawLine(c, androidx.compose.ui.geometry.Offset(x, h), androidx.compose.ui.geometry.Offset(x + h, 0f), strokeWidth = line)
+            x += gap
+        }
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x55000000)), startY = h * 0.55f, endY = h))
     }
 }
 
@@ -87,15 +113,11 @@ fun BATopBar(onMenu: () -> Unit, onSearch: () -> Unit) {
         ) {
             Icon(Icons.Filled.Menu, "Menu", tint = BAColors.IconGrey, modifier = Modifier.size(30.dp))
         }
-        Image(
-            painter = painterResource(R.drawable.logo_text),
-            contentDescription = "Better Anime",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .fillMaxWidth(0.30f)
-                .height(46.dp)
-        )
+        val logoModifier = Modifier.align(Alignment.Center).fillMaxWidth(0.30f).height(46.dp)
+        val customLogo = com.betteranime.app.data.Appearance.logo
+        if (customLogo != null) Image(customLogo.asImageBitmap(), "Better Anime", logoModifier, contentScale = ContentScale.Fit)
+        else Image(painterResource(R.drawable.logo_text), "Better Anime", logoModifier, contentScale = ContentScale.Fit,
+            filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
         IconButton(
             onClick = onSearch,
             modifier = Modifier

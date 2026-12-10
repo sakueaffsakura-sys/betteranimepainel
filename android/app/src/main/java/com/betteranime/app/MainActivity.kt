@@ -20,6 +20,7 @@ class MainActivity : ComponentActivity() {
         com.betteranime.app.data.AppState.initialize(this)
         com.betteranime.app.data.HomeCatalog.warmUp(this)
         com.betteranime.app.data.Ads.init(this)
+        com.betteranime.app.data.Appearance.init(this)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)

@@ -21,7 +21,8 @@ object Cloud {
     data class Notice(val id: Long, val about: String, val message: String, val kind: String)
     data class Config(
         val unityGameId: String, val unityAdUnit: String, val unityTest: Boolean,
-        val latestVersion: Int, val updateRequired: Boolean, val updateNotice: String, val apkUrl: String
+        val latestVersion: Int, val updateRequired: Boolean, val updateNotice: String, val apkUrl: String,
+        val bgImageUrl: String = "", val bgDim: Int = 35, val stripeColor: String = "", val logoUrl: String = ""
     )
     open class CloudError(msg: String, val status: Int = 0) : Exception(msg)
     /** Sessão realmente inválida (conta apagada, refresh recusado). Só isso encerra o login. */
@@ -126,7 +127,9 @@ object Cloud {
     suspend fun config(): Config = withContext(Dispatchers.IO) {
         val o = JSONArray(http("GET", "/rest/v1/app_config?select=*&id=eq.1", auth = false)).getJSONObject(0)
         Config(o.optString("unity_game_id"), o.optString("unity_ad_unit"), o.optBoolean("unity_test_mode"),
-            o.optInt("latest_version_code"), o.optBoolean("update_required"), o.optString("update_notice"), o.optString("apk_url"))
+            o.optInt("latest_version_code"), o.optBoolean("update_required"), o.optString("update_notice"), o.optString("apk_url"),
+            o.optString("bg_image_url").takeIf { it.startsWith("https://") }.orEmpty(), o.optInt("bg_dim", 35),
+            o.optString("bg_stripe_color"), o.optString("logo_url").takeIf { it.startsWith("https://") }.orEmpty())
     }
 
     /** Troca a senha: confirma a senha atual entrando de novo e então grava a nova. */

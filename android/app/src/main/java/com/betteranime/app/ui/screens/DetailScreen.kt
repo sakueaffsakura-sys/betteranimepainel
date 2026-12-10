@@ -188,11 +188,7 @@ private fun DetailContent(
             // ---------------- Cabeçalho ----------------
             item {
                 Box(Modifier.fillMaxWidth()) {
-                    Image(
-                        painterResource(R.drawable.bg_stripes), null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.matchParentSize()
-                    )
+                    com.betteranime.app.ui.components.AppBackground(Modifier.matchParentSize())
                     Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x22090D17), Color(0xBB0B0E1B)))))
                     Column(
                         Modifier

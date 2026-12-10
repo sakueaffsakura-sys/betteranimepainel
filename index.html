@@ -60,6 +60,17 @@ tbody tr:hover td{background:rgba(255,255,255,.02)}
 dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);border-radius:14px;width:min(460px,92vw);padding:22px}dialog::backdrop{background:rgba(0,0,0,.6)}
 .note{color:var(--mut);font-size:12px;margin-top:10px}
 .reason{max-width:420px}.reason small{display:block;color:var(--mut);margin-top:3px}
+.look{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px;align-items:start}
+.phone{position:sticky;top:80px;background:#05060a;border:1px solid var(--line2);border-radius:30px;padding:10px}
+.screen{position:relative;height:500px;border-radius:22px;overflow:hidden;background:#12121a}
+.pvStripes{position:absolute;inset:0;background-size:cover;background-position:center}
+.pvDim{position:absolute;inset:0;background:#000;pointer-events:none}
+.pvTop{position:relative;height:52px;background:#101018;display:flex;align-items:center;justify-content:space-between;padding:0 14px;color:#8b8b95;font-size:18px}
+.pvTop img{height:32px;max-width:110px;object-fit:contain}.pvTop b{font:800 11px/1 system-ui;color:#ddd;text-align:center;letter-spacing:.06em}
+.pvBody{position:relative;padding:12px}.pvBanner{height:120px;border-radius:6px;background:rgba(255,255,255,.06)}
+.pvSec{color:#fff;font-size:12px;margin:14px 0 8px;border-bottom:2px solid #2f3ff7;width:max-content;padding-bottom:3px}
+.pvRow{display:flex;gap:8px}.pvRow i{flex:1;height:84px;border-radius:4px;background:rgba(255,255,255,.08)}
+@media (max-width:900px){.look{grid-template-columns:1fr}.phone{position:static;max-width:280px;margin:auto}}
 @media (max-width:720px){header{padding:0 12px;gap:8px}.brand h1,.who .mono{display:none}main{padding:16px 12px 50px}.card{padding:16px}}
 </style>
 </head>
@@ -75,7 +86,7 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);bor
 
 <div id="app" class="hidden">
 <header><div class="brand"><i>BA</i><h1>Better<span>Anime</span></h1></div>
-<nav><button data-t="users" class="on">Usuários</button><button data-t="alerts">Avisos<span id="aBadge" class="badge hidden">0</span></button><button data-t="notif">Notificações</button><button data-t="ads">Unity Ads</button><button data-t="upd">Atualização</button></nav>
+<nav><button data-t="users" class="on">Usuários</button><button data-t="alerts">Avisos<span id="aBadge" class="badge hidden">0</span></button><button data-t="notif">Notificações</button><button data-t="look">Aparência</button><button data-t="ads">Unity Ads</button><button data-t="upd">Atualização</button></nav>
 <div class="sp"></div><div class="who"><span id="who" class="mono"></span><button class="btn g s" id="out">Sair</button></div></header>
 <main>
 <section id="t-users">
@@ -107,6 +118,29 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);bor
     <p class="note">A data de validade é adicionada ao final da mensagem.</p>
     <button class="btn" id="vipBtn">Salvar aviso VIP</button></div>
   <div class="card"><h2>Enviadas</h2><div class="tbl"><table><thead><tr><th>Data</th><th>Tipo</th><th>Sobre</th><th>Mensagem</th><th>Para</th><th></th></tr></thead><tbody id="ntBody"></tbody></table></div></div>
+</section>
+
+<section id="t-look" class="hidden">
+  <div class="head"><div><h2>Aparência do app</h2><p>Fundo das telas e logo do topo. O app aplica ao abrir (ou em até 10 minutos se já estiver aberto).</p></div></div>
+  <div class="look">
+    <div>
+      <div class="card"><h3>Fundo</h3>
+        <label>Imagem de fundo (JPG, PNG ou WEBP, até 3 MB — vertical fica melhor)</label><input id="lBgFile" type="file" accept="image/jpeg,image/png,image/webp">
+        <label>Escurecimento da imagem: <b id="lDimV">35%</b></label><input id="lDim" type="range" min="0" max="85" step="5" style="padding:0">
+        <label>Cor das listras (fundo padrão, sem imagem)</label><input id="lStripe" type="color" style="height:42px;padding:4px">
+        <button class="btn g" id="lBgReset">Voltar ao fundo listrado</button>
+      </div>
+      <div class="card"><h3>Logo do topo</h3>
+        <label>Logo (PNG com fundo transparente, de preferência 900×400 ou maior)</label><input id="lLogoFile" type="file" accept="image/png,image/webp">
+        <button class="btn g" id="lLogoReset">Voltar ao logo original</button>
+      </div>
+      <button class="btn" id="lSave">Salvar aparência</button>
+    </div>
+    <div class="phone"><div class="screen" id="pvScreen"><div class="pvStripes" id="pvStripes"></div><div class="pvDim" id="pvDim"></div>
+      <div class="pvTop"><span>☰</span><img id="pvLogo" alt=""><b id="pvLogoTxt">BETTER<br>ANIME</b><span>⌕</span></div>
+      <div class="pvBody"><div class="pvBanner"></div><div class="pvSec">LANÇAMENTOS</div><div class="pvRow"><i></i><i></i></div><div class="pvSec">FAVORITOS</div><div class="pvRow"><i></i><i></i><i></i></div></div>
+    </div><p class="note" style="text-align:center">Prévia</p></div>
+  </div>
 </section>
 
 <section id="t-ads" class="hidden">
@@ -180,7 +214,7 @@ async function boot(){
 
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x===b));
-  ["users","alerts","notif","ads","upd"].forEach(t => $("t-"+t).classList.toggle("hidden", t!==b.dataset.t));
+  ["users","alerts","notif","look","ads","upd"].forEach(t => $("t-"+t).classList.toggle("hidden", t!==b.dataset.t));
 });
 
 // ---------- Usuários ----------
@@ -264,9 +298,52 @@ $("ntBtn").onclick = async () => {
 };
 window.delN = async id => { await sb.from("notifications").delete().eq("id", id); loadNotifs(); };
 
+// ---------- Aparência ----------
+let look = { bg_image_url:"", bg_dim:35, bg_stripe_color:"#1B3A6B", logo_url:"" }, bgFile = null, logoFile = null;
+function stripes(color){ return `repeating-linear-gradient(135deg,transparent 0 3.3px,${color}61 3.3px 4.5px),linear-gradient(180deg,#0e1a33,#0b1328 60%,#12121a)`; }
+function previewLook(){
+  const bg = bgFile ? URL.createObjectURL(bgFile) : look.bg_image_url;
+  const st = $("pvStripes");
+  if (bg) { st.style.background = `url("${bg}") center/cover`; $("pvDim").style.opacity = look.bg_dim/100; }
+  else { st.style.background = stripes(look.bg_stripe_color); $("pvDim").style.opacity = 0; }
+  const lg = logoFile ? URL.createObjectURL(logoFile) : look.logo_url;
+  $("pvLogo").src = lg || ""; $("pvLogo").style.display = lg ? "" : "none"; $("pvLogoTxt").style.display = lg ? "none" : "";
+  $("lDimV").textContent = look.bg_dim + "%";
+}
+function fillLook(c){
+  look = { bg_image_url:c.bg_image_url||"", bg_dim:c.bg_dim??35, bg_stripe_color:c.bg_stripe_color||"#1B3A6B", logo_url:c.logo_url||"" };
+  $("lDim").value = look.bg_dim; $("lStripe").value = look.bg_stripe_color; previewLook(); brandLogo();
+}
+function brandLogo(){ document.querySelectorAll(".brand i").forEach(i => { i.innerHTML = look.logo_url ? `<img src="${esc(look.logo_url)}" style="width:100%;height:100%;object-fit:contain">` : "BA"; i.style.background = look.logo_url ? "#101018" : ""; }); }
+$("lDim").oninput = e => { look.bg_dim = +e.target.value; previewLook(); };
+$("lStripe").oninput = e => { look.bg_stripe_color = e.target.value.toUpperCase(); previewLook(); };
+$("lBgFile").onchange = e => { const f = e.target.files[0]; if (f && f.size > 3*1024*1024) { toast("Imagem acima de 3 MB"); e.target.value=""; return; } bgFile = f || null; previewLook(); };
+$("lLogoFile").onchange = e => { const f = e.target.files[0]; if (f && f.size > 3*1024*1024) { toast("Imagem acima de 3 MB"); e.target.value=""; return; } logoFile = f || null; previewLook(); };
+$("lBgReset").onclick = () => { bgFile = null; $("lBgFile").value = ""; look.bg_image_url = ""; previewLook(); toast("Clique em Salvar para aplicar"); };
+$("lLogoReset").onclick = () => { logoFile = null; $("lLogoFile").value = ""; look.logo_url = ""; previewLook(); toast("Clique em Salvar para aplicar"); };
+async function upAppearance(file, prefix){
+  const ext = (file.type.split("/")[1] || "png").replace("jpeg","jpg");
+  const path = `${prefix}-${Date.now()}.${ext}`;
+  const { error } = await sb.storage.from("appearance").upload(path, file, { upsert:true, contentType:file.type, cacheControl:"31536000" });
+  if (error) throw error;
+  return sb.storage.from("appearance").getPublicUrl(path).data.publicUrl;
+}
+$("lSave").onclick = async () => {
+  const b = $("lSave"); b.disabled = true; b.textContent = "Salvando…";
+  try {
+    if (bgFile) look.bg_image_url = await upAppearance(bgFile, "fundo");
+    if (logoFile) look.logo_url = await upAppearance(logoFile, "logo");
+    bgFile = logoFile = null; $("lBgFile").value = $("lLogoFile").value = "";
+    await saveCfg({ bg_image_url:look.bg_image_url, bg_dim:look.bg_dim, bg_stripe_color:look.bg_stripe_color, logo_url:look.logo_url }, "Aparência salva");
+    previewLook(); brandLogo();
+  } catch(e) { toast("Erro: " + e.message); }
+  b.disabled = false; b.textContent = "Salvar aparência";
+};
+
 // ---------- Config ----------
 async function loadCfg(){
   const { data:c } = await sb.from("app_config").select("*").eq("id",1).single(); if (!c) return;
+  fillLook(c);
   $("vipMsg").value = c.vip_message; $("uGame").value = c.unity_game_id; $("uUnit").value = c.unity_ad_unit; $("uTest").checked = c.unity_test_mode;
   $("pVer").value = c.latest_version_code; $("pNotice").value = c.update_notice; $("pReq").checked = c.update_required; $("pUrl").value = c.apk_url;
 }
