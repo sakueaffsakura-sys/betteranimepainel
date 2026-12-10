@@ -73,6 +73,7 @@ object AppState {
         signedIn = p.getBoolean("session", false) && Cloud.hasSession
         email = p.getString("email", "") ?: ""
         vipUntil = p.getLong("vip", 0L).takeIf { it > 0 }
+        avatarUrl = p.getString("avatar", "") ?: ""
         displayName = p.getString("name", "Visitante") ?: "Visitante"
         slideAutoPlay = p.getBoolean("slides", true)
         p.edit().putBoolean("migrated", true).apply()
@@ -92,11 +93,13 @@ object AppState {
     }
     var email by mutableStateOf(""); private set
     var vipUntil by mutableStateOf<Long?>(null); private set
+    var avatarUrl by mutableStateOf(""); private set
     val isVip get() = vipUntil?.let { it > System.currentTimeMillis() } == true
 
     private fun applyProfile(p: Cloud.Profile) {
         displayName = p.name.ifBlank { p.email.substringBefore('@') }; email = p.email; vipUntil = p.validityMillis
-        prefs?.edit()?.putString("email", email)?.putLong("vip", vipUntil ?: 0L)?.apply()
+        avatarUrl = p.avatarUrl
+        prefs?.edit()?.putString("email", email)?.putLong("vip", vipUntil ?: 0L)?.putString("avatar", avatarUrl)?.putString("name", displayName)?.apply()
     }
 
     /** Cria a conta no Supabase do painel e entra. Retorna a mensagem de erro, ou null. */
@@ -124,12 +127,33 @@ object AppState {
     }
 
     fun login(name: String) { displayName = name.trim().take(40).ifBlank { "Visitante" }; signedIn = true; persist() }
+    /** Salva a conta: nome e, se preenchidos, troca de senha. Retorna erro ou null. */
+    suspend fun saveAccount(name: String, current: String, new: String, confirm: String): String? {
+        val n = name.trim()
+        if (n.length !in 3..30) return "O nome de usuário deve ter de 3 a 30 caracteres."
+        val changingPassword = current.isNotEmpty() || new.isNotEmpty() || confirm.isNotEmpty()
+        if (changingPassword) {
+            if (current.isEmpty()) return "Informe a senha atual."
+            if (new.length < 6) return "A nova senha deve ter pelo menos 6 caracteres."
+            if (new != confirm) return "As novas senhas não coincidem."
+            if (new == current) return "A nova senha deve ser diferente da atual."
+        }
+        return runCatching {
+            if (n != displayName) { Cloud.updateName(n); displayName = n; persist() }
+            if (changingPassword) Cloud.changePassword(email, current, new)
+        }.exceptionOrNull()?.let { if (it is java.io.IOException) "Sem conexão com o servidor." else it.message ?: "Erro ao salvar." }
+    }
+
+    suspend fun changeAvatar(jpeg: ByteArray): String? = runCatching {
+        avatarUrl = Cloud.uploadAvatar(jpeg); prefs?.edit()?.putString("avatar", avatarUrl)?.apply()
+    }.exceptionOrNull()?.let { if (it is java.io.IOException) "Sem conexão com o servidor." else it.message ?: "Erro ao enviar a foto." }
+
     fun updateProfile(name: String) {
         displayName = name.trim().take(40).ifBlank { "Visitante" }; persist()
         val n = displayName
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { Cloud.updateName(n) } }
     }
-    fun logout() { Ads.reset(); signedIn = false; vipUntil = null; email = ""; Cloud.clear(); persist() }
+    fun logout() { Ads.reset(); signedIn = false; vipUntil = null; email = ""; avatarUrl = ""; Cloud.clear(); persist() }
     fun updateSlideAutoPlay(value: Boolean) { slideAutoPlay = value; persist() }
     fun isFavorite(ref: CatalogRef) = favorites.any { it.path == ref.path }
     fun isCompleted(ref: CatalogRef) = completed.any { it.path == ref.path }

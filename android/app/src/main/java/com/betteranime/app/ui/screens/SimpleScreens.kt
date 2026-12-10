@@ -250,54 +250,6 @@ private fun SearchMetadata(label: String, value: String) {
     )
 }
 
-@Composable
-fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
-    val context = LocalContext.current
-    var name by remember { mutableStateOf(AppState.displayName) }
-    StripedScreen {
-        Column(Modifier.fillMaxSize().imePadding()) {
-            BATopBar(onMenu, onSearch)
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
-                .padding(horizontal = 34.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(Modifier.height(32.dp))
-                Icon(Icons.Filled.Person, "Perfil", tint = BAColors.MenuText, modifier = Modifier.size(96.dp))
-                Spacer(Modifier.height(20.dp))
-                Text("PERFIL LOCAL", color = BAColors.MenuText, fontSize = 19.sp)
-                Spacer(Modifier.height(24.dp))
-                Text("Usuário", color = BAColors.MenuText, modifier = Modifier.fillMaxWidth())
-                AccountField(name, { name = it.take(40) }, "Nome de exibição")
-                Text("Sem autenticação externa configurada.", color = BAColors.TextDim, modifier = Modifier.padding(vertical = 18.dp))
-                TextButton(onClick = { AppState.updateProfile(name); Toast.makeText(context, "Perfil salvo", Toast.LENGTH_SHORT).show() }) { Text("Salvar") }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AccountField(
-    value: String,
-    onChange: (String) -> Unit,
-    hint: String,
-    password: Boolean = false,
-    readOnly: Boolean = false
-) {
-    Box(
-        Modifier.fillMaxWidth().heightIn(min = 40.dp)
-            .background(if (readOnly) Color(0xFF101010) else Color(0xFF151419), RoundedCornerShape(4.dp))
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        contentAlignment = Alignment.CenterStart
-    ) {
-        if (value.isEmpty()) Text(hint, color = Color(0xFFB8B8BD), fontSize = 13.sp)
-        BasicTextField(
-            value = value, onValueChange = onChange, readOnly = readOnly, singleLine = true,
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint },
-            textStyle = TextStyle(color = Color(0xFFC9C9CE), fontSize = 13.sp),
-            cursorBrush = SolidColor(Color.White),
-            visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else KeyboardType.Text)
-        )
-    }
-}
 
 @Composable
 private fun InfoRow(label: String, value: String) {

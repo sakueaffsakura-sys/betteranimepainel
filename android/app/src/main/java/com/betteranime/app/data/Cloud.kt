@@ -15,7 +15,7 @@ object Cloud {
     const val URL_BASE = "https://rexhwwqjmblsmwfyfnwo.supabase.co"
     const val KEY = "sb_publishable_cSHuHcGW0-zy9Wl4rA-15A_Nq4pNTkG"
 
-    data class Profile(val id: String, val name: String, val email: String, val validityMillis: Long?) {
+    data class Profile(val id: String, val name: String, val email: String, val validityMillis: Long?, val avatarUrl: String = "") {
         val isVip get() = validityMillis != null && validityMillis > System.currentTimeMillis()
     }
     data class Notice(val id: Long, val about: String, val message: String, val kind: String)
@@ -105,11 +105,12 @@ object Cloud {
 
     suspend fun profile(): Profile = withContext(Dispatchers.IO) {
         ensureToken()
-        val arr = JSONArray(http("GET", "/rest/v1/profiles?select=id,name,email,validity&id=eq.$userId"))
+        val arr = JSONArray(http("GET", "/rest/v1/profiles?select=id,name,email,validity,avatar_url&id=eq.$userId"))
         if (arr.length() == 0) throw SessionInvalid("Conta não encontrada.")
         val o = arr.getJSONObject(0)
         Profile(o.getString("id"), o.optString("name"), o.optString("email"),
-            o.optString("validity").takeIf { it.isNotBlank() && it != "null" }?.let { parseTime(it) })
+            o.optString("validity").takeIf { it.isNotBlank() && it != "null" }?.let { parseTime(it) },
+            o.optString("avatar_url").takeIf { it.startsWith("https://") }.orEmpty())
     }
 
     suspend fun updateName(name: String) = withContext(Dispatchers.IO) {
@@ -126,6 +127,33 @@ object Cloud {
         val o = JSONArray(http("GET", "/rest/v1/app_config?select=*&id=eq.1", auth = false)).getJSONObject(0)
         Config(o.optString("unity_game_id"), o.optString("unity_ad_unit"), o.optBoolean("unity_test_mode"),
             o.optInt("latest_version_code"), o.optBoolean("update_required"), o.optString("update_notice"), o.optString("apk_url"))
+    }
+
+    /** Troca a senha: confirma a senha atual entrando de novo e então grava a nova. */
+    suspend fun changePassword(email: String, current: String, new: String) = withContext(Dispatchers.IO) {
+        try {
+            saveSession(JSONObject(http("POST", "/auth/v1/token?grant_type=password",
+                JSONObject().put("email", email).put("password", current).toString(), auth = false)))
+        } catch (e: CloudError) { throw CloudError(if (e.status == 400) "Senha atual incorreta." else e.message ?: "Erro", e.status) }
+        http("PUT", "/auth/v1/user", JSONObject().put("password", new).toString())
+        Unit
+    }
+
+    /** Envia a foto de perfil (JPEG já reduzido) e grava o link no perfil. Retorna o link. */
+    suspend fun uploadAvatar(jpeg: ByteArray): String = withContext(Dispatchers.IO) {
+        ensureToken()
+        val uid = userId ?: throw SessionInvalid("Sessão expirada.")
+        val c = URL("$URL_BASE/storage/v1/object/avatars/$uid.jpg").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"; c.connectTimeout = 12_000; c.readTimeout = 20_000; c.doOutput = true
+        c.setRequestProperty("apikey", KEY); c.setRequestProperty("Authorization", "Bearer $access")
+        c.setRequestProperty("Content-Type", "image/jpeg"); c.setRequestProperty("x-upsert", "true")
+        c.outputStream.use { it.write(jpeg) }
+        val code = c.responseCode
+        runCatching { (if (code in 200..299) c.inputStream else c.errorStream)?.close() }
+        if (code !in 200..299) throw CloudError("Não foi possível enviar a foto (HTTP $code).", code)
+        val url = "$URL_BASE/storage/v1/object/public/avatars/$uid.jpg?v=${System.currentTimeMillis()}"
+        http("PATCH", "/rest/v1/profiles?id=eq.$uid", JSONObject().put("avatar_url", url).toString())
+        url
     }
 
     /** Envia eventos de anúncio em lote (JSON array). Retorna true se o servidor aceitou. */
