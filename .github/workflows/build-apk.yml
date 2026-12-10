@@ -95,9 +95,10 @@ jobs:
       - name: Enviar ao Supabase e publicar no painel
         if: github.event_name == 'push' || inputs.publicar
         env:
-          AVISO: ${{ github.event_name == 'push' && github.event.head_commit.message || inputs.aviso }}
+          AVISO_RAW: ${{ github.event_name == 'push' && github.event.head_commit.message || inputs.aviso }}
           OBRIG: ${{ inputs.obrigatoria == true }}
         run: |
+          AVISO=$(printf '%s' "$AVISO_RAW" | head -n1)
           V=${{ steps.ver.outputs.code }}
           H="x-github-oidc: ${{ steps.oidc.outputs.token }}"
           U=$(curl -sS -X POST "$CI_URL" -H "$H" -H "Content-Type: application/json" -d "{\"action\":\"upload-url\",\"versionCode\":$V}")
