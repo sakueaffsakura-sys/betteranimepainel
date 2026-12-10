@@ -59,6 +59,7 @@ tbody tr:hover td{background:rgba(255,255,255,.02)}
 .chk{display:flex;align-items:center;gap:9px;margin-top:14px}.chk input{width:16px;height:16px;accent-color:var(--acc2)}.chk label{margin:0;color:var(--txt);font-size:13px}
 dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);border-radius:14px;width:min(460px,92vw);padding:22px}dialog::backdrop{background:rgba(0,0,0,.6)}
 .note{color:var(--mut);font-size:12px;margin-top:10px}
+.av{width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:9px;display:inline-grid;place-items:center;background:var(--card2);color:var(--mut);font-size:12px;font-weight:700}
 .reason{max-width:420px}.reason small{display:block;color:var(--mut);margin-top:3px}
 .look{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px;align-items:start}
 .phone{position:sticky;top:80px;background:#05060a;border:1px solid var(--line2);border-radius:30px;padding:10px}
@@ -243,7 +244,8 @@ function renderUsers(){
   $("uBody").innerHTML = users.filter(u => !q || (u.name+u.email+u.id).toLowerCase().includes(q)).map(u => {
     const v = u.validity ? new Date(u.validity) : null;
     const tag = !v ? '<span class="tag free">Grátis</span>' : v > now ? `<span class="tag vip">VIP até ${fmt(v)}</span>` : `<span class="tag exp">Venceu ${fmt(v)}</span>`;
-    return `<tr><td>${esc(u.name)} ${u.is_admin?'<span class="tag adm">admin</span>':''}</td><td>${esc(u.email)}</td><td class="mono">${u.id}</td><td>${tag}</td>
+    const av = u.avatar_url ? `<img src="${esc(u.avatar_url)}" loading="lazy" alt="" class="av">` : `<span class="av">${esc((u.name||"?")[0].toUpperCase())}</span>`;
+    return `<tr><td style="white-space:nowrap">${av}${esc(u.name)} ${u.is_admin?'<span class="tag adm">admin</span>':''}</td><td>${esc(u.email)}</td><td class="mono">${u.id}</td><td>${tag}</td>
       <td style="white-space:nowrap"><button class="btn g s" onclick="edit('${u.id}')">Editar</button><button class="btn r s" onclick="del('${u.id}')">Apagar</button></td></tr>`;
   }).join("") || '<tr><td colspan="5" class="empty">Nenhum usuário.</td></tr>';
 }
