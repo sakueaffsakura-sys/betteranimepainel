@@ -116,8 +116,7 @@ fun BATopBar(onMenu: () -> Unit, onSearch: () -> Unit) {
         val logoModifier = Modifier.align(Alignment.Center).fillMaxWidth(0.30f).height(46.dp)
         val customLogo = com.betteranime.app.data.Appearance.logo
         if (customLogo != null) Image(customLogo.asImageBitmap(), "Better Anime", logoModifier, contentScale = ContentScale.Fit)
-        else Image(painterResource(R.drawable.logo_text), "Better Anime", logoModifier, contentScale = ContentScale.Fit,
-            filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
+        else Image(painterResource(R.drawable.logo_text), "Better Anime", logoModifier, contentScale = ContentScale.Fit)
         IconButton(
             onClick = onSearch,
             modifier = Modifier
