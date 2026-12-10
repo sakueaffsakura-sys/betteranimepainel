@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BetterAnime Painel</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#0d0f14;--card:#161a22;--line:#252b37;--txt:#e7e9ee;--mut:#8a93a6;--acc:#ff4d6d;--acc2:#7c5cff;--ok:#2ecc71;--warn:#f5a623}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);background:#11141b;position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0;background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;color:transparent}
+header .sp{flex:1}nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{background:none;border:1px solid transparent;color:var(--mut);padding:8px 12px;border-radius:8px;cursor:pointer;font-size:14px}
+nav button.on{color:var(--txt);border-color:var(--line);background:var(--card)}
+main{max-width:1100px;margin:0 auto;padding:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+.card h2{margin:0 0 12px;font-size:16px}
+label{display:block;font-size:12px;color:var(--mut);margin:10px 0 4px}
+input,textarea,select{width:100%;background:#0f1218;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:9px 10px;font-size:14px;font-family:inherit}
+textarea{min-height:80px;resize:vertical}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.btn{background:linear-gradient(90deg,var(--acc),var(--acc2));border:0;color:#fff;padding:9px 16px;border-radius:8px;cursor:pointer;font-weight:600;font-size:14px;margin-top:12px}
+.btn.g{background:#232938}.btn.r{background:#5a1d28}.btn.s{padding:5px 10px;font-size:12px;margin:2px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--mut);font-weight:500}.mono{font-family:ui-monospace,monospace;font-size:11px;color:var(--mut)}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600}
+.vip{background:#3b2f0a;color:#f5c542}.free{background:#1e2430;color:var(--mut)}.exp{background:#3a1a1f;color:#ff7b8a}.adm{background:#271f4a;color:#a995ff}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}.stat b{font-size:24px;display:block}.stat span{color:var(--mut);font-size:12px}
+#login{max-width:360px;margin:12vh auto}.hidden{display:none!important}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#232938;padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;transition:.2s;pointer-events:none}
+#toast.show{opacity:1}.chk{display:flex;align-items:center;gap:8px;margin-top:12px}.chk input{width:auto}
+dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:12px;width:min(440px,92vw)}dialog::backdrop{background:#000a}
+.note{color:var(--mut);font-size:12px;margin-top:8px}
+</style>
+</head>
+<body>
+<div id="login" class="card">
+  <h2>BetterAnime Painel</h2>
+  <label>Email</label><input id="le" type="email" autocomplete="username">
+  <label>Senha</label><input id="lp" type="password" autocomplete="current-password">
+  <button class="btn" id="lb">Entrar</button>
+  <p class="note">Primeiro acesso? A primeira conta criada vira administradora.</p>
+  <button class="btn g" id="lr">Criar conta</button>
+</div>
+
+<div id="app" class="hidden">
+<header><h1>BetterAnime Painel</h1>
+<nav><button data-t="users" class="on">Usuários</button><button data-t="notif">Notificações</button><button data-t="ads">Unity Ads</button><button data-t="upd">Atualização</button></nav>
+<div class="sp"></div><span id="who" class="mono"></span><button class="btn g s" id="out">Sair</button></header>
+<main>
+<section id="t-users">
+  <div class="stats"><div class="stat"><b id="sTot">0</b><span>Usuários</span></div><div class="stat"><b id="sVip">0</b><span>VIP ativos</span></div><div class="stat"><b id="sExp">0</b><span>VIP vencidos</span></div></div>
+  <div class="card"><h2>Novo usuário</h2>
+    <div class="row"><div><label>Nome</label><input id="nName"></div><div><label>Email</label><input id="nEmail" type="email"></div>
+    <div><label>Senha</label><input id="nPass" type="text" placeholder="mín. 6 caracteres"></div><div><label>Validade VIP (opcional)</label><input id="nVal" type="date"></div></div>
+    <button class="btn" id="nBtn">Criar usuário</button></div>
+  <div class="card"><h2>Usuários</h2><input id="q" placeholder="Buscar por nome, email ou id">
+    <div style="overflow:auto"><table><thead><tr><th>Nome</th><th>Email</th><th>ID</th><th>Validade</th><th></th></tr></thead><tbody id="uBody"></tbody></table></div></div>
+</section>
+
+<section id="t-notif" class="hidden">
+  <div class="card"><h2>Enviar notificação</h2>
+    <label>Sobre</label><input id="ntAbout" placeholder="Ex.: Novos episódios">
+    <label>Mensagem</label><textarea id="ntMsg"></textarea>
+    <label>Destino</label><select id="ntTo"><option value="">Todos os usuários</option></select>
+    <button class="btn" id="ntBtn">Enviar</button></div>
+  <div class="card"><h2>Conta VIP</h2>
+    <label>Aviso enviado automaticamente quando uma conta fica VIP</label><textarea id="vipMsg"></textarea>
+    <p class="note">A data de validade é adicionada ao final da mensagem.</p>
+    <button class="btn" id="vipBtn">Salvar aviso VIP</button></div>
+  <div class="card"><h2>Enviadas</h2><div style="overflow:auto"><table><thead><tr><th>Data</th><th>Tipo</th><th>Sobre</th><th>Mensagem</th><th>Para</th><th></th></tr></thead><tbody id="ntBody"></tbody></table></div></div>
+</section>
+
+<section id="t-ads" class="hidden">
+  <div class="card"><h2>Unity Ads</h2>
+    <div class="row"><div><label>Game ID (Android)</label><input id="uGame"></div><div><label>Ad Unit / Placement ID</label><input id="uUnit" placeholder="Interstitial_Android"></div></div>
+    <div class="chk"><input type="checkbox" id="uTest"><label for="uTest" style="margin:0">Modo de teste</label></div>
+    <p class="note">Usuários VIP não veem anúncios. O app lê essa chave ao abrir.</p>
+    <button class="btn" id="uBtn">Salvar</button></div>
+</section>
+
+<section id="t-upd" class="hidden">
+  <div class="card"><h2>Atualização do app</h2>
+    <div class="row"><div><label>versionCode mais recente</label><input id="pVer" type="number" min="0"></div></div>
+    <label>Aviso</label><textarea id="pNotice" placeholder="O que mudou nesta versão"></textarea>
+    <div class="chk"><input type="checkbox" id="pReq"><label for="pReq" style="margin:0">Atualização obrigatória (bloqueia o app até atualizar)</label></div>
+    <label>APK</label><input id="pFile" type="file" accept=".apk">
+    <label>Link do APK</label><input id="pUrl" placeholder="preenchido ao enviar o arquivo, ou cole um link">
+    <p class="note">Apps com versionCode menor que o informado recebem o aviso.</p>
+    <button class="btn" id="pBtn">Salvar atualização</button></div>
+</section>
+</main></div>
+
+<dialog id="dlg"><h2 id="dT" style="margin-top:0">Editar</h2>
+  <label>Nome</label><input id="dName"><label>Email</label><input id="dEmail" type="email">
+  <label>Nova senha (deixe vazio para manter)</label><input id="dPass" type="text">
+  <label>Validade VIP</label><input id="dVal" type="date">
+  <div class="chk"><input type="checkbox" id="dAdm"><label for="dAdm" style="margin:0">Administrador</label></div>
+  <div><button class="btn" id="dSave">Salvar</button> <button class="btn g" id="d30">+30 dias VIP</button> <button class="btn g" id="dClose">Cancelar</button></div>
+</dialog>
+<div id="toast"></div>
+
+<script>
+const SUPABASE_URL = "https://rexhwwqjmblsmwfyfnwo.supabase.co";
+const SUPABASE_KEY = "sb_publishable_cSHuHcGW0-zy9Wl4rA-15A_Nq4pNTkG";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const toast = m => { const t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2600); };
+const fmt = d => d ? new Date(d).toLocaleDateString("pt-BR") : "—";
+const toDate = d => d ? new Date(d).toISOString().slice(0,10) : "";
+const endOfDay = v => v ? new Date(v+"T23:59:59-03:00").toISOString() : null;
+let users = [], me = null, editing = null;
+
+async function fn(body){
+  const { data, error } = await sb.functions.invoke("admin-users", { body });
+  if (error) { let m = error.message; try { m = (await error.context.json()).error || m } catch {} throw new Error(m); }
+  return data;
+}
+
+$("lb").onclick = async () => {
+  const { error } = await sb.auth.signInWithPassword({ email: $("le").value.trim(), password: $("lp").value });
+  if (error) return toast("Login falhou: " + error.message); boot();
+};
+$("lr").onclick = async () => {
+  const { error } = await sb.auth.signUp({ email: $("le").value.trim(), password: $("lp").value });
+  if (error) return toast(error.message); toast("Conta criada. Se pedir confirmação, veja seu email."); boot();
+};
+$("out").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+async function boot(){
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return;
+  const { data: p } = await sb.from("profiles").select("*").eq("id", session.user.id).single();
+  if (!p?.is_admin) { toast("Esta conta não é administradora."); await sb.auth.signOut(); return; }
+  me = p; $("who").textContent = p.email; $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+  loadUsers(); loadCfg(); loadNotifs();
+}
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x===b));
+  ["users","notif","ads","upd"].forEach(t => $("t-"+t).classList.toggle("hidden", t!==b.dataset.t));
+});
+
+// ---------- Usuários ----------
+async function loadUsers(){
+  const { data, error } = await sb.from("profiles").select("*").order("created_at",{ascending:false});
+  if (error) return toast(error.message);
+  users = data; renderUsers();
+  const now = Date.now();
+  $("sTot").textContent = users.length;
+  $("sVip").textContent = users.filter(u => u.validity && new Date(u.validity) > now).length;
+  $("sExp").textContent = users.filter(u => u.validity && new Date(u.validity) <= now).length;
+  $("ntTo").innerHTML = '<option value="">Todos os usuários</option>' + users.map(u => `<option value="${u.id}">${esc(u.name)} — ${esc(u.email)}</option>`).join("");
+}
+function renderUsers(){
+  const q = $("q").value.toLowerCase(), now = Date.now();
+  $("uBody").innerHTML = users.filter(u => !q || (u.name+u.email+u.id).toLowerCase().includes(q)).map(u => {
+    const v = u.validity ? new Date(u.validity) : null;
+    const tag = !v ? '<span class="tag free">Grátis</span>' : v > now ? `<span class="tag vip">VIP até ${fmt(v)}</span>` : `<span class="tag exp">Venceu ${fmt(v)}</span>`;
+    return `<tr><td>${esc(u.name)} ${u.is_admin?'<span class="tag adm">admin</span>':''}</td><td>${esc(u.email)}</td><td class="mono">${u.id}</td><td>${tag}</td>
+      <td style="white-space:nowrap"><button class="btn g s" onclick="edit('${u.id}')">Editar</button><button class="btn r s" onclick="del('${u.id}')">Apagar</button></td></tr>`;
+  }).join("") || '<tr><td colspan="5" class="note">Nenhum usuário.</td></tr>';
+}
+$("q").oninput = renderUsers;
+$("nBtn").onclick = async () => {
+  try { await fn({ action:"create", name:$("nName").value.trim(), email:$("nEmail").value.trim(), password:$("nPass").value, validity:endOfDay($("nVal").value) });
+    toast("Usuário criado"); ["nName","nEmail","nPass","nVal"].forEach(i=>$(i).value=""); loadUsers(); loadNotifs(); } catch(e){ toast(e.message) }
+};
+window.edit = id => { editing = users.find(u => u.id===id); $("dT").textContent = "Editar " + editing.name;
+  $("dName").value = editing.name; $("dEmail").value = editing.email; $("dPass").value = ""; $("dVal").value = toDate(editing.validity); $("dAdm").checked = editing.is_admin; $("dlg").showModal(); };
+$("dClose").onclick = () => $("dlg").close();
+$("d30").onclick = () => { const base = editing.validity && new Date(editing.validity) > Date.now() ? new Date(editing.validity) : new Date(); base.setDate(base.getDate()+30); $("dVal").value = toDate(base); };
+$("dSave").onclick = async () => {
+  try {
+    const u = editing, email = $("dEmail").value.trim();
+    if (email !== u.email) await fn({ action:"email", id:u.id, email });
+    if ($("dPass").value) await fn({ action:"password", id:u.id, password:$("dPass").value });
+    const { error } = await sb.from("profiles").update({ name:$("dName").value.trim(), validity:endOfDay($("dVal").value), is_admin: u.id===me.id ? true : $("dAdm").checked }).eq("id", u.id);
+    if (error) throw error; $("dlg").close(); toast("Salvo"); loadUsers(); loadNotifs();
+  } catch(e){ toast(e.message) }
+};
+window.del = async id => { const u = users.find(x=>x.id===id); if (!confirm(`Apagar ${u.email}? Não dá para desfazer.`)) return;
+  try { await fn({ action:"delete", id }); toast("Apagado"); loadUsers(); } catch(e){ toast(e.message) } };
+
+// ---------- Notificações ----------
+async function loadNotifs(){
+  const { data } = await sb.from("notifications").select("*, profiles(email)").order("created_at",{ascending:false}).limit(100);
+  $("ntBody").innerHTML = (data||[]).map(n => `<tr><td>${new Date(n.created_at).toLocaleString("pt-BR")}</td><td><span class="tag ${n.kind==='vip'?'vip':'free'}">${n.kind}</span></td>
+    <td>${esc(n.about)}</td><td>${esc(n.message)}</td><td>${n.user_id ? esc(n.profiles?.email) : "Todos"}</td><td><button class="btn r s" onclick="delN(${n.id})">Apagar</button></td></tr>`).join("") || '<tr><td colspan="6" class="note">Nenhuma.</td></tr>';
+}
+$("ntBtn").onclick = async () => {
+  if (!$("ntAbout").value.trim() || !$("ntMsg").value.trim()) return toast("Preencha sobre e mensagem");
+  const { error } = await sb.from("notifications").insert({ about:$("ntAbout").value.trim(), message:$("ntMsg").value.trim(), user_id:$("ntTo").value || null });
+  if (error) return toast(error.message); toast("Enviada"); $("ntAbout").value = $("ntMsg").value = ""; loadNotifs();
+};
+window.delN = async id => { await sb.from("notifications").delete().eq("id", id); loadNotifs(); };
+
+// ---------- Config ----------
+async function loadCfg(){
+  const { data:c } = await sb.from("app_config").select("*").eq("id",1).single(); if (!c) return;
+  $("vipMsg").value = c.vip_message; $("uGame").value = c.unity_game_id; $("uUnit").value = c.unity_ad_unit; $("uTest").checked = c.unity_test_mode;
+  $("pVer").value = c.latest_version_code; $("pNotice").value = c.update_notice; $("pReq").checked = c.update_required; $("pUrl").value = c.apk_url;
+}
+async function saveCfg(patch, msg){ const { error } = await sb.from("app_config").update({ ...patch, updated_at:new Date().toISOString() }).eq("id",1); toast(error ? error.message : msg); }
+$("vipBtn").onclick = () => saveCfg({ vip_message:$("vipMsg").value.trim() }, "Aviso VIP salvo");
+$("uBtn").onclick = () => saveCfg({ unity_game_id:$("uGame").value.trim(), unity_ad_unit:$("uUnit").value.trim(), unity_test_mode:$("uTest").checked }, "Unity Ads salvo");
+$("pBtn").onclick = async () => {
+  const f = $("pFile").files[0];
+  if (f) {
+    toast("Enviando APK…");
+    const path = `betteranime-v${$("pVer").value || Date.now()}.apk`;
+    const { error } = await sb.storage.from("apk").upload(path, f, { upsert:true, contentType:"application/vnd.android.package-archive" });
+    if (error) return toast(error.message);
+    $("pUrl").value = sb.storage.from("apk").getPublicUrl(path).data.publicUrl;
+  }
+  saveCfg({ latest_version_code: parseInt($("pVer").value)||0, update_notice:$("pNotice").value.trim(), update_required:$("pReq").checked, apk_url:$("pUrl").value.trim() }, "Atualização salva");
+};
+boot();
+</script>
+</body>
+</html>
