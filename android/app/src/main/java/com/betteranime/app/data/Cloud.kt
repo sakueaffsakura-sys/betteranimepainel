@@ -23,7 +23,8 @@ object Cloud {
         val unityGameId: String, val unityAdUnit: String, val unityTest: Boolean,
         val latestVersion: Int, val updateRequired: Boolean, val updateNotice: String, val apkUrl: String,
         val bgImageUrl: String = "", val bgDim: Int = 35, val stripeColor: String = "", val logoUrl: String = "",
-        val unityBannerUnit: String = "", val adEveryEpisodes: Int = 5
+        val unityBannerUnit: String = "", val adEveryEpisodes: Int = 5,
+        val links: Map<String, String> = emptyMap()
     )
     open class CloudError(msg: String, val status: Int = 0) : Exception(msg)
     /** Sessão realmente inválida (conta apagada, refresh recusado). Só isso encerra o login. */
@@ -131,7 +132,10 @@ object Cloud {
             o.optInt("latest_version_code"), o.optBoolean("update_required"), o.optString("update_notice"), o.optString("apk_url"),
             o.optString("bg_image_url").takeIf { it.startsWith("https://") }.orEmpty(), o.optInt("bg_dim", 35),
             o.optString("bg_stripe_color"), o.optString("logo_url").takeIf { it.startsWith("https://") }.orEmpty(),
-            o.optString("unity_banner_unit"), o.optInt("ad_every_episodes", 5))
+            o.optString("unity_banner_unit"), o.optInt("ad_every_episodes", 5),
+            listOf("discord", "facebook", "instagram", "twitter", "site").associateWith { k ->
+                o.optString("link_$k").trim().takeIf { it.startsWith("https://") }.orEmpty()
+            })
     }
 
     /** Troca a senha: confirma a senha atual entrando de novo e então grava a nova. */

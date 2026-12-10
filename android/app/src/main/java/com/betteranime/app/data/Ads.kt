@@ -110,12 +110,14 @@ object Ads {
         val next = (counted + key).let { if (it.size > 300) it.drop(it.size - 300).toSet() else it }
         val n = prefs.getInt("since_ad", 0) + 1
         prefs.edit().putStringSet("counted", next).putInt("since_ad", n).apply()
-        track("episode_watched", "$n/$everyEpisodes")
+        track("episode_watched", "$n/$effectiveEvery")
     }
 
     /** Há anúncio pendente antes deste episódio? (nunca para VIP ou sem anúncio configurado) */
+    private val effectiveEvery get() = if (AppState.helpMore) maxOf(1, everyEpisodes / 2) else everyEpisodes
+
     fun dueBeforeEpisode(): Boolean =
-        appContext != null && !AppState.isVip && placement.isNotBlank() && prefs.getInt("since_ad", 0) >= everyEpisodes
+        appContext != null && !AppState.isVip && placement.isNotBlank() && prefs.getInt("since_ad", 0) >= effectiveEvery
 
     /**
      * Mostra o anúncio pendente e chama [onDone] ao terminar (concluído, pulado ou falha).

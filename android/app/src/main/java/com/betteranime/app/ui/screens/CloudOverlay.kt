@@ -42,7 +42,7 @@ fun CloudGate(content: @Composable () -> Unit) {
         while (true) {
             // Em segundo plano não consulta o servidor: economiza dados, bateria e requisições.
             if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))
-                runCatching { Cloud.config() }.onSuccess { if (it != config) config = it; Ads.configure(context, it); com.betteranime.app.data.Appearance.apply(context, it) }
+                runCatching { Cloud.config() }.onSuccess { if (it != config) config = it; Ads.configure(context, it); com.betteranime.app.data.Appearance.apply(context, it); if (AppState.socialLinks != it.links) AppState.socialLinks = it.links }
             delay(10 * 60_000L)
         }
     }

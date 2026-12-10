@@ -1,143 +1,173 @@
 package com.betteranime.app.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Chat
-import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
+import androidx.compose.material.icons.automirrored.outlined.Login
+import androidx.compose.material.icons.outlined.CalendarViewMonth
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.ViewAgenda
-import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.betteranime.app.R
 import com.betteranime.app.data.AppState
 import com.betteranime.app.ui.Route
-import com.betteranime.app.ui.theme.BAColors
+
+// Cores e medidas do print do menu (720 px = 360 dp; menu ocupa 73% da largura).
+private val SheetBg = Color(0xFF14131A)
+private val MenuBlue = Color(0xFF6C93C8)
+private val NameColor = Color(0xFFB9BDC8)
+private val HandleColor = Color(0xFF5E616C)
+private val ChipText = Color(0xFF8E919C)
+private val ChipCount = Color(0xFFC9CBD3)
+private val FavBorder = Color(0xFF8E1B22)
+private val DoneBorder = Color(0xFF1E6A24)
+private val SplitLine = Color(0xFF2A4A72)
+private val SocialGrey = Color(0xFF8D96A8)
+private val ThumbGreen = Color(0xFF2FD27A)
 
 @Composable
 fun DrawerContent(onNavigate: (Route) -> Unit, onLogout: () -> Unit) {
     val context = LocalContext.current
+    fun openLink(key: String) {
+        val url = AppState.socialLinks[key].orEmpty()
+        if (url.isBlank()) { Toast.makeText(context, "Link ainda não configurado.", Toast.LENGTH_SHORT).show(); return }
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    }
 
     ModalDrawerSheet(
         modifier = Modifier.fillMaxWidth(0.73f),
         drawerShape = RectangleShape,
-        drawerContainerColor = BAColors.Background,
+        drawerContainerColor = SheetBg,
     ) {
-        BoxWithConstraints(
-            Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding()
-        ) {
-            val viewportHeight = maxHeight
+        BoxWithConstraints(Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding()) {
+            val viewport = maxHeight
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                    .heightIn(min = viewportHeight),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = viewport),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-            Column(Modifier.fillMaxWidth()) {
-            // ---------- Perfil ----------
-            Row(
-                Modifier.padding(start = 14.dp, top = 14.dp, end = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Filled.Person, "Perfil", tint = BAColors.MenuText, modifier = Modifier.size(48.dp))
-                Spacer(Modifier.width(13.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        AppState.displayName, color = Color(0xFFB6BAC6), fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold, lineHeight = 19.sp
-                    )
-                    Spacer(Modifier.height(5.dp))
-                    Text("Perfil local", color = BAColors.TextDim, fontSize = 14.sp)
+                Column(Modifier.fillMaxWidth()) {
+                    // ---------- Perfil: foto redonda, nome em 2 linhas, @usuário ----------
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onNavigate(Route.Account) }
+                            .padding(start = 14.dp, top = 14.dp, end = 14.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Box(Modifier.size(48.dp).clip(CircleShape).background(Color(0xFF1C1B22)), contentAlignment = Alignment.Center) {
+                            Avatar(AppState.avatarUrl)
+                        }
+                        Spacer(Modifier.width(13.dp))
+                        Column(Modifier.weight(1f).padding(top = 6.dp)) {
+                            Text(AppState.displayName, color = NameColor, fontSize = 15.5.sp, fontWeight = FontWeight.Bold,
+                                lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(6.dp))
+                            Text("@" + AppState.email.substringBefore('@').ifBlank { AppState.displayName },
+                                color = HandleColor, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+
+                    // ---------- Favoritos / Completos / atualizar ----------
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 14.dp, top = 20.dp, end = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CountChip(AppState.favorites.size, "Favoritos", FavBorder) { onNavigate(Route.Favorites) }
+                        Spacer(Modifier.width(5.dp))
+                        CountChip(AppState.completed.size, "Completos", DoneBorder) { onNavigate(Route.Completed) }
+                        Spacer(Modifier.weight(1f))
+                        Icon(Icons.Filled.Refresh, "Atualizar", tint = Color(0xFF9DA3B0),
+                            modifier = Modifier.size(24.dp).clickable { onNavigate(Route.Home) })
+                    }
+
+                    Spacer(Modifier.height(22.dp))
+
+                    // ---------- Menu principal ----------
+                    DrawerItem(Icons.Outlined.Home, "Página Inicial") { onNavigate(Route.Home) }
+                    DrawerItem(Icons.Outlined.CalendarViewMonth, "Temporada") { onNavigate(Route.Season) }
+                    DrawerItem(Icons.AutoMirrored.Outlined.FormatListBulleted, "Lista de Animes") { onNavigate(Route.AnimeList) }
+                    DrawerItem(Icons.Outlined.Movie, "Filmes") { onNavigate(Route.Films) }
+                    DrawerItem(Icons.Outlined.Event, "Calendário") { onNavigate(Route.Calendar) }
+                    DrawerItem(Icons.Outlined.History, "Histórico") { onNavigate(Route.History) }
+                    Spacer(Modifier.height(24.dp))
                 }
-            }
 
-            // ---------- Favoritos / Completos ----------
-            Row(
-                Modifier.fillMaxWidth().padding(start = 14.dp, top = 20.dp, end = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CountChip(AppState.favorites.size, "Favoritos", Color(0xFF8E1B1B), Modifier.weight(1f)) { onNavigate(Route.Favorites) }
-                Spacer(Modifier.width(5.dp))
-                CountChip(AppState.completed.size, "Completos", Color(0xFF1F6B1F), Modifier.weight(1.08f)) { onNavigate(Route.Completed) }
-                Spacer(Modifier.width(9.dp))
-                Icon(Icons.Filled.Refresh, "Atualizar", tint = BAColors.MenuText, modifier = Modifier.size(24.dp).clickable { onNavigate(Route.Home) })
-            }
+                Column(Modifier.fillMaxWidth()) {
+                    // ---------- Redes sociais (links definidos no painel) ----------
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SocialIcon(painterResource(R.drawable.ic_discord), "Discord") { openLink("discord") }
+                        SocialIcon(painterResource(R.drawable.ic_social_facebook), "Facebook") { openLink("facebook") }
+                        SocialIcon(painterResource(R.drawable.ic_social_instagram), "Instagram") { openLink("instagram") }
+                        SocialIcon(painterResource(R.drawable.ic_social_twitter), "Twitter") { openLink("twitter") }
+                        SocialIcon(rememberVectorPainter(Icons.Outlined.Language), "Site") { openLink("site") }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(SplitLine))
 
-            Spacer(Modifier.height(24.dp))
-
-            // ---------- Menu ----------
-            Column(Modifier.fillMaxWidth()) {
-            DrawerItem(Icons.Filled.Home, "Página Inicial") { onNavigate(Route.Home) }
-            DrawerItem(Icons.Filled.ViewAgenda, "Temporada") { onNavigate(Route.Season) }
-            DrawerItem(Icons.AutoMirrored.Filled.FormatListBulleted, "Lista de Animes") { onNavigate(Route.AnimeList) }
-            DrawerItem(Icons.Filled.ViewAgenda, "Filmes") { onNavigate(Route.Films) }
-            DrawerItem(Icons.Filled.Event, "Calendário") { onNavigate(Route.Calendar) }
-            DrawerItem(Icons.Filled.History, "Histórico") { onNavigate(Route.History) }
-
-            }
-
-            Spacer(Modifier.height(22.dp))
-            }
-            Column(Modifier.fillMaxWidth()) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF1E3A5F)))
-            DrawerItem(Icons.Filled.Person, "Conta") { onNavigate(Route.Account) }
-            DrawerItem(Icons.Filled.Settings, "Definições") { onNavigate(Route.Settings) }
-            DrawerItem(Icons.AutoMirrored.Filled.ExitToApp, "Deslogar") { onLogout() }
-            Spacer(Modifier.height(6.dp))
-            }
+                    // ---------- Ajudar mais ----------
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { AppState.updateHelpMore(!AppState.helpMore) }
+                            .padding(start = 16.dp, end = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Filled.Handshake, null, tint = MenuBlue, modifier = Modifier.size(26.dp))
+                        Spacer(Modifier.width(24.dp))
+                        Text("Ajudar mais 😊", color = MenuBlue, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = AppState.helpMore, onCheckedChange = { AppState.updateHelpMore(it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = ThumbGreen, checkedTrackColor = Color(0xFF3A3F48),
+                                uncheckedThumbColor = ThumbGreen, uncheckedTrackColor = Color(0xFF3A3F48),
+                                checkedBorderColor = Color.Transparent, uncheckedBorderColor = Color.Transparent
+                            ),
+                            thumbContent = null,
+                            modifier = Modifier.height(24.dp)
+                        )
+                    }
+                    DrawerItem(Icons.Outlined.Person, "Conta") { onNavigate(Route.Account) }
+                    DrawerItem(Icons.Outlined.Settings, "Definições") { onNavigate(Route.Settings) }
+                    DrawerItem(Icons.AutoMirrored.Outlined.Login, "Deslogar") { onLogout() }
+                    Spacer(Modifier.height(6.dp))
+                }
             }
         }
     }
@@ -146,32 +176,31 @@ fun DrawerContent(onNavigate: (Route) -> Unit, onLogout: () -> Unit) {
 @Composable
 private fun DrawerItem(icon: ImageVector, label: String, onClick: () -> Unit) {
     Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 50.dp)
-            .clickable(onClick = onClick)
-            .padding(start = 18.dp, end = 10.dp),
+        Modifier.fillMaxWidth().heightIn(min = 50.dp).clickable(onClick = onClick).padding(start = 18.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, label, tint = BAColors.MenuText, modifier = Modifier.size(23.dp))
-        Spacer(Modifier.width(24.dp))
-        Text(label, color = BAColors.MenuText, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Icon(icon, label, tint = MenuBlue, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(27.dp))
+        Text(label, color = MenuBlue, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }
 
 @Composable
-private fun CountChip(count: Int, label: String, border: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Row(
-        modifier
-            .clickable(onClick = onClick)
-            .border(1.dp, border, RoundedCornerShape(9.dp))
-            .padding(horizontal = 4.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("$count", color = Color(0xFFD3D3DC), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.width(3.dp))
-        Text(label, color = BAColors.TextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun SocialIcon(painter: Painter, label: String, onClick: () -> Unit) {
+    Box(Modifier.size(42.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(painter, label, tint = SocialGrey, modifier = Modifier.size(24.dp))
     }
 }
 
+@Composable
+private fun CountChip(count: Int, label: String, border: Color, onClick: () -> Unit) {
+    Row(
+        Modifier.height(31.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick)
+            .border(1.5.dp, border, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("$count", color = ChipCount, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.width(4.dp))
+        Text(label, color = ChipText, fontSize = 13.5.sp, maxLines = 1)
+    }
+}

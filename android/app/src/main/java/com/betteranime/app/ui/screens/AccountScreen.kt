@@ -206,7 +206,7 @@ private fun Field(
 
 /** Foto do perfil (link do Supabase). Sem foto: ícone de pessoa. */
 @Composable
-private fun Avatar(url: String) {
+internal fun Avatar(url: String) {
     val bitmap by produceState<Bitmap?>(AvatarCache.get(url), url) {
         if (value == null && url.startsWith("https://")) value = withContext(Dispatchers.IO) {
             runCatching {
@@ -217,7 +217,7 @@ private fun Avatar(url: String) {
     }
     val b = bitmap
     if (b != null) Image(b.asImageBitmap(), "Foto de perfil", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-    else Icon(Icons.Filled.Person, "Sem foto", tint = Color(0xFF6E6E78), modifier = Modifier.size(64.dp))
+    else Icon(Icons.Filled.Person, "Sem foto", tint = Color(0xFF6E6E78), modifier = Modifier.fillMaxSize(0.7f))
 }
 
 private object AvatarCache {

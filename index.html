@@ -135,6 +135,16 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);bor
         <label>Logo (PNG com fundo transparente, de preferência 900×400 ou maior)</label><input id="lLogoFile" type="file" accept="image/png,image/webp">
         <button class="btn g" id="lLogoReset">Voltar ao logo original</button>
       </div>
+      <div class="card"><h3>Redes sociais do menu lateral</h3>
+        <div class="row">
+          <div><label>Discord</label><input id="lkDiscord" placeholder="https://discord.gg/..."></div>
+          <div><label>Facebook</label><input id="lkFacebook" placeholder="https://facebook.com/..."></div>
+          <div><label>Instagram</label><input id="lkInstagram" placeholder="https://instagram.com/..."></div>
+          <div><label>Twitter / X</label><input id="lkTwitter" placeholder="https://x.com/..."></div>
+          <div><label>Site</label><input id="lkSite" placeholder="https://..."></div>
+        </div>
+        <p class="note">Só links começando com https://. Ícone sem link mostra "Link ainda não configurado".</p>
+      </div>
       <button class="btn" id="lSave">Salvar aparência</button>
     </div>
     <div class="phone"><div class="screen" id="pvScreen"><div class="pvStripes" id="pvStripes"></div><div class="pvDim" id="pvDim"></div>
@@ -325,6 +335,7 @@ function previewLook(){
 function fillLook(c){
   look = { bg_image_url:c.bg_image_url||"", bg_dim:c.bg_dim??35, bg_stripe_color:c.bg_stripe_color||"#1B3A6B", logo_url:c.logo_url||"" };
   $("lDim").value = look.bg_dim; $("lStripe").value = look.bg_stripe_color; previewLook(); brandLogo();
+  ["discord","facebook","instagram","twitter","site"].forEach(k => $("lk"+k[0].toUpperCase()+k.slice(1)).value = c["link_"+k] || "");
 }
 function brandLogo(){ document.querySelectorAll(".brand i").forEach(i => { i.innerHTML = look.logo_url ? `<img src="${esc(look.logo_url)}" style="width:100%;height:100%;object-fit:contain">` : "BA"; i.style.background = look.logo_url ? "#101018" : ""; }); }
 $("lDim").oninput = e => { look.bg_dim = +e.target.value; previewLook(); };
@@ -346,7 +357,13 @@ $("lSave").onclick = async () => {
     if (bgFile) look.bg_image_url = await upAppearance(bgFile, "fundo");
     if (logoFile) look.logo_url = await upAppearance(logoFile, "logo");
     bgFile = logoFile = null; $("lBgFile").value = $("lLogoFile").value = "";
-    await saveCfg({ bg_image_url:look.bg_image_url, bg_dim:look.bg_dim, bg_stripe_color:look.bg_stripe_color, logo_url:look.logo_url }, "Aparência salva");
+    const links = {};
+    for (const k of ["discord","facebook","instagram","twitter","site"]) {
+      const v = $("lk"+k[0].toUpperCase()+k.slice(1)).value.trim();
+      if (v && !v.startsWith("https://")) throw new Error(`O link de ${k} precisa começar com https://`);
+      links["link_"+k] = v;
+    }
+    await saveCfg({ bg_image_url:look.bg_image_url, bg_dim:look.bg_dim, bg_stripe_color:look.bg_stripe_color, logo_url:look.logo_url, ...links }, "Aparência salva");
     previewLook(); brandLogo();
   } catch(e) { toast("Erro: " + e.message); }
   b.disabled = false; b.textContent = "Salvar aparência";

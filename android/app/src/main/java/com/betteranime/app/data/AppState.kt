@@ -74,6 +74,7 @@ object AppState {
         email = p.getString("email", "") ?: ""
         vipUntil = p.getLong("vip", 0L).takeIf { it > 0 }
         avatarUrl = p.getString("avatar", "") ?: ""
+        helpMore = p.getBoolean("help_more", false)
         displayName = p.getString("name", "Visitante") ?: "Visitante"
         slideAutoPlay = p.getBoolean("slides", true)
         p.edit().putBoolean("migrated", true).apply()
@@ -94,6 +95,11 @@ object AppState {
     var email by mutableStateOf(""); private set
     var vipUntil by mutableStateOf<Long?>(null); private set
     var avatarUrl by mutableStateOf(""); private set
+    /** "Ajudar mais": o usuário aceita anúncios com o dobro da frequência para apoiar o app. */
+    var helpMore by mutableStateOf(false); private set
+    /** Links das redes vindos do painel (discord, facebook, instagram, twitter, site). */
+    var socialLinks by mutableStateOf<Map<String, String>>(emptyMap())
+    fun updateHelpMore(value: Boolean) { helpMore = value; prefs?.edit()?.putBoolean("help_more", value)?.apply() }
     val isVip get() = vipUntil?.let { it > System.currentTimeMillis() } == true
 
     private fun applyProfile(p: Cloud.Profile) {
