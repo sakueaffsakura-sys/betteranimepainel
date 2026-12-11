@@ -362,9 +362,14 @@ $("lLogoFile").onchange = e => { const f = e.target.files[0]; if (f && f.size > 
 $("lBgReset").onclick = () => { bgFile = null; $("lBgFile").value = ""; look.bg_image_url = ""; previewLook(); toast("Clique em Salvar para aplicar"); };
 $("lLogoReset").onclick = () => { logoFile = null; $("lLogoFile").value = ""; look.logo_url = ""; previewLook(); toast("Clique em Salvar para aplicar"); };
 async function upAppearance(file, prefix){
-  const ext = (file.type.split("/")[1] || "png").replace("jpeg","jpg");
+  const byName = { jpg:"image/jpeg", jpeg:"image/jpeg", png:"image/png", webp:"image/webp" };
+  const nameExt = (file.name.split(".").pop() || "").toLowerCase();
+  const type = /^image\/(jpeg|png|webp)$/.test(file.type) ? file.type : byName[nameExt];
+  if (!type) throw new Error("Formato não suportado (use JPG, PNG ou WEBP)");
+  const ext = type.split("/")[1].replace("jpeg","jpg");
   const path = `${prefix}-${Date.now()}.${ext}`;
-  const { error } = await sb.storage.from("appearance").upload(path, file, { upsert:true, contentType:file.type, cacheControl:"31536000" });
+  // Nome novo a cada envio: o app e o navegador nunca mostram a imagem antiga do cache.
+  const { error } = await sb.storage.from("appearance").upload(path, file, { contentType:type, cacheControl:"31536000" });
   if (error) throw error;
   return sb.storage.from("appearance").getPublicUrl(path).data.publicUrl;
 }
