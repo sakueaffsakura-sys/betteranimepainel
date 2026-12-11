@@ -62,27 +62,29 @@ object AppState {
     }
 
     /** Deixa a biblioteca local igual à da conta. Conta sem biblioteca ainda recebe a deste aparelho. */
-    suspend fun syncLibrary() {
-        if (!signedIn) return
-        val p = prefs ?: return
-        val server = runCatching { Cloud.loadLibrary() }.getOrElse { return }
+    suspend fun syncLibrary(): Boolean {
+        if (!signedIn) return false
+        val p = prefs ?: return false
+        val server = runCatching { Cloud.loadLibrary() }.getOrElse { return false }
         val localChanged = p.getLong("lib_changed", 0L)
-        if (server == null) { pushLibraryNow(); return }
+        if (server == null) return pushLibraryNow()
         val (data, serverAt) = server
         if (serverAt >= localChanged || p.getString("lib_owner", "") != Cloud.userId) {
             importLibrary(data)
             lastLibrary = exportLibrary().toString()
             p.edit().putLong("lib_changed", serverAt).putString("lib_owner", Cloud.userId).apply()
             persist()
-        } else pushLibraryNow()
+            return true
+        }
+        return pushLibraryNow()
     }
 
-    private suspend fun pushLibraryNow() {
-        val p = prefs ?: return
+    private suspend fun pushLibraryNow(): Boolean {
+        val p = prefs ?: return false
         val data = exportLibrary()
-        runCatching { Cloud.saveLibrary(data) }.onSuccess { at ->
+        return runCatching { Cloud.saveLibrary(data) }.onSuccess { at ->
             p.edit().putLong("lib_changed", at).putString("lib_owner", Cloud.userId).apply()
-        }
+        }.isSuccess
     }
 
     /** Mudou algo na biblioteca: envia 15 s depois da última mudança (o progresso do player muda a cada 5 s). */

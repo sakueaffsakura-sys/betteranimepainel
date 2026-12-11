@@ -269,29 +269,6 @@ private fun InfoRow(label: String, value: String) {
 }
 
 @Composable
-fun SettingsScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
-    var confirmClear by remember { mutableStateOf(false) }
-    StripedScreen {
-        Column(Modifier.fillMaxSize()) {
-            BATopBar(onMenu, onSearch)
-            Spacer(Modifier.height(10.dp))
-            PageTitle("Definições")
-            Spacer(Modifier.height(24.dp))
-            SwitchRow("Slide automático", AppState.slideAutoPlay, AppState::updateSlideAutoPlay)
-            InfoRow("Notificações", "Serviço de notificações não configurado")
-            TextButton(onClick = { confirmClear = true }, modifier = Modifier.padding(horizontal = 30.dp)) { Text("Limpar histórico local") }
-            if (confirmClear) AlertDialog(
-                onDismissRequest = { confirmClear = false },
-                title = { Text("Limpar histórico?") },
-                text = { Text("O histórico e a lista Continue assistindo serão apagados deste dispositivo.") },
-                confirmButton = { TextButton(onClick = { AppState.clearHistory(); confirmClear = false }) { Text("Limpar") } },
-                dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancelar") } }
-            )
-        }
-    }
-}
-
-@Composable
 private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
