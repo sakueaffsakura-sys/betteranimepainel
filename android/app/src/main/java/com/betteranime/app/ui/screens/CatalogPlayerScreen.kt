@@ -269,7 +269,7 @@ private fun EpisodeVideo(
         PlaybackIssue.NOT_CONFIGURED -> "Fonte de mídia não configurada."
         null -> if (availability?.sources?.isNotEmpty() == true && asset == null) "Idioma selecionado indisponível." else "Mídia indisponível"
     }
-    val player = remember(asset) { asset?.let { com.betteranime.app.data.PlayerFactory.create(context.applicationContext) } }
+    val player = remember(asset) { asset?.let { ExoPlayer.Builder(context.applicationContext).build() } }
     val latestRef by rememberUpdatedState(ref)
     val latestEpisode by rememberUpdatedState(episode)
     var position by remember { mutableLongStateOf(0L) }
