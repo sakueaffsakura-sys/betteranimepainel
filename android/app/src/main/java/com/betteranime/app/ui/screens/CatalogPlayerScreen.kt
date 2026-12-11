@@ -1,6 +1,7 @@
 package com.betteranime.app.ui.screens
 
 import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.clip
 
 import android.app.Activity
 import android.content.Context
@@ -421,6 +422,11 @@ private fun EpisodeVideo(
         }
     }
 
+    // Marcador de abertura do stream escolhido (se a API informar).
+    val intro = asset?.intro
+    val inIntro = intro != null && player != null && position >= intro.first && position < intro.last - 800
+    val skipIntro: (() -> Unit)? = if (intro != null && player != null) ({ seekTo(intro.last) }) else null
+
     Box(modifier.clipToBounds().background(Color.Black)) {
         if (player != null) {
             AndroidView(factory = { ctx ->
@@ -459,8 +465,27 @@ private fun EpisodeVideo(
                 },
                 onSeekChange = { seeking = true; seekPosition = it; touch++ },
                 onSeekFinished = { if (seeking) seekTo(seekPosition); seeking = false; touch++ },
-                onZoom = { zoomed = !zoomed; touch++ }, onFullscreen = onFullscreen
+                onZoom = { zoomed = !zoomed; touch++ }, onFullscreen = onFullscreen,
+                onSkipIntro = skipIntro
             )
+        }
+        // Botão "Pular abertura": aparece sozinho durante a abertura (mesmo com os controles escondidos).
+        androidx.compose.animation.AnimatedVisibility(
+            visible = inIntro && !seeking && error == null,
+            modifier = Modifier.align(Alignment.BottomEnd)
+                .padding(end = if (landscape) 40.dp else 12.dp, bottom = if (landscape) 70.dp else 46.dp),
+            enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()
+        ) {
+            Row(
+                Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xE6FFFFFF))
+                    .clickable { skipIntro?.invoke(); touch++ }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.SkipNext, null, tint = Color(0xFF111118), modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Pular abertura", color = Color(0xFF111118), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
         }
         if (loading || buffering || player == null || error != null) {
             Column(
@@ -501,7 +526,8 @@ private fun PlayerControls(
     onBack: () -> Unit,
     onPrev: (() -> Unit)?, onNext: (() -> Unit)?, onReplay: () -> Unit, onForward: () -> Unit,
     onTogglePlay: () -> Unit, onSeekChange: (Long) -> Unit, onSeekFinished: () -> Unit,
-    onZoom: () -> Unit, onFullscreen: () -> Unit
+    onZoom: () -> Unit, onFullscreen: () -> Unit,
+    onSkipIntro: (() -> Unit)? = null
 ) {
     val k = if (landscape) 1.5f else 1f
     val white = Color.White
@@ -544,11 +570,14 @@ private fun PlayerControls(
                     }
                 }
             }
-            // Sem integração de transmissão ou marcadores da abertura: ícones preservados, inativos.
+            // Transmissão ainda sem integração (ícone inativo). ">> INTRO" ativa quando o episódio tem marcador de abertura.
             Icon(Icons.Filled.Cast, "Transmitir (indisponível)", tint = inactive, modifier = Modifier.size(26.dp))
             Spacer(Modifier.width(10.dp))
-            Box(Modifier.border(BorderStroke(1.dp, inactive)).padding(horizontal = 7.dp, vertical = 6.dp)) {
-                Text(">> INTRO", color = inactive, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            val introColor = if (onSkipIntro != null) white else inactive
+            Box(Modifier.border(BorderStroke(1.dp, introColor))
+                .then(if (onSkipIntro != null) Modifier.clickable(onClick = onSkipIntro) else Modifier)
+                .padding(horizontal = 7.dp, vertical = 6.dp)) {
+                Text(">> INTRO", color = introColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
         if (onPrev != null) {

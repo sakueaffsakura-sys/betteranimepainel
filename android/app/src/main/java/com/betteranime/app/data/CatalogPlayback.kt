@@ -9,7 +9,7 @@ import org.json.JSONObject
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
-data class AuthorizedMedia(val uri: Uri, val hls: Boolean, val language: String, val qualities: List<String> = emptyList())
+data class AuthorizedMedia(val uri: Uri, val hls: Boolean, val language: String, val qualities: List<String> = emptyList(), val intro: LongRange? = null)
 enum class PlaybackIssue { CATALOG_UNAVAILABLE, EPISODE_NOT_FOUND, EPISODE_MISMATCH, API_UNAVAILABLE, NO_ONLINE_STREAM, SOURCE_NOT_ALLOWED, NOT_CONFIGURED }
 data class PlaybackAvailability(val sources: List<AuthorizedMedia>, val verified: Boolean = false, val issue: PlaybackIssue? = null, val diagnostic: String? = null)
 
@@ -93,7 +93,7 @@ object CatalogPlayback {
         val hostArray = cfg.optJSONArray("authorizedHosts")
         val hosts = (0 until (hostArray?.length() ?: 0)).map { hostArray?.optString(it).orEmpty().lowercase() }.toSet()
         val sources = metadata.streams.filter { it.uri.host?.lowercase() in hosts }.map {
-            AuthorizedMedia(it.uri, it.hls, it.language, it.qualities)
+            AuthorizedMedia(it.uri, it.hls, it.language, it.qualities, it.intro)
         }
         val combined = (configured + sources).distinctBy { it.language }
         val issue = if (combined.isNotEmpty()) null else if (metadata.streams.isEmpty()) PlaybackIssue.NO_ONLINE_STREAM else PlaybackIssue.SOURCE_NOT_ALLOWED

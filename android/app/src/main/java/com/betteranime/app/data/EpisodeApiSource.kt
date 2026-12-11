@@ -10,7 +10,9 @@ internal data class EpisodeStream(
     val language: String,
     val uri: Uri,
     val qualities: List<String>,
-    val hls: Boolean
+    val hls: Boolean,
+    /** Trecho da abertura em milissegundos (início..fim), quando a API informa nos "chapters". */
+    val intro: LongRange? = null
 )
 
 internal data class EpisodeLookup(val data: EpisodeMetadata? = null, val error: String? = null, val ageSeconds: Long? = null)
@@ -68,7 +70,7 @@ internal object EpisodeApiSource {
                 "" -> !uri.path.orEmpty().endsWith(".mp4", true)
                 else -> return@mapNotNull null
             }
-            EpisodeStream(label, uri, qualities, hls)
+            EpisodeStream(label, uri, qualities, hls, IntroMarkers.find(stream.optJSONArray("chapters")))
         }
         val next = item.optJSONObject("nextEpisode")?.let { ep ->
             val nextId = ep.optString("id")
@@ -98,4 +100,47 @@ internal object EpisodeApiSource {
             result
         }
     }
+}
+
+/**
+ * Lê a abertura nos "chapters" do stream. Aceita formatos comuns: título/nome/tipo ("Abertura", "Opening",
+ * "OP", "Intro") e início/fim em segundos, milissegundos ou "mm:ss". Sem fim informado, usa o início do
+ * capítulo seguinte. Descarta marcadores incoerentes (fim antes do início, abertura maior que 4 min).
+ */
+internal object IntroMarkers {
+    private val introName = Regex("(?i)(abertura|opening|\\bop\\b|intro)")
+
+    private fun ms(o: org.json.JSONObject, keys: List<String>): Long? {
+        for (k in keys) {
+            if (!o.has(k) || o.isNull(k)) continue
+            val v = o.opt(k)
+            val n: Double? = when (v) {
+                is Number -> v.toDouble()
+                is String -> v.trim().let { t ->
+                    if (':' in t) t.split(':').fold(0.0) { acc, part -> acc * 60 + (part.toDoubleOrNull() ?: return@let null) }
+                    else t.toDoubleOrNull()
+                }
+                else -> null
+            }
+            if (n != null && n >= 0) return if (n > 20_000) n.toLong() else (n * 1000).toLong()
+        }
+        return null
+    }
+
+    fun find(chapters: org.json.JSONArray?): LongRange? = runCatching {
+        if (chapters == null || chapters.length() == 0) return null
+        data class Ch(val name: String, val start: Long, val end: Long?)
+        val list = (0 until minOf(chapters.length(), 50)).mapNotNull { i ->
+            val o = chapters.optJSONObject(i) ?: return@mapNotNull null
+            val name = listOf("title", "name", "type", "label", "kind").firstNotNullOfOrNull { o.optString(it).takeIf { s -> s.isNotBlank() } }.orEmpty()
+            val start = ms(o, listOf("start", "start_time", "startTime", "from", "begin", "time")) ?: return@mapNotNull null
+            Ch(name, start, ms(o, listOf("end", "end_time", "endTime", "to", "finish", "stop")))
+        }.sortedBy { it.start }
+        val idx = list.indexOfFirst { introName.containsMatchIn(it.name) }
+        if (idx < 0) return null
+        val c = list[idx]
+        val end = c.end ?: list.getOrNull(idx + 1)?.start ?: return null
+        if (end <= c.start || end - c.start > 240_000 || end - c.start < 5_000) return null
+        c.start..end
+    }.getOrNull()
 }
