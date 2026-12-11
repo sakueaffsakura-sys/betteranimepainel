@@ -155,7 +155,9 @@ object Cloud {
     suspend fun uploadAvatar(jpeg: ByteArray): String = withContext(Dispatchers.IO) {
         ensureToken()
         val uid = userId ?: throw SessionInvalid("Sessão expirada.")
-        val sign = JSONObject(http("POST", "/functions/v1/avatar-sign", "{}"))
+        // Cloudinary não configurado no painel (503): guarda no armazenamento do próprio Supabase.
+        val sign = try { JSONObject(http("POST", "/functions/v1/avatar-sign", "{}")) }
+            catch (e: CloudError) { if (e.status == 503) return@withContext uploadAvatarSupabase(uid, jpeg) else throw e }
         val boundary = "----BA" + System.currentTimeMillis()
         val c = URL(sign.getString("upload_url")).openConnection() as HttpURLConnection
         c.requestMethod = "POST"; c.connectTimeout = 15_000; c.readTimeout = 30_000; c.doOutput = true
@@ -181,6 +183,21 @@ object Cloud {
         val url = "https://res.cloudinary.com/$cloud/image/upload/c_fill,g_auto,w_256,h_256/f_auto,q_auto/v$version/betteranime/avatars/$uid"
         http("PATCH", "/rest/v1/profiles?id=eq.$uid", JSONObject().put("avatar_url", url).toString())
         url
+    }
+
+    /** Alternativa sem Cloudinary: bucket "avatars" do Supabase (cada usuário só grava o próprio arquivo). */
+    private fun uploadAvatarSupabase(uid: String, jpeg: ByteArray): String {
+        val c = URL("$URL_BASE/storage/v1/object/avatars/$uid.jpg").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"; c.connectTimeout = 12_000; c.readTimeout = 20_000; c.doOutput = true
+        c.setRequestProperty("apikey", KEY); c.setRequestProperty("Authorization", "Bearer $access")
+        c.setRequestProperty("Content-Type", "image/jpeg"); c.setRequestProperty("x-upsert", "true")
+        c.outputStream.use { it.write(jpeg) }
+        val code = c.responseCode
+        runCatching { (if (code in 200..299) c.inputStream else c.errorStream)?.close() }
+        if (code !in 200..299) throw CloudError("Não foi possível enviar a foto (HTTP $code).", code)
+        val url = "$URL_BASE/storage/v1/object/public/avatars/$uid.jpg?v=${System.currentTimeMillis()}"
+        http("PATCH", "/rest/v1/profiles?id=eq.$uid", JSONObject().put("avatar_url", url).toString())
+        return url
     }
 
     /** Envia eventos de anúncio em lote (JSON array). Retorna true se o servidor aceitou. */
