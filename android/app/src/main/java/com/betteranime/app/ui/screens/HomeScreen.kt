@@ -110,12 +110,16 @@ fun HomeScreen(
                 val onlinePopular = catalog.popular
                 val onlineReleases = catalog.releases
                 var refreshEpoch by remember { mutableIntStateOf(0) }
+                val homeLifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
                 LaunchedEffect(Unit) {
                     while (true) {
-                        try { catalog = HomeCatalog.refresh(context.applicationContext) }
-                        finally { catalogLoading = false }
-                        refreshEpoch++
-                        delay(120_000)
+                        // Em segundo plano não atualiza (antes baixava o catálogo a cada 2 min com o app fechado).
+                        if (homeLifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+                            try { val fresh = HomeCatalog.refresh(context.applicationContext); if (fresh != catalog) catalog = fresh }
+                            finally { catalogLoading = false }
+                            refreshEpoch++
+                            delay(120_000)
+                        } else delay(5_000)
                     }
                 }
                 LaunchedEffect(catalog.banners, catalog.popular) {

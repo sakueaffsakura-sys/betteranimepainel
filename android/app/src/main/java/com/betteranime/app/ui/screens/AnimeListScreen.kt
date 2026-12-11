@@ -115,13 +115,18 @@ fun AnimeListScreen(onMenu: () -> Unit, onSearch: () -> Unit, onOpenAnime: (Cata
     // quando a letra/gênero escolhido quase não tem obras.
     var emptyStreak by remember(films, letter, genre) { mutableStateOf(0) }
     var lastFilteredCount by remember(films, letter, genre) { mutableStateOf(0) }
-    val genresByPath = remember(entries) { entries.associate { it.path to DetailSource.snapshot(context, it)?.genres.orEmpty() } }
+    // Gêneros lidos do cache fora da thread da tela (antes travava a rolagem a cada página nova).
+    val genresByPath by androidx.compose.runtime.produceState(emptyMap<String, List<String>>(), entries) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            entries.associate { it.path to DetailSource.snapshot(context, it)?.genres.orEmpty() }
+        }
+    }
     val genres = genresByPath.values.flatten().distinct().sorted()
     val list = entries.filter { a ->
         val okLetter = when (letter) {
             null -> true
-            "#" -> !a.title.first().isLetter()
-            else -> a.title.first().uppercase() == letter
+            "#" -> a.title.firstOrNull()?.isLetter() != true
+            else -> a.title.firstOrNull()?.uppercase() == letter
         }
         okLetter && (genre == null || genre in genresByPath[a.path].orEmpty())
     }

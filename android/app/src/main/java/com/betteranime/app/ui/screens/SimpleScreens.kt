@@ -132,11 +132,14 @@ fun SearchScreen(onBack: () -> Unit, onOpenAnime: (CatalogRef) -> Unit) {
         }
         loading = false
     }
-    val local = entries.filter { SearchApiSource.matches(it.title, term) }.map { SearchHit(it) }
-    val results = if (term.isBlank()) emptyList() else (remote + local).groupBy { it.ref.path }.values.map { hits ->
-        val first = hits.first()
-        val artwork = hits.firstOrNull { it.ref.title == first.ref.title && it.ref.imageUrl.isNotBlank() }?.ref?.imageUrl.orEmpty()
-        first.copy(ref = first.ref.copy(imageUrl = artwork))
+    // Recalcula só quando o termo ou os resultados mudam (antes refazia a cada recomposição).
+    val results = remember(term, remote, entries) {
+        val local = entries.filter { SearchApiSource.matches(it.title, term) }.map { SearchHit(it) }
+        if (term.isBlank()) emptyList() else (remote + local).groupBy { it.ref.path }.values.map { hits ->
+            val first = hits.first()
+            val artwork = hits.firstOrNull { it.ref.title == first.ref.title && it.ref.imageUrl.isNotBlank() }?.ref?.imageUrl.orEmpty()
+            first.copy(ref = first.ref.copy(imageUrl = artwork))
+        }
     }
 
 

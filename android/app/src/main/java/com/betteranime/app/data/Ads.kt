@@ -142,9 +142,18 @@ object Ads {
         ready = false
         val shownPlacement = placement
         var finished = false
+        var started = false
         fun finish() { if (!finished) { finished = true; onDone() } }
+        // Se o anúncio não começar em 12 s (activity fechada, SDK travado), libera o episódio.
+        scope.launch {
+            delay(12_000)
+            if (!started && !finished) kotlinx.coroutines.withContext(Dispatchers.Main) {
+                track("show_failed", "TIMEOUT sem início"); finish()
+            }
+        }
         UnityAds.show(activity, shownPlacement, UnityAdsShowOptions(), object : IUnityAdsShowListener {
             override fun onUnityAdsShowStart(placementId: String?) {
+                started = true
                 prefs.edit().putBoolean("showing", true).putString("showing_placement", shownPlacement).apply()
                 track("show_start")
             }

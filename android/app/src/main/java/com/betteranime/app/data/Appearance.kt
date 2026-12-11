@@ -37,8 +37,12 @@ object Appearance {
         dim = p.getFloat("dim", 0.35f)
         stripeColor = parseColor(p.getString("stripe", "")) ?: stripeColor
         val screen = context.resources.displayMetrics
-        if (bgUrl.isNotBlank()) background = decode(file(context, bgUrl), maxOf(screen.widthPixels, screen.heightPixels))
-        if (logoUrl.isNotBlank()) logo = decode(file(context, logoUrl), 900)
+        // Decodifica fora da thread principal: não atrasa a abertura do app.
+        val app = context.applicationContext
+        Thread {
+            if (bgUrl.isNotBlank()) decode(file(app, bgUrl), maxOf(screen.widthPixels, screen.heightPixels))?.let { background = it }
+            if (logoUrl.isNotBlank()) decode(file(app, logoUrl), 900)?.let { logo = it }
+        }.apply { priority = Thread.NORM_PRIORITY - 1 }.start()
     }
 
     /** Aplica a configuração do painel; baixa só o que mudou. */

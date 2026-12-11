@@ -51,8 +51,14 @@ object HomeCatalog {
         }
     }
 
+    @Volatile private var reviewedCache: Map<String, String>? = null
+    // Estado decodificado do cache: só refaz quando o JSON salvo muda (antes era refeito a cada tela aberta).
+    @Volatile private var initialCache: Pair<String?, HomeCatalogState>? = null
+    // Leitura pela página (WebView) é pesada: no máximo uma vez a cada 30 min, e só se a API falhar.
+    @Volatile private var lastWebFallback = 0L
+
     internal fun approvedRoutes(context: Context): Map<String, String> {
-        val reviewed = runCatching {
+        val reviewed = reviewedCache ?: runCatching {
             val rows = JSONArray(context.resources.openRawResource(R.raw.catalog_routes).bufferedReader().use { it.readText() })
             (0 until rows.length()).mapNotNull { i ->
                 val row = rows.optJSONObject(i) ?: return@mapNotNull null
@@ -60,7 +66,7 @@ object HomeCatalog {
                 val path = row.optString("path")
                 if (title.isBlank() || !HeroSource.validDetailPath(path)) null else title to path
             }.toMap()
-        }.getOrDefault(emptyMap())
+        }.getOrDefault(emptyMap()).also { reviewedCache = it }
         val saved = context.getSharedPreferences("home_verified_routes_v44", 0)
         val now = System.currentTimeMillis()
         val verified = runCatching {
@@ -113,8 +119,11 @@ object HomeCatalog {
 
     fun initial(context: Context): HomeCatalogState {
         val prefs = context.getSharedPreferences("home_catalog_v24", 0)
-        val saved = runCatching { JSONObject(prefs.getString("json", null) ?: "") }.getOrNull()
+        val raw = prefs.getString("json", null)
+        initialCache?.takeIf { it.first == raw }?.let { return it.second }
+        val saved = runCatching { JSONObject(raw ?: "") }.getOrNull()
         return decode(context, saved ?: JSONObject(), if (saved != null) "Catálogo em cache" else "Aguardando catálogo")
+            .also { initialCache = raw to it }
     }
 
     /** Chamadas simultâneas (abertura do app, Home, lista) compartilham uma única leitura do site. */
@@ -150,9 +159,17 @@ object HomeCatalog {
                 }
             }
         }
+        var apiAnswered = false
         try {
-            HomeApiSource.load(context, approvedRoutes(context))?.let { accept(it) }
-            if (updated.size < 3) {
+            HomeApiSource.load(context, approvedRoutes(context))?.let { response ->
+                apiAnswered = true
+                accept(response)
+                // A API respondeu: seção vazia é vazia de verdade (não é falha). Não abre o WebView por isso.
+                for (key in listOf("hero", "releases", "popular")) if (key !in updated) { if (!merged.has(key)) merged.put(key, "[]"); updated.add(key) }
+            }
+            val now = System.currentTimeMillis()
+            if (!apiAnswered && updated.size < 3 && now - lastWebFallback > 30 * 60_000L) {
+                lastWebFallback = now
                 withTimeoutOrNull(12_000L) {
                     HeroSource.readMetadata(context, "/", combinedScript) { value ->
                         runCatching { JSONObject(value) }.getOrNull()?.let { accept(it) }

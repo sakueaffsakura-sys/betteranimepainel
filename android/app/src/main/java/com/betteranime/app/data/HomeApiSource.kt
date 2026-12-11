@@ -28,10 +28,12 @@ object HomeApiSource {
             return if (idPattern.matches(id)) "/anime/$id" else null
         }
         val hero = items(data.optJSONObject("hero")?.optJSONArray("items"), 10).mapNotNull { item ->
-            val name = title(item)
+            val name = title(item).ifBlank { item.optJSONObject("titles")?.optString("JP").orEmpty().trim() }
             val route = path(item) ?: return@mapNotNull null
-            val image = item.optString("backdrop_src")
-            if (!HeroSource.imageAllowed(image)) return@mapNotNull null
+            if (name.isBlank()) return@mapNotNull null
+            // Sem backdrop válido, usa o pôster (antes o destaque inteiro sumia e o banner ficava vazio).
+            val image = item.optString("backdrop_src").takeIf { HeroSource.imageAllowed(it) }
+                ?: PosterUrls.preferred(item).takeIf { HeroSource.imageAllowed(it) } ?: return@mapNotNull null
             JSONObject().put("title", name).put("path", route).put("image", image)
                 .put("alternative", item.optJSONObject("titles")?.optString("JP").orEmpty())
         }

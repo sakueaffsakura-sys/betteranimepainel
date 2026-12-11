@@ -75,9 +75,11 @@ private fun NotificationsDialog(context: Context) {
     val queue = remember { mutableStateListOf<Cloud.Notice>() }
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(Cloud.userId) {
+        var lastProfile = 0L
         while (true) {
             if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) { delay(5_000L); continue }
-            AppState.refreshProfile()
+            // Perfil (nome/VIP/foto) a cada 5 min; notificações a cada 1 min.
+            if (System.currentTimeMillis() - lastProfile > 5 * 60_000L) { AppState.refreshProfile(); lastProfile = System.currentTimeMillis() }
             val last = prefs.getLong(key, 0L)
             runCatching { Cloud.notificationsAfter(last) }.onSuccess { list ->
                 list.filter { n -> queue.none { it.id == n.id } }.forEach { queue.add(it) }

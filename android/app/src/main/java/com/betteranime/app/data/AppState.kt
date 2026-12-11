@@ -96,6 +96,7 @@ object AppState {
 
     /** App indo para segundo plano: envia na hora o que estiver pendente. */
     fun flushLibrary() {
+        persistNow()
         val job = pushJob ?: return
         if (!job.isActive || !signedIn) return
         job.cancel(); pushJob = syncScope.launch { pushLibraryNow() }
@@ -259,8 +260,18 @@ object AppState {
         history.removeAll { it.ref.path == ref.path && it.episode.number == ep.number && it.episode.season == ep.season && it.language == language }
         history.add(0, WatchEntry(ref, ep, language, System.currentTimeMillis(), position, duration))
         while (history.size > 100) history.removeAt(history.lastIndex)
-        persist()
+        persistSoon()
     }
+
+    // O player informa o progresso a cada 5 s: grava no máximo a cada 10 s (antes serializava
+    // e gravava favoritos + histórico + episódios a cada 5 s na thread da tela).
+    private var persistJob: kotlinx.coroutines.Job? = null
+    private fun persistSoon() {
+        if (persistJob?.isActive == true) return
+        persistJob = syncScope.launch { kotlinx.coroutines.delay(10_000); persist() }
+    }
+    /** Grava pendências na hora (app indo para segundo plano). */
+    fun persistNow() { if (persistJob?.isActive == true) { persistJob?.cancel(); persist() } }
     fun hideContinue(entry: WatchEntry) {
         val index = history.indexOf(entry)
         if (index >= 0) { history[index] = entry.copy(hidden = true); persist() }
