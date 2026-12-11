@@ -109,6 +109,7 @@ object DetailSource {
     }.getOrNull()
 
     private fun cacheKey(hero: CatalogRef, season: Int) = "${hero.path}:$season"
+    private val webTried = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     // O JSON salvo só é reprocessado quando muda: telas e o player consultam o mesmo detalhe várias vezes.
     private val parsed = android.util.LruCache<String, Pair<String, CatalogDetail>>(24)
@@ -195,13 +196,20 @@ object DetailSource {
                 if (n == season) selected = parsed
             }
             editor.apply()
-            selected?.takeIf { hasArtwork(it, artworkEpisode, artworkEpisodeId) }?.let {
+            // A API respondeu: usa os dados dela mesmo sem a imagem do episódio. Antes, faltando a
+            // miniatura, abria a página num navegador escondido (até 12 s) para cada cartão da Home.
+            selected?.let {
                 failures.remove(key)
                 return it
             }
-            if (selected == null) failures[key] = "Temporada não encontrada"
+            failures[key] = "Temporada não encontrada"
+            return null
 
         }
+        // Leitura pela página só se a API falhou, e no máximo uma vez a cada 30 min por obra.
+        val now = System.currentTimeMillis()
+        if (now - (webTried[key] ?: 0L) < 30 * 60_000L) return saved?.let { parse(it, hero.title, season) }
+        webTried[key] = now
         val raw = try {
             withTimeoutOrNull(12_000L) {
                 HeroSource.readMetadata(context, hero.path, script(season)) {

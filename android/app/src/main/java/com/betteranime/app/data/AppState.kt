@@ -123,21 +123,25 @@ object AppState {
                     x.optString("language"), x.getLong("time"), x.optLong("position"), x.optLong("duration"), x.optBoolean("hidden")))
             }
         }
-        // Mantém as marcações de obras reais da versão anterior, sem migrar itens fictícios.
-        val old = context.getSharedPreferences("online_detail_bookmarks", 0)
-        val knownRoutes = runCatching {
-            val rows = JSONArray(context.resources.openRawResource(R.raw.catalog_routes).bufferedReader().use { it.readText() })
-            (0 until rows.length()).map { rows.getJSONObject(it) }.mapNotNull { ref(it) }
-                .associate { it.path to ScheduleEntry(it.title, it.path) }
-        }.getOrDefault(emptyMap())
-        val known = knownRoutes + ScheduleSource.approvedEntries(context).values.flatten().associateBy { it.path } +
-            HomeCatalog.initial(context).let { (it.banners + it.popular).associate { h -> h.path to ScheduleEntry(h.title, h.path) } }
-        for ((path, entry) in known) {
-            val r = CatalogRef(entry.title, path)
-            if (!p.contains("migrated") && old.getBoolean("favorite_$path", false) && favorites.none { it.path == path }) favorites.add(r)
-            if (!p.contains("migrated") && old.getBoolean("completed_$path", false) && completed.none { it.path == path }) completed.add(r)
-            val saved = p.getStringSet("watched_$path", null) ?: if (!p.contains("migrated")) old.getStringSet("watched_$path", emptySet()) else emptySet()
-            watched[path] = saved.orEmpty().mapNotNull { it.toIntOrNull() }.toSet()
+        // Migração da versão antiga: roda só uma vez (antes refazia a leitura de catálogos em toda abertura).
+        val firstRun = !p.contains("migrated")
+        if (firstRun) {
+            // Mantém as marcações de obras reais da versão anterior, sem migrar itens fictícios.
+            val old = context.getSharedPreferences("online_detail_bookmarks", 0)
+            val knownRoutes = runCatching {
+                val rows = JSONArray(context.resources.openRawResource(R.raw.catalog_routes).bufferedReader().use { it.readText() })
+                (0 until rows.length()).map { rows.getJSONObject(it) }.mapNotNull { ref(it) }
+                    .associate { it.path to ScheduleEntry(it.title, it.path) }
+            }.getOrDefault(emptyMap())
+            val known = knownRoutes + ScheduleSource.approvedEntries(context).values.flatten().associateBy { it.path } +
+                HomeCatalog.initial(context).let { (it.banners + it.popular).associate { h -> h.path to ScheduleEntry(h.title, h.path) } }
+            for ((path, entry) in known) {
+                val r = CatalogRef(entry.title, path)
+                if (!p.contains("migrated") && old.getBoolean("favorite_$path", false) && favorites.none { it.path == path }) favorites.add(r)
+                if (!p.contains("migrated") && old.getBoolean("completed_$path", false) && completed.none { it.path == path }) completed.add(r)
+                val saved = p.getStringSet("watched_$path", null) ?: if (!p.contains("migrated")) old.getStringSet("watched_$path", emptySet()) else emptySet()
+                watched[path] = saved.orEmpty().mapNotNull { it.toIntOrNull() }.toSet()
+            }
         }
         p.all.keys.filter { it.startsWith("watched_") }.forEach { k ->
             watched[k.removePrefix("watched_")] = p.getStringSet(k, emptySet()).orEmpty().mapNotNull { it.toIntOrNull() }.toSet()
@@ -150,8 +154,8 @@ object AppState {
         helpMore = p.getBoolean("help_more", false)
         displayName = p.getString("name", "Visitante") ?: "Visitante"
         slideAutoPlay = p.getBoolean("slides", true)
-        p.edit().putBoolean("migrated", true).apply()
-        persist()
+        if (firstRun) { p.edit().putBoolean("migrated", true).apply(); persist() }
+        else lastLibrary = exportLibrary().toString()
     }
     private fun persist() {
         val p = prefs ?: return

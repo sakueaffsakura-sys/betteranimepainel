@@ -5,6 +5,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.res.imageResource
@@ -22,7 +23,7 @@ import kotlin.random.Random
  */
 @Composable
 fun SnowOverlay(modifier: Modifier = Modifier) {
-    if (Appearance.seasonal != "natal" || !Appearance.snowEnabledByUser) return
+    if (Appearance.seasonal != "natal") return
     val flake: ImageBitmap = ImageBitmap.imageResource(R.drawable.snowflake)
     val count = Appearance.snowAmount.coerceIn(10, 100)
     // Cada floco: posição x (0..1), fase inicial, velocidade, tamanho, balanço, giro, opacidade.
@@ -39,7 +40,7 @@ fun SnowOverlay(modifier: Modifier = Modifier) {
         val start = withFrameNanos { it }
         while (true) withFrameNanos { time = (it - start) / 1_000_000_000f }
     }
-    Canvas(modifier) {
+    Canvas(modifier.graphicsLayer()) {
         val w = size.width; val h = size.height
         val unit = density
         for (f in flakes) {

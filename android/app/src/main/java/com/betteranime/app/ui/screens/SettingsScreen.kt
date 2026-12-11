@@ -13,11 +13,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.ViewCarousel
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -53,7 +50,6 @@ fun SettingsScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
     val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
     var folder by remember { mutableStateOf(prefs.getString("download_dir", null)?.let(Uri::parse)) }
     var syncing by remember { mutableStateOf(false) }
-    var confirmClear by remember { mutableStateOf(false) }
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
 
     // Escolha de pasta pelo seletor do Android; a permissão fica guardada para uso futuro.
@@ -98,38 +94,11 @@ fun SettingsScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                         }
                     }
                 }
-                Spacer(Modifier.height(19.dp))
-                SettingsCard("GERAL") {
-                    SettingsItem(Icons.Filled.ViewCarousel, "Slide automático", "Passa os destaques da página inicial sozinho.",
-                        trailing = {
-                            Switch(AppState.slideAutoPlay, AppState::updateSlideAutoPlay,
-                                colors = SwitchDefaults.colors(checkedTrackColor = BAColors.Underline))
-                        }) { AppState.updateSlideAutoPlay(!AppState.slideAutoPlay) }
-                    if (com.betteranime.app.data.Appearance.seasonal == "natal") {
-                        Spacer(Modifier.height(10.dp))
-                        SettingsItem(Icons.Filled.AcUnit, "Neve de Natal", "Mostra os flocos de neve caindo nas telas.",
-                            trailing = {
-                                Switch(com.betteranime.app.data.Appearance.snowEnabledByUser, com.betteranime.app.data.Appearance::setSnowEnabled,
-                                    colors = SwitchDefaults.colors(checkedTrackColor = BAColors.Underline))
-                            }) { com.betteranime.app.data.Appearance.setSnowEnabled(!com.betteranime.app.data.Appearance.snowEnabledByUser) }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    SettingsItem(Icons.Filled.DeleteSweep, "Limpar histórico", "Apaga o histórico e o Continue assistindo desta conta.") {
-                        confirmClear = true
-                    }
-                }
                 Spacer(Modifier.height(24.dp))
             }
         }
     }
 
-    if (confirmClear) AlertDialog(
-        onDismissRequest = { confirmClear = false },
-        title = { Text("Limpar histórico?") },
-        text = { Text("O histórico e a lista Continue assistindo serão apagados.") },
-        confirmButton = { TextButton(onClick = { AppState.clearHistory(); confirmClear = false }) { Text("Limpar") } },
-        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancelar") } }
-    )
 }
 
 @Composable

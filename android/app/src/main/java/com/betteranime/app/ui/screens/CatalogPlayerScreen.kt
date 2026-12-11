@@ -411,22 +411,28 @@ private fun EpisodeVideo(
             }
         }
         LaunchedEffect(player) {
-            var lastSaved = 0
+            var lastSaved = 0L
             var nextPrefetched = false
             while (true) {
-                position = player.currentPosition.coerceAtLeast(0)
-                duration = player.duration.coerceAtLeast(0)
-                player.videoFormat?.height?.takeIf { it > 0 }?.let { actualHeight = it }
+                val pos = player.currentPosition.coerceAtLeast(0)
+                val dur = player.duration.coerceAtLeast(0)
+                // Só atualiza o estado da tela quando algo visível depende dele (controles abertos ou
+                // trecho da abertura). Com os controles escondidos, a tela não é redesenhada 5x por segundo.
+                val watchIntro = asset.intro != null
+                if (controls || seeking || watchIntro || kotlin.math.abs(pos - position) > 5_000) position = pos
+                if (dur != duration) duration = dur
+                player.videoFormat?.height?.takeIf { it > 0 && it != actualHeight }?.let { actualHeight = it }
                 // Perto do fim, prepara o próximo episódio (dados + conexão) para ele abrir mais rápido.
-                if (!nextPrefetched && duration > 0 && position > duration * 85 / 100) {
+                if (!nextPrefetched && dur > 0 && pos > dur * 85 / 100) {
                     nextPrefetched = true
                     onNearEnd?.invoke()
                 }
-                if (++lastSaved >= 25) {
-                    lastSaved = 0
-                    if (player.isPlaying) AppState.recordPlayback(latestRef, latestEpisode, language, position, duration)
+                val now = android.os.SystemClock.uptimeMillis()
+                if (now - lastSaved >= 5_000) {
+                    lastSaved = now
+                    if (player.isPlaying) AppState.recordPlayback(latestRef, latestEpisode, language, pos, dur)
                 }
-                delay(200)
+                delay(if (controls || seeking || watchIntro) 250 else 1_000)
             }
         }
     }
