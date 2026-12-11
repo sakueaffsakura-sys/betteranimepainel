@@ -125,6 +125,8 @@ private fun BetterAnimeContent(nav: AppNavigator) {
                 is Route.OnlineDetail -> OnlineDetailScreen(route.hero, onPlayer = { ep, language -> nav.push(Route.CatalogPlayer(route.hero, ep, language)) })
                 is Route.CatalogPlayer -> Unit // Tratado na raiz exclusiva acima.
             } } }
+            // Tema natalino: neve por cima das telas (não no player), sem bloquear toques.
+            com.betteranime.app.ui.components.SnowOverlay(Modifier.matchParentSize())
         }
         // Banner Unity fixo embaixo (fora do player; nunca para VIP).
         com.betteranime.app.ui.components.BannerAd()

@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.ViewCarousel
@@ -104,6 +105,14 @@ fun SettingsScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                             Switch(AppState.slideAutoPlay, AppState::updateSlideAutoPlay,
                                 colors = SwitchDefaults.colors(checkedTrackColor = BAColors.Underline))
                         }) { AppState.updateSlideAutoPlay(!AppState.slideAutoPlay) }
+                    if (com.betteranime.app.data.Appearance.seasonal == "natal") {
+                        Spacer(Modifier.height(10.dp))
+                        SettingsItem(Icons.Filled.AcUnit, "Neve de Natal", "Mostra os flocos de neve caindo nas telas.",
+                            trailing = {
+                                Switch(com.betteranime.app.data.Appearance.snowEnabledByUser, com.betteranime.app.data.Appearance::setSnowEnabled,
+                                    colors = SwitchDefaults.colors(checkedTrackColor = BAColors.Underline))
+                            }) { com.betteranime.app.data.Appearance.setSnowEnabled(!com.betteranime.app.data.Appearance.snowEnabledByUser) }
+                    }
                     Spacer(Modifier.height(10.dp))
                     SettingsItem(Icons.Filled.DeleteSweep, "Limpar histórico", "Apaga o histórico e o Continue assistindo desta conta.") {
                         confirmClear = true

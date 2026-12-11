@@ -24,7 +24,8 @@ object Cloud {
         val latestVersion: Int, val updateRequired: Boolean, val updateNotice: String, val apkUrl: String,
         val bgImageUrl: String = "", val bgDim: Int = 35, val stripeColor: String = "", val logoUrl: String = "",
         val unityBannerUnit: String = "", val adEveryEpisodes: Int = 5,
-        val links: Map<String, String> = emptyMap(), val helpMoreEvery: Int = 3
+        val links: Map<String, String> = emptyMap(), val helpMoreEvery: Int = 3,
+        val seasonalTheme: String = "none", val snowAmount: Int = 40
     )
     open class CloudError(msg: String, val status: Int = 0) : Exception(msg)
     /** Sessão realmente inválida (conta apagada, refresh recusado). Só isso encerra o login. */
@@ -135,7 +136,8 @@ object Cloud {
             o.optString("unity_banner_unit"), o.optInt("ad_every_episodes", 5),
             listOf("discord", "facebook", "instagram", "twitter", "site").associateWith { k ->
                 o.optString("link_$k").trim().takeIf { it.startsWith("https://") }.orEmpty()
-            }, o.optInt("help_more_every", 3))
+            }, o.optInt("help_more_every", 3),
+            o.optString("seasonal_theme", "none"), o.optInt("snow_amount", 40))
     }
 
     /** Troca a senha: confirma a senha atual entrando de novo e então grava a nova. */

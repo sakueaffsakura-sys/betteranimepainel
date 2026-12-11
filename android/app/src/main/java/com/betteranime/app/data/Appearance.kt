@@ -23,6 +23,13 @@ object Appearance {
     var logo by mutableStateOf<Bitmap?>(null); private set
     var dim by mutableStateOf(0.35f); private set
     var stripeColor by mutableStateOf(Color(0xFF1B3A6B)); private set
+    /** Tema sazonal ligado no painel ("natal" = neve caindo) e quantidade de flocos. */
+    var seasonal by mutableStateOf("none"); private set
+    var snowAmount by mutableStateOf(40); private set
+    /** Preferência do usuário (Definições): pode desligar a neve no próprio aparelho. */
+    var snowEnabledByUser by mutableStateOf(true); private set
+    private var prefs: android.content.SharedPreferences? = null
+    fun setSnowEnabled(value: Boolean) { snowEnabledByUser = value; prefs?.edit()?.putBoolean("snow_user", value)?.apply() }
     private var bgUrl = ""
     private var logoUrl = ""
     private var loaded = false
@@ -35,6 +42,10 @@ object Appearance {
         bgUrl = p.getString("bg", "").orEmpty()
         logoUrl = p.getString("logo", "").orEmpty()
         dim = p.getFloat("dim", 0.35f)
+        prefs = p
+        seasonal = p.getString("seasonal", "none") ?: "none"
+        snowAmount = p.getInt("snow", 40)
+        snowEnabledByUser = p.getBoolean("snow_user", true)
         stripeColor = parseColor(p.getString("stripe", "")) ?: stripeColor
         val screen = context.resources.displayMetrics
         // Decodifica fora da thread principal: não atrasa a abertura do app.
@@ -52,6 +63,8 @@ object Appearance {
         val newDim = (cfg.bgDim / 100f).coerceIn(0f, 0.85f)
         val newStripe = parseColor(cfg.stripeColor)
         if (newDim != dim) dim = newDim
+        if (cfg.seasonalTheme != seasonal) seasonal = cfg.seasonalTheme
+        if (cfg.snowAmount != snowAmount) snowAmount = cfg.snowAmount.coerceIn(10, 100)
         if (newStripe != null && newStripe != stripeColor) stripeColor = newStripe
         val screen = context.resources.displayMetrics
         if (cfg.bgImageUrl != bgUrl) {
@@ -62,7 +75,8 @@ object Appearance {
             val bmp = if (cfg.logoUrl.isBlank()) null else download(context, cfg.logoUrl)?.let { decode(it, 900) }
             if (cfg.logoUrl.isBlank() || bmp != null) { cleanup(context, logoUrl); logoUrl = cfg.logoUrl; logo = bmp }
         }
-        p.edit().putString("bg", bgUrl).putString("logo", logoUrl).putFloat("dim", dim).putString("stripe", cfg.stripeColor).apply()
+        p.edit().putString("bg", bgUrl).putString("logo", logoUrl).putFloat("dim", dim).putString("stripe", cfg.stripeColor)
+            .putString("seasonal", seasonal).putInt("snow", snowAmount).apply()
     }
 
     private fun parseColor(hex: String?): Color? = runCatching {

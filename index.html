@@ -66,6 +66,9 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);bor
 .screen{position:relative;height:500px;border-radius:22px;overflow:hidden;background:#12121a}
 .pvStripes{position:absolute;inset:0;background-size:cover;background-position:center}
 .pvDim{position:absolute;inset:0;background:#000;pointer-events:none}
+.pvSnow{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden}
+.pvSnow i{position:absolute;top:-24px;background:url(snowflake.png) center/contain no-repeat;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(var(--dx),540px) rotate(240deg)}}
 .pvTop{position:relative;height:52px;background:#101018;display:flex;align-items:center;justify-content:space-between;padding:0 14px;color:#8b8b95;font-size:18px}
 .pvTop img{height:32px;max-width:110px;object-fit:contain}.pvTop b{font:800 11px/1 system-ui;color:#ddd;text-align:center;letter-spacing:.06em}
 .pvBody{position:relative;padding:12px}.pvBanner{height:120px;border-radius:6px;background:rgba(255,255,255,.06)}
@@ -131,6 +134,12 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);bor
         <label>Cor das listras (fundo padrão, sem imagem)</label><input id="lStripe" type="color" style="height:42px;padding:4px">
         <button class="btn g" id="lBgReset">Voltar ao fundo listrado</button>
       </div>
+      <div class="card"><h3>Tema sazonal</h3>
+        <label>Tema</label>
+        <select id="lSeason"><option value="none">Nenhum</option><option value="natal">Natal — neve caindo</option></select>
+        <label>Quantidade de neve: <b id="lSnowV">40</b> flocos</label><input id="lSnow" type="range" min="10" max="100" step="5" style="padding:0">
+        <p class="note">Liga para todos ao abrir o app (ou em até 10 min). Cada pessoa pode desligar a neve em Definições.</p>
+      </div>
       <div class="card"><h3>Logo do topo</h3>
         <label>Logo (PNG com fundo transparente, de preferência 900×400 ou maior)</label><input id="lLogoFile" type="file" accept="image/png,image/webp">
         <button class="btn g" id="lLogoReset">Voltar ao logo original</button>
@@ -147,7 +156,7 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);bor
       </div>
       <button class="btn" id="lSave">Salvar aparência</button>
     </div>
-    <div class="phone"><div class="screen" id="pvScreen"><div class="pvStripes" id="pvStripes"></div><div class="pvDim" id="pvDim"></div>
+    <div class="phone"><div class="screen" id="pvScreen"><div class="pvStripes" id="pvStripes"></div><div class="pvDim" id="pvDim"></div><div class="pvSnow" id="pvSnow"></div>
       <div class="pvTop"><span>☰</span><img id="pvLogo" alt=""><b id="pvLogoTxt">BETTER<br>ANIME</b><span>⌕</span></div>
       <div class="pvBody"><div class="pvBanner"></div><div class="pvSec">LANÇAMENTOS</div><div class="pvRow"><i></i><i></i></div><div class="pvSec">FAVORITOS</div><div class="pvRow"><i></i><i></i><i></i></div></div>
     </div><p class="note" style="text-align:center">Prévia</p></div>
@@ -339,7 +348,7 @@ $("ntBtn").onclick = async () => {
 window.delN = async id => { await sb.from("notifications").delete().eq("id", id); loadNotifs(); };
 
 // ---------- Aparência ----------
-let look = { bg_image_url:"", bg_dim:35, bg_stripe_color:"#1B3A6B", logo_url:"" }, bgFile = null, logoFile = null;
+let look = { bg_image_url:"", bg_dim:35, bg_stripe_color:"#1B3A6B", logo_url:"", seasonal_theme:"none", snow_amount:40 }, bgFile = null, logoFile = null;
 function stripes(color){ return `repeating-linear-gradient(135deg,transparent 0 3.3px,${color}61 3.3px 4.5px),linear-gradient(180deg,#0e1a33,#0b1328 60%,#12121a)`; }
 function previewLook(){
   const bg = bgFile ? URL.createObjectURL(bgFile) : look.bg_image_url;
@@ -349,14 +358,26 @@ function previewLook(){
   const lg = logoFile ? URL.createObjectURL(logoFile) : look.logo_url;
   $("pvLogo").src = lg || ""; $("pvLogo").style.display = lg ? "" : "none"; $("pvLogoTxt").style.display = lg ? "none" : "";
   $("lDimV").textContent = look.bg_dim + "%";
+  $("lSnowV").textContent = look.snow_amount;
+  const snow = $("pvSnow");
+  if (look.seasonal_theme !== "natal") { snow.innerHTML = ""; return; }
+  const n = Math.round(look.snow_amount / 3);
+  if (snow.childElementCount !== n) snow.innerHTML = Array.from({length:n}, () => {
+    const sz = 6 + Math.random()*12, dur = 6 + Math.random()*8;
+    return `<i style="left:${Math.random()*100}%;width:${sz}px;height:${sz}px;opacity:${.5+Math.random()*.5};--dx:${(Math.random()-.5)*40}px;animation-duration:${dur}s;animation-delay:-${Math.random()*dur}s"></i>`;
+  }).join("");
 }
 function fillLook(c){
-  look = { bg_image_url:c.bg_image_url||"", bg_dim:c.bg_dim??35, bg_stripe_color:c.bg_stripe_color||"#1B3A6B", logo_url:c.logo_url||"" };
+  look = { bg_image_url:c.bg_image_url||"", bg_dim:c.bg_dim??35, bg_stripe_color:c.bg_stripe_color||"#1B3A6B", logo_url:c.logo_url||"",
+           seasonal_theme:c.seasonal_theme||"none", snow_amount:c.snow_amount||40 };
+  $("lSeason").value = look.seasonal_theme; $("lSnow").value = look.snow_amount;
   $("lDim").value = look.bg_dim; $("lStripe").value = look.bg_stripe_color; previewLook(); brandLogo();
   ["discord","facebook","instagram","twitter","site"].forEach(k => $("lk"+k[0].toUpperCase()+k.slice(1)).value = c["link_"+k] || "");
 }
 function brandLogo(){ document.querySelectorAll(".brand i").forEach(i => { i.innerHTML = look.logo_url ? `<img src="${esc(look.logo_url)}" style="width:100%;height:100%;object-fit:contain">` : "BA"; i.style.background = look.logo_url ? "#101018" : ""; }); }
 $("lDim").oninput = e => { look.bg_dim = +e.target.value; previewLook(); };
+$("lSeason").onchange = e => { look.seasonal_theme = e.target.value; previewLook(); };
+$("lSnow").oninput = e => { look.snow_amount = +e.target.value; previewLook(); };
 $("lStripe").oninput = e => { look.bg_stripe_color = e.target.value.toUpperCase(); previewLook(); };
 $("lBgFile").onchange = e => { const f = e.target.files[0]; if (f && f.size > 3*1024*1024) { toast("Imagem acima de 3 MB"); e.target.value=""; return; } bgFile = f || null; previewLook(); };
 $("lLogoFile").onchange = e => { const f = e.target.files[0]; if (f && f.size > 3*1024*1024) { toast("Imagem acima de 3 MB"); e.target.value=""; return; } logoFile = f || null; previewLook(); };
@@ -386,7 +407,7 @@ $("lSave").onclick = async () => {
       if (v && !v.startsWith("https://")) throw new Error(`O link de ${k} precisa começar com https://`);
       links["link_"+k] = v;
     }
-    await saveCfg({ bg_image_url:look.bg_image_url, bg_dim:look.bg_dim, bg_stripe_color:look.bg_stripe_color, logo_url:look.logo_url, ...links }, "Aparência salva");
+    await saveCfg({ bg_image_url:look.bg_image_url, bg_dim:look.bg_dim, bg_stripe_color:look.bg_stripe_color, logo_url:look.logo_url, seasonal_theme:look.seasonal_theme, snow_amount:look.snow_amount, ...links }, "Aparência salva");
     previewLook(); brandLogo();
   } catch(e) { toast("Erro: " + e.message); }
   b.disabled = false; b.textContent = "Salvar aparência";
