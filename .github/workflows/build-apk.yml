@@ -18,6 +18,10 @@ on:
         description: "Publicar no painel depois de compilar?"
         type: boolean
         default: true
+      lint:
+        description: "Rodar a análise Android Lint (relatório em Artifacts)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -80,6 +84,17 @@ jobs:
       - name: Compilar APK
         working-directory: android
         run: gradle assembleRelease -PversionCode=${{ steps.ver.outputs.code }} --no-daemon --stacktrace
+
+      - name: Android Lint
+        if: inputs.lint
+        working-directory: android
+        run: gradle lintRelease -PversionCode=${{ steps.ver.outputs.code }} --no-daemon || true
+
+      - uses: actions/upload-artifact@v4
+        if: inputs.lint
+        with:
+          name: lint-report
+          path: android/app/build/reports/lint-results-release.*
 
       - name: Renomear
         run: |
