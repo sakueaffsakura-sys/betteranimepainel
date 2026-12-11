@@ -54,7 +54,11 @@ object CatalogPlayback {
         val memoKey = "${ref.path}:$season:$episode:$episodeId"
         if (!forceRefresh) recent.get(memoKey)?.takeIf { System.currentTimeMillis() - it.first < INSPECT_TTL }?.let { return it.second }
         return inspectUncached(context, ref, episode, season, episodeId, forceRefresh).also {
-            if (it.sources.isNotEmpty()) recent.put(memoKey, System.currentTimeMillis() to it) else recent.remove(memoKey)
+            if (it.sources.isNotEmpty()) {
+                recent.put(memoKey, System.currentTimeMillis() to it)
+                // Abre a conexão com o servidor do vídeo enquanto a pessoa ainda escolhe o idioma.
+                it.sources.map { s -> s.uri }.distinctBy { u -> u.host }.forEach(PlayerFactory::warmUp)
+            } else recent.remove(memoKey)
         }
     }
 

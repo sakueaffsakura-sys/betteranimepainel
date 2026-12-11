@@ -105,6 +105,7 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
     var showComments by rememberSaveable { mutableStateOf(false) }
     var pendingEpisode by remember { mutableStateOf<CatalogEpisode?>(null) }
     val adScope = androidx.compose.runtime.rememberCoroutineScope()
+    val prefetchScope = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(ref.path, episode.season) {
         detail = DetailSource.load(context.applicationContext, ref, episode.season) ?: detail
     }
@@ -155,7 +156,12 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
                 onBack = { if (landscape) toggleFullscreen() else onBack() },
                 onPrev = previous?.let { ep -> { pendingEpisode = ep } },
                 onNext = next?.let { ep -> { pendingEpisode = ep } },
-                onFullscreen = { toggleFullscreen() }
+                onFullscreen = { toggleFullscreen() },
+                onNearEnd = next?.let { ep -> {
+                    prefetchScope.launch {
+                        runCatching { CatalogPlayback.inspect(context.applicationContext, ref, ep.number, ep.season, ep.episodeId) }
+                    }
+                } }
             )
         }
     }
@@ -243,7 +249,7 @@ private fun videoQualities(tracks: Tracks): List<VideoQuality> =
 private fun EpisodeVideo(
     ref: CatalogRef, episode: CatalogEpisode, language: String, landscape: Boolean,
     modifier: Modifier, onBack: () -> Unit, onPrev: (() -> Unit)?, onNext: (() -> Unit)?,
-    onFullscreen: () -> Unit
+    onFullscreen: () -> Unit, onNearEnd: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val activity = context.findActivity()
@@ -269,7 +275,7 @@ private fun EpisodeVideo(
         PlaybackIssue.NOT_CONFIGURED -> "Fonte de mídia não configurada."
         null -> if (availability?.sources?.isNotEmpty() == true && asset == null) "Idioma selecionado indisponível." else "Mídia indisponível"
     }
-    val player = remember(asset) { asset?.let { ExoPlayer.Builder(context.applicationContext).build() } }
+    val player = remember(asset) { asset?.let { com.betteranime.app.data.PlayerFactory.create(context.applicationContext) } }
     val latestRef by rememberUpdatedState(ref)
     val latestEpisode by rememberUpdatedState(episode)
     var position by remember { mutableLongStateOf(0L) }
@@ -286,6 +292,7 @@ private fun EpisodeVideo(
     var selectedQuality by remember(player) { mutableStateOf<Int?>(null) }
     var actualHeight by remember(player) { mutableIntStateOf(0) }
     var qualityMenuOpen by remember { mutableStateOf(false) }
+    var autoRecoveries by remember(player) { mutableIntStateOf(0) }
 
     fun retry() {
         player?.let { AppState.recordPlayback(latestRef, latestEpisode, language, it.currentPosition, it.duration) }
@@ -333,7 +340,7 @@ private fun EpisodeVideo(
                 }
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     buffering = playbackState == Player.STATE_BUFFERING
-                    if (playbackState == Player.STATE_READY) error = null
+                    if (playbackState == Player.STATE_READY) { error = null; autoRecoveries = 0 }
                     if (playbackState == Player.STATE_ENDED) {
                         save()
                         if (!AppState.isWatched(latestRef, latestEpisode.number, latestEpisode.season))
@@ -342,6 +349,24 @@ private fun EpisodeVideo(
                     }
                 }
                 override fun onPlayerError(exception: PlaybackException) {
+                    // Falha de rede passageira: recupera sozinho da mesma posição (até 3 vezes seguidas),
+                    // sem mostrar erro. O contador zera quando o vídeo volta a tocar.
+                    val transient = exception.errorCode in setOf(
+                        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+                        PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+                        PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW,
+                        PlaybackException.ERROR_CODE_TIMEOUT
+                    ) || (exception.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS &&
+                        generateSequence<Throwable>(exception) { it.cause }.take(12)
+                            .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode in 500..599)
+                    if (transient && autoRecoveries < 3) {
+                        autoRecoveries++
+                        buffering = true
+                        player.prepare()
+                        player.playWhenReady = true
+                        return
+                    }
                     val httpCode = generateSequence<Throwable>(exception) { it.cause }.take(12)
                         .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode
                     error = when (exception.errorCodeName) {
@@ -387,10 +412,16 @@ private fun EpisodeVideo(
         }
         LaunchedEffect(player) {
             var lastSaved = 0
+            var nextPrefetched = false
             while (true) {
                 position = player.currentPosition.coerceAtLeast(0)
                 duration = player.duration.coerceAtLeast(0)
                 player.videoFormat?.height?.takeIf { it > 0 }?.let { actualHeight = it }
+                // Perto do fim, prepara o próximo episódio (dados + conexão) para ele abrir mais rápido.
+                if (!nextPrefetched && duration > 0 && position > duration * 85 / 100) {
+                    nextPrefetched = true
+                    onNearEnd?.invoke()
+                }
                 if (++lastSaved >= 25) {
                     lastSaved = 0
                     if (player.isPlaying) AppState.recordPlayback(latestRef, latestEpisode, language, position, duration)
@@ -437,7 +468,9 @@ private fun EpisodeVideo(
             }, modifier = Modifier.matchParentSize().graphicsLayer {
                 scaleX = if (zoomed) 1.2f else 1f
                 scaleY = if (zoomed) 1.2f else 1f
-            }, onReset = null, onRelease = { it.player = null }, update = { it.player = player })
+            }, onReset = null, onRelease = { it.player = null; it.keepScreenOn = false },
+                // Tela ligada enquanto o vídeo toca (antes o celular podia apagar no meio do episódio).
+                update = { it.player = player; it.keepScreenOn = playing || buffering })
         }
         Box(Modifier.fillMaxSize().clickable(
             interactionSource = remember { MutableInteractionSource() }, indication = null

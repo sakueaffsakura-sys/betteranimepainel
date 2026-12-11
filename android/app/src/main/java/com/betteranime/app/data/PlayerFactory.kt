@@ -1,0 +1,100 @@
+package com.betteranime.app.data
+
+import android.content.Context
+import android.net.Uri
+import androidx.annotation.OptIn
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import okhttp3.ConnectionPool
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+/**
+ * Player mais rápido e estável, sem aumentar tempos de espera:
+ * - começa a tocar com 1 s de vídeo carregado e volta após uma pausa com 2 s (antes esperava mais);
+ * - continua baixando até 2 min à frente enquanto toca, para um trecho lento não travar a imagem;
+ * - conexões HTTP/2 reaproveitadas (OkHttp): cada pedaço do vídeo não abre conexão nova;
+ * - cache de 200 MB em disco: voltar alguns segundos, repetir ou tentar de novo não baixa outra vez;
+ * - HLS inicia sem baixar um pedaço só para descobrir as faixas (chunkless);
+ * - "aquecimento": abre a conexão com o servidor do vídeo antes do player, enquanto a pessoa escolhe o idioma.
+ * Os tempos limite de conexão/leitura continuam os padrões do player (8 s).
+ */
+@OptIn(UnstableApi::class)
+object PlayerFactory {
+    private val client: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectionPool(ConnectionPool(6, 5, TimeUnit.MINUTES))
+            .retryOnConnectionFailure(true)
+            .followRedirects(false)
+            .build()
+    }
+    @Volatile private var cache: SimpleCache? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private fun cache(context: Context): SimpleCache = cache ?: synchronized(this) {
+        cache ?: SimpleCache(
+            File(context.cacheDir, "media_cache"),
+            LeastRecentlyUsedCacheEvictor(200L * 1024 * 1024),
+            StandaloneDatabaseProvider(context)
+        ).also { cache = it }
+    }
+
+    fun create(context: Context): ExoPlayer {
+        val app = context.applicationContext
+        val http = OkHttpDataSource.Factory(client).setUserAgent("BetterAnime/53 (Android)")
+        val upstream = DefaultDataSource.Factory(app, http)
+        val cached = CacheDataSource.Factory()
+            .setCache(cache(app))
+            .setUpstreamDataSourceFactory(upstream)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        val hls = HlsMediaSource.Factory(cached).setAllowChunklessPreparation(true)
+        val other = DefaultMediaSourceFactory(cached)
+        val sources = object : MediaSource.Factory by other {
+            override fun createMediaSource(mediaItem: MediaItem): MediaSource =
+                if (mediaItem.localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8) hls.createMediaSource(mediaItem)
+                else other.createMediaSource(mediaItem)
+        }
+        val load = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                /* mínimo à frente */ 40_000,
+                /* máximo à frente */ 120_000,
+                /* para começar */ 1_000,
+                /* para voltar após travar */ 2_000
+            )
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
+        return ExoPlayer.Builder(app)
+            .setMediaSourceFactory(sources)
+            .setLoadControl(load)
+            .build()
+    }
+
+    /** Abre (e mantém no pool) a conexão com o servidor do vídeo antes de o player pedir. */
+    fun warmUp(uri: Uri) {
+        if (uri.scheme != "https") return
+        scope.launch {
+            runCatching {
+                client.newCall(Request.Builder().url(uri.toString()).header("Range", "bytes=0-0").build())
+                    .execute().close()
+            }
+        }
+    }
+}
