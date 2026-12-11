@@ -186,6 +186,21 @@ input,textarea,select{border-radius:10px;background:#0c0e14}
 .lgform .btn{margin-top:12px}.lgform>*{width:100%;max-width:400px}
 @media (max-width:860px){#login{grid-template-columns:1fr}.lgart{display:none}.lgform{padding:40px 24px}}
 @media (max-width:720px){.bars{gap:4px;height:150px}.hero h2{font-size:21px}}
+.count{color:var(--mut);font-weight:500;font-size:14px}
+.seg{display:inline-flex;background:#0c0e14;border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{background:none;border:0;color:var(--mut);font:600 12.5px inherit;font-family:inherit;padding:6px 12px;border-radius:7px;cursor:pointer}
+.seg button.on{background:var(--card2);color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.05) inset}
+th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::after{content:attr(data-dir);margin-left:5px;color:var(--acc)}
+.pager{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:14px;color:var(--mut);font-size:13px}.pager .btn{margin:0}
+#toast{display:flex;align-items:center;gap:8px;font-weight:600}
+#toast.ok{border-color:rgba(46,204,113,.45);background:#10271c;color:#a6f0c6}
+#toast.err{border-color:rgba(255,77,109,.5);background:#2b1218;color:#ffc2cd}
+.ntgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px}.cc{float:right;color:var(--mut);font-weight:400}
+.ntprev{display:grid;place-items:center;min-height:220px;border-radius:14px;background:radial-gradient(circle at 50% 30%,#1d2340,#0b0d14);border:1px solid var(--line);padding:18px}
+.ntdlg{width:100%;max-width:280px;background:#2b2a33;border-radius:22px;padding:20px 20px 14px;box-shadow:0 20px 40px rgba(0,0,0,.5)}
+.ntdlg b{display:block;font-size:17px;margin-bottom:8px;word-break:break-word}.ntdlg p{margin:0;color:#cfd0d8;font-size:13.5px;white-space:pre-wrap;word-break:break-word;max-height:160px;overflow:auto}
+.ntdlg span{display:block;text-align:right;color:#b7a4ff;font-weight:700;font-size:13px;margin-top:14px}
+@media (max-width:820px){.ntgrid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -249,8 +264,11 @@ input,textarea,select{border-radius:10px;background:#0c0e14}
     <div class="row"><div><label>Nome</label><input id="nName"></div><div><label>Email</label><input id="nEmail" type="email"></div>
     <div><label>Senha</label><input id="nPass" type="text" placeholder="mín. 6 caracteres"></div><div><label>Validade VIP (opcional)</label><input id="nVal" type="date"></div></div>
     <button class="btn" id="nBtn">Criar usuário</button></div>
-  <div class="card"><h2>Usuários</h2><div class="toolbar"><input id="q" placeholder="Buscar por nome, email ou id"></div>
-    <div class="tbl"><table><thead><tr><th>Nome</th><th>Email</th><th>ID</th><th>Validade</th><th></th></tr></thead><tbody id="uBody"></tbody></table></div></div>
+  <div class="card"><div class="ch"><h2 style="margin:0">Usuários <span class="count" id="uCount"></span></h2><button class="btn g s" id="uCsv">Exportar CSV</button></div>
+    <div class="toolbar"><input id="q" placeholder="Buscar por nome, email ou id">
+      <div class="seg" id="uSeg"><button data-f="all" class="on">Todos</button><button data-f="vip">VIP</button><button data-f="exp">Vencidos</button><button data-f="free">Grátis</button><button data-f="adm">Admins</button></div></div>
+    <div class="tbl"><table><thead><tr><th class="sort" data-s="name">Nome</th><th class="sort" data-s="email">Email</th><th>ID</th><th class="sort" data-s="validity">Validade</th><th class="sort" data-s="created_at">Criado</th><th></th></tr></thead><tbody id="uBody"></tbody></table></div>
+    <div class="pager" id="uPager"></div></div>
 </section>
 
 <section id="t-alerts" class="hidden">
@@ -270,10 +288,12 @@ input,textarea,select{border-radius:10px;background:#0c0e14}
 
 <section id="t-notif" class="hidden">
   <div class="card"><h2>Enviar notificação</h2>
-    <label>Sobre</label><input id="ntAbout" placeholder="Ex.: Novos episódios">
-    <label>Mensagem</label><textarea id="ntMsg"></textarea>
+    <div class="ntgrid"><div>
+    <label>Sobre <span class="cc" id="ntAboutC">0/60</span></label><input id="ntAbout" maxlength="60" placeholder="Ex.: Novos episódios">
+    <label>Mensagem <span class="cc" id="ntMsgC">0/400</span></label><textarea id="ntMsg" maxlength="400" placeholder="Escreva o aviso que vai aparecer no app"></textarea>
     <label>Destino</label><select id="ntTo"><option value="">Todos os usuários</option></select>
     <button class="btn" id="ntBtn">Enviar</button></div>
+    <div><label>Prévia no app</label><div class="ntprev"><div class="ntdlg"><b id="ntPvT">Sobre</b><p id="ntPvM">A mensagem aparece aqui.</p><span>OK</span></div></div></div></div></div>
   <div class="card"><h2>Conta VIP</h2>
     <label>Aviso enviado automaticamente quando uma conta fica VIP</label><textarea id="vipMsg"></textarea>
     <p class="note">A data de validade é adicionada ao final da mensagem.</p>
@@ -386,7 +406,9 @@ const SUPABASE_KEY = "sb_publishable_cSHuHcGW0-zy9Wl4rA-15A_Nq4pNTkG";
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const toast = m => { const t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2600); };
+// Avisos rápidos com cor: verde (ok), vermelho (erro) ou neutro; erro fica mais tempo na tela.
+const toast = (m, kind) => { const t=$("toast"); kind = kind || (/erro|inválid|falh|não foi|negad|error/i.test(m) ? "err" : /salv|criad|enviad|atualiz|copiad|apagad|removid/i.test(m) ? "ok" : "");
+  t.textContent=m; t.className = "show " + kind; clearTimeout(t._h); t._h=setTimeout(()=>t.className = kind, kind === "err" ? 5000 : 2600); };
 const fmt = d => d ? new Date(d).toLocaleDateString("pt-BR") : "—";
 const toDate = d => d ? new Date(d).toISOString().slice(0,10) : "";
 const endOfDay = v => v ? new Date(v+"T23:59:59-03:00").toISOString() : null;
@@ -406,6 +428,9 @@ $("lr").onclick = async () => {
   const { error } = await sb.auth.signUp({ email: $("le").value.trim(), password: $("lp").value });
   if (error) return toast(error.message); toast("Conta criada. Se pedir confirmação, veja seu email."); boot();
 };
+// Sessão expirada ou encerrada em outra aba: volta para o login em vez de mostrar erros.
+sb.auth.onAuthStateChange(ev => { if (ev === "SIGNED_OUT" && me) location.reload(); });
+["le","lp"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") $("lb").click(); }));
 $("out").onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
 async function boot(){
@@ -509,17 +534,51 @@ async function loadUsers(){
   renderHome();
   $("ntTo").innerHTML = '<option value="">Todos os usuários</option>' + users.map(u => `<option value="${u.id}">${esc(u.name)} — ${esc(u.email)}</option>`).join("");
 }
-function renderUsers(){
-  const q = $("q").value.toLowerCase(), now = Date.now();
-  $("uBody").innerHTML = users.filter(u => !q || (u.name+u.email+u.id).toLowerCase().includes(q)).map(u => {
-    const v = u.validity ? new Date(u.validity) : null;
-    const tag = !v ? '<span class="tag free">Grátis</span>' : v > now ? `<span class="tag vip">VIP até ${fmt(v)}</span>` : `<span class="tag exp">Venceu ${fmt(v)}</span>`;
-    const av = u.avatar_url ? `<img src="${esc(u.avatar_url)}" loading="lazy" alt="" class="av">` : `<span class="av">${esc((u.name||"?")[0].toUpperCase())}</span>`;
-    return `<tr><td style="white-space:nowrap">${av}${esc(u.name)} ${u.is_admin?'<span class="tag adm">admin</span>':''}</td><td>${esc(u.email)}</td><td class="mono">${u.id}</td><td>${tag}</td>
-      <td style="white-space:nowrap"><button class="btn g s" onclick="edit('${u.id}')">Editar</button><button class="btn r s" onclick="del('${u.id}')">Apagar</button></td></tr>`;
-  }).join("") || '<tr><td colspan="5" class="empty">Nenhum usuário.</td></tr>';
+// Filtro, ordenação e páginas da lista de usuários
+let uFilter = "all", uSort = { k:"created_at", dir:-1 }, uPage = 0;
+const U_PAGE = 25;
+function filteredUsers(){
+  const q = $("q").value.toLowerCase().trim(), now = Date.now();
+  const st = u => !u.validity ? "free" : new Date(u.validity) > now ? "vip" : "exp";
+  return users.filter(u => (!q || (u.name+" "+u.email+" "+u.id).toLowerCase().includes(q))
+      && (uFilter === "all" || (uFilter === "adm" ? u.is_admin : st(u) === uFilter)))
+    .sort((a,b) => { const x = a[uSort.k] ?? "", y = b[uSort.k] ?? ""; return (x > y ? 1 : x < y ? -1 : 0) * uSort.dir; });
 }
-let qT; $("q").oninput = () => { clearTimeout(qT); qT = setTimeout(renderUsers, 120); };
+function renderUsers(){
+  const now = Date.now(), list = filteredUsers(), pages = Math.max(1, Math.ceil(list.length / U_PAGE));
+  uPage = Math.min(uPage, pages - 1);
+  $("uCount").textContent = list.length === users.length ? `(${users.length})` : `(${list.length} de ${users.length})`;
+  document.querySelectorAll("#uSeg button").forEach(b => b.classList.toggle("on", b.dataset.f === uFilter));
+  document.querySelectorAll("th.sort").forEach(th => th.dataset.dir = th.dataset.s === uSort.k ? (uSort.dir > 0 ? "▲" : "▼") : "");
+  $("uBody").innerHTML = list.slice(uPage*U_PAGE, uPage*U_PAGE + U_PAGE).map(u => {
+    const v = u.validity ? new Date(u.validity) : null;
+    const left = v ? Math.ceil((v - now) / 864e5) : 0;
+    const tag = !v ? '<span class="tag free">Grátis</span>' : v > now ? `<span class="tag vip" title="${left} dia(s) restantes">VIP até ${fmt(v)}</span>` : `<span class="tag exp">Venceu ${fmt(v)}</span>`;
+    const av = u.avatar_url ? `<img src="${esc(u.avatar_url)}" loading="lazy" alt="" class="av">` : `<span class="av">${esc((u.name||"?")[0].toUpperCase())}</span>`;
+    return `<tr><td style="white-space:nowrap">${av}${esc(u.name)} ${u.is_admin?'<span class="tag adm">admin</span>':''}</td><td>${esc(u.email)}</td>
+      <td class="mono" title="${u.id}" style="cursor:copy" onclick="navigator.clipboard?.writeText('${u.id}');toast('ID copiado')">${u.id.slice(0,8)}…</td><td>${tag}</td>
+      <td style="white-space:nowrap;color:var(--mut)">${u.created_at ? fmt(u.created_at) : "—"}</td>
+      <td style="white-space:nowrap;text-align:right"><button class="btn g s" title="Adicionar 30 dias de VIP" onclick="addVip('${u.id}',30)">+30d VIP</button><button class="btn g s" onclick="edit('${u.id}')">Editar</button><button class="btn r s" onclick="del('${u.id}')">Apagar</button></td></tr>`;
+  }).join("") || '<tr><td colspan="6" class="empty">Nenhum usuário encontrado.</td></tr>';
+  $("uPager").innerHTML = pages > 1 ? `<button class="btn g s" ${uPage? "":"disabled"} onclick="uPage--;renderUsers()">‹ Anterior</button><span>Página ${uPage+1} de ${pages}</span><button class="btn g s" ${uPage<pages-1? "":"disabled"} onclick="uPage++;renderUsers()">Próxima ›</button>` : "";
+}
+document.querySelectorAll("#uSeg button").forEach(b => b.onclick = () => { uFilter = b.dataset.f; uPage = 0; renderUsers(); });
+document.querySelectorAll("th.sort").forEach(th => th.onclick = () => { uSort = { k: th.dataset.s, dir: uSort.k === th.dataset.s ? -uSort.dir : 1 }; renderUsers(); });
+window.addVip = async (id, days) => {
+  const u = users.find(x => x.id === id); if (!u) return;
+  const base = u.validity && new Date(u.validity) > Date.now() ? new Date(u.validity) : new Date();
+  base.setDate(base.getDate() + days);
+  const { error } = await sb.from("profiles").update({ validity: base.toISOString() }).eq("id", id);
+  if (error) return toast(error.message, "err");
+  toast(`${u.name || u.email}: VIP até ${fmt(base)}`, "ok"); loadUsers(); loadNotifs();
+};
+$("uCsv").onclick = () => {
+  const rows = [["nome","email","id","vip_ate","admin","criado"]].concat(filteredUsers().map(u => [u.name, u.email, u.id, u.validity || "", u.is_admin ? "sim" : "", u.created_at || ""]));
+  const csv = "\ufeff" + rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(";")).join("\n");
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([csv], { type:"text/csv" })), download: `usuarios-${new Date().toISOString().slice(0,10)}.csv` });
+  a.click(); URL.revokeObjectURL(a.href);
+};
+let qT; $("q").oninput = () => { clearTimeout(qT); qT = setTimeout(() => { uPage = 0; renderUsers(); }, 120); };
 $("nBtn").onclick = async () => {
   try { await fn({ action:"create", name:$("nName").value.trim(), email:$("nEmail").value.trim(), password:$("nPass").value, validity:endOfDay($("nVal").value) });
     toast("Usuário criado"); ["nName","nEmail","nPass","nVal"].forEach(i=>$(i).value=""); loadUsers(); loadNotifs(); } catch(e){ toast(e.message) }
@@ -592,6 +651,10 @@ async function loadNotifs(){
   $("ntBody").innerHTML = (data||[]).map(n => `<tr><td>${new Date(n.created_at).toLocaleString("pt-BR")}</td><td><span class="tag ${n.kind==='vip'?'vip':'free'}">${n.kind}</span></td>
     <td>${esc(n.about)}</td><td>${esc(n.message)}</td><td>${n.user_id ? esc(n.profiles?.email) : "Todos"}</td><td><button class="btn r s" onclick="delN(${n.id})">Apagar</button></td></tr>`).join("") || '<tr><td colspan="6" class="empty">Nenhuma notificação.</td></tr>';
 }
+["ntAbout","ntMsg"].forEach(id => $(id).addEventListener("input", () => {
+  $(id+"C").textContent = $(id).value.length + "/" + $(id).maxLength;
+  $("ntPvT").textContent = $("ntAbout").value || "Sobre"; $("ntPvM").textContent = $("ntMsg").value || "A mensagem aparece aqui.";
+}));
 $("ntBtn").onclick = async () => {
   if (!$("ntAbout").value.trim() || !$("ntMsg").value.trim()) return toast("Preencha sobre e mensagem");
   const { error } = await sb.from("notifications").insert({ about:$("ntAbout").value.trim(), message:$("ntMsg").value.trim(), user_id:$("ntTo").value || null });
