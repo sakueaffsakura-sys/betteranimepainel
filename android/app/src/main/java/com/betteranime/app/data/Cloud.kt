@@ -200,6 +200,32 @@ object Cloud {
         return url
     }
 
+    /** Biblioteca da conta: (dados, momento da última gravação em ms) ou null se ainda não existe. */
+    suspend fun loadLibrary(): Pair<JSONObject, Long>? = withContext(Dispatchers.IO) {
+        ensureToken()
+        val arr = JSONArray(http("GET", "/rest/v1/user_library?select=data,updated_at&user_id=eq.$userId"))
+        if (arr.length() == 0) return@withContext null
+        val o = arr.getJSONObject(0)
+        o.getJSONObject("data") to (parseTime(o.getString("updated_at")) ?: 0L)
+    }
+
+    /** Grava a biblioteca inteira (upsert). Retorna o momento gravado em ms. */
+    suspend fun saveLibrary(data: JSONObject): Long = withContext(Dispatchers.IO) {
+        ensureToken()
+        val now = System.currentTimeMillis()
+        val row = JSONObject().put("user_id", userId).put("data", data).put("updated_at", java.time.Instant.ofEpochMilli(now).toString())
+        val c = URL("$URL_BASE/rest/v1/user_library?on_conflict=user_id").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"; c.connectTimeout = 12_000; c.readTimeout = 15_000; c.doOutput = true
+        c.setRequestProperty("apikey", KEY); c.setRequestProperty("Authorization", "Bearer $access")
+        c.setRequestProperty("Content-Type", "application/json")
+        c.setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal")
+        c.outputStream.use { it.write(row.toString().toByteArray()) }
+        val code = c.responseCode
+        runCatching { (if (code in 200..299) c.inputStream else c.errorStream)?.close() }
+        if (code !in 200..299) throw CloudError("Falha ao salvar a biblioteca (HTTP $code).", code)
+        now
+    }
+
     /** Envia eventos de anúncio em lote (JSON array). Retorna true se o servidor aceitou. */
     suspend fun sendAdEvents(rows: JSONArray): Boolean = withContext(Dispatchers.IO) {
         if (rows.length() == 0 || !hasSession) return@withContext true

@@ -31,6 +31,76 @@ object AppState {
         if (!HeroSource.validDetailPath(path) || title.isBlank()) return null
         return CatalogRef(title, path, imageUrl = obj.optString("image"))
     }
+    private fun historyEntry(x: JSONObject): WatchEntry? = runCatching {
+        val r = ref(x.getJSONObject("ref")) ?: return null
+        WatchEntry(r, CatalogEpisode(x.getInt("episode"), x.optString("episodeTitle"), x.optString("language"), x.optInt("season", 1).coerceIn(1,100), x.optString("episodeId").takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,80}")) }),
+            x.optString("language"), x.getLong("time"), x.optLong("position"), x.optLong("duration"), x.optBoolean("hidden"))
+    }.getOrNull()
+    private fun historyJson(h: WatchEntry) = JSONObject().put("ref", json(h.ref))
+        .put("season", h.episode.season).put("episodeId", h.episode.episodeId).put("episode", h.episode.number).put("episodeTitle", h.episode.title).put("language", h.language)
+        .put("time", h.timeMillis).put("position", h.positionMs).put("duration", h.durationMs).put("hidden", h.hidden)
+
+    // ---------- Biblioteca na conta (favoritos, completos, episódios marcados, histórico) ----------
+    private var lastLibrary = ""
+    private val syncScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+    private var pushJob: kotlinx.coroutines.Job? = null
+
+    private fun exportLibrary(): JSONObject = JSONObject()
+        .put("favorites", JSONArray(favorites.map { json(it) }))
+        .put("completed", JSONArray(completed.map { json(it) }))
+        .put("history", JSONArray(history.map { historyJson(it) }))
+        .put("watched", JSONObject().also { o -> watched.forEach { (k, v) -> if (v.isNotEmpty()) o.put(k, JSONArray(v.sorted())) } })
+
+    private fun importLibrary(o: JSONObject) {
+        fun refs(key: String) = o.optJSONArray(key)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(::ref) } }.orEmpty()
+        favorites.clear(); favorites.addAll(refs("favorites").distinctBy { it.path })
+        completed.clear(); completed.addAll(refs("completed").distinctBy { it.path })
+        history.clear(); o.optJSONArray("history")?.let { a -> for (i in 0 until minOf(a.length(), 100)) a.optJSONObject(i)?.let(::historyEntry)?.let(history::add) }
+        val w = o.optJSONObject("watched")
+        watched.keys.toList().forEach { watched[it] = emptySet() }
+        w?.keys()?.forEach { k -> val arr = w.optJSONArray(k); watched[k] = (0 until (arr?.length() ?: 0)).map { arr!!.optInt(it) }.toSet() }
+    }
+
+    /** Deixa a biblioteca local igual à da conta. Conta sem biblioteca ainda recebe a deste aparelho. */
+    suspend fun syncLibrary() {
+        if (!signedIn) return
+        val p = prefs ?: return
+        val server = runCatching { Cloud.loadLibrary() }.getOrElse { return }
+        val localChanged = p.getLong("lib_changed", 0L)
+        if (server == null) { pushLibraryNow(); return }
+        val (data, serverAt) = server
+        if (serverAt >= localChanged || p.getString("lib_owner", "") != Cloud.userId) {
+            importLibrary(data)
+            lastLibrary = exportLibrary().toString()
+            p.edit().putLong("lib_changed", serverAt).putString("lib_owner", Cloud.userId).apply()
+            persist()
+        } else pushLibraryNow()
+    }
+
+    private suspend fun pushLibraryNow() {
+        val p = prefs ?: return
+        val data = exportLibrary()
+        runCatching { Cloud.saveLibrary(data) }.onSuccess { at ->
+            p.edit().putLong("lib_changed", at).putString("lib_owner", Cloud.userId).apply()
+        }
+    }
+
+    /** Mudou algo na biblioteca: envia 15 s depois da última mudança (o progresso do player muda a cada 5 s). */
+    private fun libraryChanged() {
+        val p = prefs ?: return
+        p.edit().putLong("lib_changed", System.currentTimeMillis()).putString("lib_owner", Cloud.userId).apply()
+        if (!signedIn) return
+        pushJob?.cancel()
+        pushJob = syncScope.launch { kotlinx.coroutines.delay(15_000); pushLibraryNow() }
+    }
+
+    /** App indo para segundo plano: envia na hora o que estiver pendente. */
+    fun flushLibrary() {
+        val job = pushJob ?: return
+        if (!job.isActive || !signedIn) return
+        job.cancel(); pushJob = syncScope.launch { pushLibraryNow() }
+    }
+
     fun initialize(context: Context) {
         if (prefs != null) return
         val p = context.getSharedPreferences("catalog_profile_v24", Context.MODE_PRIVATE)
@@ -91,6 +161,9 @@ object AppState {
             .putBoolean("slides", slideAutoPlay)
         watched.forEach { (path, eps) -> editor.putStringSet("watched_$path", eps.map { it.toString() }.toSet()) }
         editor.apply()
+        val lib = exportLibrary().toString()
+        if (lastLibrary.isNotEmpty() && lib != lastLibrary) libraryChanged()
+        lastLibrary = lib
     }
     var email by mutableStateOf(""); private set
     var vipUntil by mutableStateOf<Long?>(null); private set
@@ -114,14 +187,14 @@ object AppState {
         if (name.length !in 3..30) return "O nome de usuário deve ter de 3 a 30 caracteres."
         if (!email.contains('@')) return "Informe um email válido."
         if (password.length < 6) return "A senha deve ter pelo menos 6 caracteres."
-        return runCatching { Cloud.signUp(name, email, password); applyProfile(Cloud.profile()); signedIn = true; persist() }
+        return runCatching { Cloud.signUp(name, email, password); applyProfile(Cloud.profile()); signedIn = true; persist(); syncLibrary() }
             .exceptionOrNull()?.let { it.message ?: "Sem conexão." }
     }
 
     /** Entra com email e senha da conta do painel. Retorna a mensagem de erro, ou null. */
     suspend fun signIn(email: String, password: String): String? {
         if (email.isBlank() || password.isEmpty()) return "Informe o email e a senha."
-        return runCatching { Cloud.signIn(email, password); applyProfile(Cloud.profile()); signedIn = true; persist() }
+        return runCatching { Cloud.signIn(email, password); applyProfile(Cloud.profile()); signedIn = true; persist(); syncLibrary() }
             .exceptionOrNull()?.let { if (it is java.io.IOException) "Sem conexão com o servidor." else it.message ?: "Erro ao entrar." }
     }
 
@@ -159,7 +232,13 @@ object AppState {
         val n = displayName
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { Cloud.updateName(n) } }
     }
-    fun logout() { Ads.reset(); signedIn = false; vipUntil = null; email = ""; avatarUrl = ""; Cloud.clear(); persist() }
+    fun logout() {
+        pushJob?.cancel()
+        // A biblioteca fica na conta: sai do aparelho junto com o login (a próxima conta não herda).
+        favorites.clear(); completed.clear(); history.clear(); watched.keys.toList().forEach { watched[it] = emptySet() }
+        lastLibrary = ""
+        prefs?.edit()?.remove("lib_changed")?.remove("lib_owner")?.apply()
+        Ads.reset(); signedIn = false; vipUntil = null; email = ""; avatarUrl = ""; Cloud.clear(); persist() }
     fun updateSlideAutoPlay(value: Boolean) { slideAutoPlay = value; persist() }
     fun isFavorite(ref: CatalogRef) = favorites.any { it.path == ref.path }
     fun isCompleted(ref: CatalogRef) = completed.any { it.path == ref.path }

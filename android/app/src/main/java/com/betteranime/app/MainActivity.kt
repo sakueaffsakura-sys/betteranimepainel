@@ -10,6 +10,11 @@ import com.betteranime.app.ui.BetterAnimeApp
 import com.betteranime.app.ui.theme.BetterAnimeTheme
 
 class MainActivity : ComponentActivity() {
+    override fun onStop() {
+        super.onStop()
+        com.betteranime.app.data.AppState.flushLibrary()
+    }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         com.betteranime.app.data.ArtCache.onTrimMemory(level)

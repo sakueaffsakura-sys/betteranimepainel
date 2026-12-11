@@ -63,7 +63,7 @@ fun CloudGate(content: @Composable () -> Unit) {
         )
     }
     if (AppState.signedIn) {
-        LaunchedEffect(Cloud.userId) { Ads.appOpened() }
+        LaunchedEffect(Cloud.userId) { Ads.appOpened(); AppState.syncLibrary() }
         NotificationsDialog(context)
     }
 }
