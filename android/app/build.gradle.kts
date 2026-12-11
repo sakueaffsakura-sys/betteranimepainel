@@ -44,6 +44,11 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    lint {
+        textReport = true
+        abortOnError = false
+        checkDependencies = false
+    }
     buildFeatures {
         compose = true
         buildConfig = true

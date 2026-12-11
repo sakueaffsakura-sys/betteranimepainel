@@ -88,7 +88,9 @@ jobs:
       - name: Android Lint
         if: inputs.lint
         working-directory: android
-        run: gradle lintRelease -PversionCode=${{ steps.ver.outputs.code }} --no-daemon || true
+        run: |
+          gradle lintRelease -PversionCode=${{ steps.ver.outputs.code }} --no-daemon -Dlint.textOutput=stdout || true
+          echo "===== LINT ====="; cat app/build/reports/lint-results-release.txt 2>/dev/null || ls app/build/reports || true
 
       - uses: actions/upload-artifact@v4
         if: inputs.lint
