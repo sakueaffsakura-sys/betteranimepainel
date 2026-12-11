@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BetterAnime Painel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://rexhwwqjmblsmwfyfnwo.supabase.co" crossorigin>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -118,16 +120,93 @@ main{max-width:1180px;margin:0 auto;padding:26px 28px 70px}
   .topbar{padding:12px 16px}main{padding:18px 14px 60px}
 }
 @media (max-width:720px){.card{padding:16px}.grid2{grid-template-columns:1fr}.chip{display:none}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.kpi{padding:13px}.kpi b{font-size:24px;margin-top:8px}.hero{padding:18px}}
+
+/* ---------- Acabamento visual ---------- */
+:root{--bg:#08090e;--card:#12151d;--card2:#181c26;--line:#1f2430;--line2:#2b3242}
+body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;letter-spacing:-.005em}
+.btn{box-shadow:0 6px 18px -6px rgba(255,77,109,.55);border-radius:10px}
+.btn.g,.btn.r{box-shadow:none}.btn.wide{width:100%;justify-content:center;padding:12px}
+.card{position:relative;background:linear-gradient(180deg,rgba(255,255,255,.025),transparent 40%),var(--card);border-radius:16px}
+.card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.01) 40%,rgba(124,92,255,.12));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.fade{animation:fadeUp .28s ease both}@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.side{background:linear-gradient(180deg,rgba(18,14,30,.92),rgba(10,11,17,.92))}
+.side nav button.on{background:linear-gradient(90deg,rgba(255,77,109,.22),rgba(124,92,255,.16));box-shadow:inset 3px 0 0 var(--acc),0 8px 22px -12px rgba(124,92,255,.7)}
+.side nav button.on .ic{color:#ff8aa0}
+.topbar h1{font-weight:800;letter-spacing:-.02em}
+/* Hero */
+.hero{position:relative;overflow:hidden;border:0;padding:26px 28px;background:linear-gradient(115deg,#2a1230 0%,#1d1640 45%,#141a2e 100%)}
+.hero::after{content:"";position:absolute;right:-60px;top:-80px;width:320px;height:320px;border-radius:50%;
+  background:radial-gradient(circle at 30% 30%,rgba(255,77,109,.55),rgba(124,92,255,.35) 45%,transparent 70%);filter:blur(10px);opacity:.75}
+.hero::before{content:"";position:absolute;right:120px;bottom:-90px;width:200px;height:200px;border-radius:50%;border:1px solid rgba(255,255,255,.08);box-shadow:0 0 0 30px rgba(255,255,255,.02),0 0 0 60px rgba(255,255,255,.015)}
+.hero>*{position:relative;z-index:1}.hero h2{font-size:26px;font-weight:800;letter-spacing:-.02em}
+/* KPIs */
+.kpi{overflow:hidden;border-radius:16px;background:linear-gradient(180deg,rgba(255,255,255,.03),transparent),var(--card)}
+.kpi::after{content:"";position:absolute;right:-40px;top:-40px;width:120px;height:120px;border-radius:50%;filter:blur(30px);opacity:.35}
+.k1::after{background:#7c5cff}.k2::after{background:#f5c542}.k3::after{background:#ff4d6d}.k4::after{background:#2ecc71}
+.kpi b{font-size:32px;font-weight:800}
+.spark{position:absolute;left:0;right:0;bottom:0;height:34px;width:100%;opacity:.6;pointer-events:none}
+.kpi>*:not(.spark){position:relative}
+/* Gráfico */
+.chart{margin-bottom:16px}.sub{margin:3px 0 0;color:var(--mut);font-size:12.5px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mut)}.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
+.bars{display:grid;grid-template-columns:repeat(14,1fr);gap:8px;height:190px;align-items:end;padding-top:8px}
+.bc{display:flex;flex-direction:column;align-items:center;gap:7px;height:100%}
+.bp{flex:1;width:100%;display:flex;gap:3px;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line)}
+.bp i{width:42%;max-width:14px;min-height:3px;border-radius:5px 5px 2px 2px;transition:height .5s ease}
+.bc span{font-size:10.5px;color:var(--mut);height:12px}
+.bc:hover .bp i{filter:brightness(1.25)}
+/* Tabelas e etiquetas */
+th{text-transform:uppercase;font-size:10.5px;letter-spacing:.07em;background:transparent}
+.tbl{border-radius:12px;background:rgba(0,0,0,.12)}
+tbody tr:nth-child(even) td{background:rgba(255,255,255,.012)}
+.tag{border:1px solid rgba(255,255,255,.06)}
+input,textarea,select{border-radius:10px;background:#0c0e14}
+/* Login */
+#login{display:grid;grid-template-columns:1.1fr 1fr;min-height:100vh;max-width:none;margin:0;padding:0;border:0;background:none;box-shadow:none}
+#login.hidden{display:none}
+.lgart{position:relative;overflow:hidden;display:flex;align-items:center;padding:60px;background:linear-gradient(140deg,#1b0f26,#0f1230 55%,#0a0c14)}
+.orb{position:absolute;border-radius:50%;filter:blur(40px);opacity:.6}
+.o1{width:380px;height:380px;background:#ff4d6d;top:-120px;left:-80px;opacity:.35}
+.o2{width:420px;height:420px;background:#7c5cff;bottom:-160px;right:-120px;opacity:.4}
+.o3{width:180px;height:180px;background:#2f3ff7;top:40%;left:55%;opacity:.3}
+.lgcopy{position:relative;max-width:460px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#d9dcf0}
+.lgcopy h2{font-size:40px;line-height:1.1;font-weight:800;letter-spacing:-.03em;margin:18px 0 12px}
+.lgcopy h2 em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lgcopy p{color:#aab0c4;font-size:15px;margin:0 0 22px}
+.lgcopy ul{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.lgcopy li{display:flex;align-items:center;gap:10px;color:#d3d6e4;font-size:14px}
+.lgcopy li::before{content:"✓";display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:rgba(46,204,113,.15);color:#5fd795;font-size:12px;font-weight:800}
+.lgform{display:flex;flex-direction:column;justify-content:center;padding:60px min(8vw,90px);background:var(--bg)}
+.lgform .brand{margin-bottom:26px}.brand.big i{width:46px;height:46px;border-radius:14px;font-size:17px;box-shadow:0 10px 28px rgba(124,92,255,.45)}
+.brand.big h1{font-size:22px}
+.or{display:flex;align-items:center;gap:12px;color:var(--mut);font-size:12px;margin:16px 0 2px}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.lgform .btn{margin-top:12px}.lgform>*{width:100%;max-width:400px}
+@media (max-width:860px){#login{grid-template-columns:1fr}.lgart{display:none}.lgform{padding:40px 24px}}
+@media (max-width:720px){.bars{gap:4px;height:150px}.hero h2{font-size:21px}}
 </style>
 </head>
 <body>
-<div id="login" class="card">
-  <div class="brand"><i>BA</i><h1>Better<span>Anime</span> Painel</h1></div>
-  <label>Email</label><input id="le" type="email" autocomplete="username">
-  <label>Senha</label><input id="lp" type="password" autocomplete="current-password">
-  <button class="btn" id="lb">Entrar</button>
-  <p class="note">Primeiro acesso? A primeira conta criada vira administradora.</p>
-  <button class="btn g" id="lr">Criar conta</button>
+<div id="login">
+  <div class="lgart">
+    <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
+    <div class="lgcopy"><span class="pill">Painel administrativo</span>
+      <h2>Tudo do <em>BetterAnime</em><br>num só lugar.</h2>
+      <p>Usuários, VIP, anúncios, avisos, aparência e atualizações do app.</p>
+      <ul><li>Monitoramento de anúncios em tempo real</li><li>Atualização do APK em um clique</li><li>Tema e aparência sem recompilar</li></ul>
+    </div>
+  </div>
+  <div class="lgform">
+    <div class="brand big"><i>BA</i><h1>Better<span>Anime</span><small>Entre com sua conta de administrador</small></h1></div>
+    <label>Email</label><input id="le" type="email" autocomplete="username" placeholder="voce@email.com">
+    <label>Senha</label><input id="lp" type="password" autocomplete="current-password" placeholder="••••••••">
+    <button class="btn wide" id="lb">Entrar</button>
+    <div class="or"><span>ou</span></div>
+    <button class="btn g wide" id="lr">Criar conta</button>
+    <p class="note">Primeiro acesso? A primeira conta criada vira administradora.</p>
+  </div>
 </div>
 
 <div id="app" class="hidden">
@@ -148,11 +227,14 @@ main{max-width:1180px;margin:0 auto;padding:26px 28px 70px}
   <div class="hero"><div><h2 id="hello">Olá!</h2><p>Resumo do BetterAnime agora. Toque num cartão para abrir a seção.</p></div>
     <div class="qa"><button class="btn" data-go="notif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg> Enviar aviso</button><button class="btn g" data-go="upd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg> Atualização</button><button class="btn g" data-go="look"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-2-2s1-2 2-2h2a3 3 0 0 0 3-3"/></svg> Aparência</button></div></div>
   <div class="kpis">
-    <div class="kpi" data-go="users"><span class="kic c1"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg></span><b id="kUsers">—</b><span>Usuários</span><small id="kUsersSub"></small></div>
-    <div class="kpi" data-go="users"><span class="kic c2"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l2.5-6L12 15M8 13h3M15 9v6h1.5a2 2 0 0 0 0-6z"/></svg></span><b id="kVip">—</b><span>VIP ativos</span><small id="kVipSub"></small></div>
-    <div class="kpi" data-go="alerts"><span class="kic c3"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg></span><b id="kAlerts">—</b><span>Avisos em aberto</span><small>monitoramento de anúncios</small></div>
-    <div class="kpi" data-go="cmts"><span class="kic c4"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></span><b id="kCmts">—</b><span>Comentários (24 h)</span><small id="kCmtsSub"></small></div>
+    <div class="kpi k1" data-go="users"><svg class="spark" id="spUsers" viewBox="0 0 100 30" preserveAspectRatio="none"></svg><span class="kic c1"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg></span><b id="kUsers">—</b><span>Usuários</span><small id="kUsersSub"></small></div>
+    <div class="kpi k2" data-go="users"><span class="kic c2"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l2.5-6L12 15M8 13h3M15 9v6h1.5a2 2 0 0 0 0-6z"/></svg></span><b id="kVip">—</b><span>VIP ativos</span><small id="kVipSub"></small></div>
+    <div class="kpi k3" data-go="alerts"><span class="kic c3"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg></span><b id="kAlerts">—</b><span>Avisos em aberto</span><small>monitoramento de anúncios</small></div>
+    <div class="kpi k4" data-go="cmts"><svg class="spark" id="spCmts" viewBox="0 0 100 30" preserveAspectRatio="none"></svg><span class="kic c4"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></span><b id="kCmts">—</b><span>Comentários (24 h)</span><small id="kCmtsSub"></small></div>
   </div>
+  <div class="card chart"><div class="ch"><div><h3>Atividade dos últimos 14 dias</h3><p class="sub">Novos usuários e comentários por dia</p></div>
+    <div class="legend"><span><i style="background:#8b6cff"></i>Usuários</span><span><i style="background:#ff5a7a"></i>Comentários</span></div></div>
+    <div id="chart14" class="bars"></div></div>
   <div class="grid2">
     <div class="card"><div class="ch"><h3>Últimos avisos</h3><a href="#" data-go="alerts">Ver todos</a></div><div id="hAlerts" class="feed"></div></div>
     <div class="card"><div class="ch"><h3>Comentários recentes</h3><a href="#" data-go="cmts">Ver todos</a></div><div id="hCmts" class="feed"></div></div>
@@ -345,6 +427,7 @@ function go(t){
   const b = document.querySelector(`nav button[data-t="${t}"]`); if (!b) return;
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x===b));
   TABS.forEach(x => $("t-"+x).classList.toggle("hidden", x!==t));
+  const sec = $("t-"+t); sec.classList.remove("fade"); void sec.offsetWidth; sec.classList.add("fade");
   const label = b.querySelector("span").textContent;
   $("pageTitle").textContent = label; $("crumb").textContent = label;
   $("side").classList.remove("open"); $("scrim").classList.remove("open");
@@ -360,6 +443,25 @@ let cfgCache = null;
 const SHORT = { abandono:"Abandono", bloqueador:"Bloqueador", app_modificado:"APK mod." };
 const ago = d => { const s = (Date.now() - new Date(d)) / 1000; if (!d || isNaN(s)) return ""; return s < 60 ? "agora" : s < 3600 ? Math.floor(s/60)+" min" : s < 86400 ? Math.floor(s/3600)+" h" : Math.floor(s/86400)+" d"; };
 const avHtml = (url, name) => url ? `<img src="${esc(url)}" loading="lazy" alt="" class="av">` : `<span class="av">${esc((name||"?")[0].toUpperCase())}</span>`;
+function perDay(list, field){
+  const days = Array(14).fill(0), start = new Date(); start.setHours(0,0,0,0); start.setDate(start.getDate()-13);
+  for (const x of list) { const d = Math.floor((new Date(x[field]) - start) / 864e5); if (d >= 0 && d < 14) days[d]++; }
+  return days;
+}
+function spark(id, data, color){
+  const el = $(id); if (!el) return; const max = Math.max(1, ...data);
+  const pts = data.map((v,i) => `${(i*100/13).toFixed(1)},${(28 - v*24/max).toFixed(1)}`).join(" ");
+  el.innerHTML = `<defs><linearGradient id="g${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".35"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
+    <polygon points="0,30 ${pts} 100,30" fill="url(#g${id})"/><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
+}
+function drawActivity(){
+  const u = perDay(users, "created_at"), c = perDay(cmts, "created_at"), max = Math.max(1, ...u, ...c);
+  const labels = [...Array(14)].map((_,i) => { const d = new Date(); d.setDate(d.getDate()-13+i); return d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}); });
+  $("chart14").innerHTML = u.map((v,i) => `<div class="bc" title="${labels[i]}: ${v} usuário(s), ${c[i]} comentário(s)">
+    <div class="bp"><i style="height:${v*100/max}%;background:linear-gradient(#a58bff,#6d4dff)"></i><i style="height:${c[i]*100/max}%;background:linear-gradient(#ff7d95,#ff3d64)"></i></div>
+    <span>${i%2 ? "" : labels[i]}</span></div>`).join("");
+  spark("spUsers", u, "#8b6cff"); spark("spCmts", c, "#2ecc71");
+}
 function renderHome(){
   const now = Date.now();
   if (users.length) {
@@ -381,6 +483,7 @@ function renderHome(){
   $("kCmtsSub").textContent = cmts.length ? `${cmts.length} no total recente` : "";
   $("hCmts").innerHTML = cmts.slice(0,5).map(c => `<div class="fi">${avHtml(c.author_avatar,c.author_name)}<div><b>${esc(c.author_name)}</b><p>${esc(c.body)}</p></div><time>${ago(c.created_at)}</time></div>`).join("")
     || '<div class="empty" style="padding:18px">Nenhum comentário ainda.</div>';
+  drawActivity();
   const c = cfgCache;
   if (c) {
     $("verChip").textContent = "app v" + (c.latest_version_code || "—");
