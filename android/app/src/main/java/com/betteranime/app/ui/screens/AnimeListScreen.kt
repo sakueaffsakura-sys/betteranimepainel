@@ -1,5 +1,9 @@
 package com.betteranime.app.ui.screens
 
+import androidx.compose.runtime.rememberUpdatedState
+
+import androidx.compose.runtime.snapshotFlow
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -98,10 +102,19 @@ fun AnimeListScreen(onMenu: () -> Unit, onSearch: () -> Unit, onOpenAnime: (Cata
         }
         loading = false
     }
-    val entries = (remotePages.toSortedMap().values.flatten() + local).groupBy { it.path }.values.map { refs ->
-        val first = refs.first()
-        first.copy(imageUrl = refs.firstOrNull { it.title == first.title && it.imageUrl.isNotBlank() }?.imageUrl.orEmpty())
-    }.sortedBy { it.title.lowercase() }
+    // Ordem estável: páginas na ordem em que chegam (novas vão para o fim, nada "pula" de lugar
+    // enquanto a pessoa rola); obras só do cache local entram depois das da API.
+    val entries = remember(remotePages, local) {
+        (remotePages.toSortedMap().values.flatten() + local).groupBy { it.path }.values.map { refs ->
+            val first = refs.first()
+            first.copy(imageUrl = refs.firstOrNull { it.title == first.title && it.imageUrl.isNotBlank() }?.imageUrl.orEmpty())
+        }
+    }
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    // Páginas carregadas seguidas sem nenhum item novo no filtro atual: evita baixar o catálogo inteiro
+    // quando a letra/gênero escolhido quase não tem obras.
+    var emptyStreak by remember(films, letter, genre) { mutableStateOf(0) }
+    var lastFilteredCount by remember(films, letter, genre) { mutableStateOf(0) }
     val genresByPath = remember(entries) { entries.associate { it.path to DetailSource.snapshot(context, it)?.genres.orEmpty() } }
     val genres = genresByPath.values.flatten().distinct().sorted()
     val list = entries.filter { a ->
@@ -117,8 +130,25 @@ fun AnimeListScreen(onMenu: () -> Unit, onSearch: () -> Unit, onOpenAnime: (Cata
         Column(Modifier.fillMaxSize()) {
             BATopBar(onMenu, onSearch)
             if (films) Text("FILMES", color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            // Carregamento infinito: ao chegar a ~3 fileiras do fim, busca a próxima página sozinho.
+            val currentList = rememberUpdatedState(list)
+            LaunchedEffect(gridState, films) {
+                // Reemite após cada página: se a tela continua perto do fim, carrega a seguinte.
+                snapshotFlow {
+                    val info = gridState.layoutInfo
+                    val last = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+                    last >= info.totalItemsCount - 7 && !loading && failure == null && nextPage != null && emptyStreak < 6
+                }.collect { shouldLoad -> if (shouldLoad) nextPage?.let { page = it; loading = true } }
+            }
+            LaunchedEffect(remotePages.size) {
+                // Conta páginas que não trouxeram nada para o filtro ativo.
+                emptyStreak = if (letter == null && genre == null) 0
+                    else if (currentList.value.size == lastFilteredCount) emptyStreak + 1 else 0
+                lastFilteredCount = currentList.value.size
+            }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
+                state = gridState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 9.dp, bottom = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -177,9 +207,10 @@ fun AnimeListScreen(onMenu: () -> Unit, onSearch: () -> Unit, onOpenAnime: (Cata
                             TextButton(onClick = { retry++ }) { Text("Tentar novamente") }
                         }
                     }
-                    if (failure == null && nextPage != null) item(span = { GridItemSpan(maxLineSpan) }) {
-                        TextButton(onClick = { nextPage?.let { page = it; loading = true } }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (letter == null && genre == null) "Carregar mais" else "Carregar mais para o filtro")
+                    // O botão só aparece se o filtro passou várias páginas sem resultado novo.
+                    if (failure == null && nextPage != null && emptyStreak >= 6) item(span = { GridItemSpan(maxLineSpan) }) {
+                        TextButton(onClick = { emptyStreak = 0; nextPage?.let { page = it; loading = true } }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Continuar procurando para o filtro")
                         }
                     }
                 }

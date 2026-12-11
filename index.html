@@ -87,7 +87,7 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);bor
 
 <div id="app" class="hidden">
 <header><div class="brand"><i>BA</i><h1>Better<span>Anime</span></h1></div>
-<nav><button data-t="users" class="on">Usuários</button><button data-t="alerts">Avisos<span id="aBadge" class="badge hidden">0</span></button><button data-t="notif">Notificações</button><button data-t="look">Aparência</button><button data-t="ads">Unity Ads</button><button data-t="upd">Atualização</button></nav>
+<nav><button data-t="users" class="on">Usuários</button><button data-t="alerts">Avisos<span id="aBadge" class="badge hidden">0</span></button><button data-t="notif">Notificações</button><button data-t="look">Aparência</button><button data-t="ads">Unity Ads</button><button data-t="keys">Chaves</button><button data-t="upd">Atualização</button></nav>
 <div class="sp"></div><div class="who"><span id="who" class="mono"></span><button class="btn g s" id="out">Sair</button></div></header>
 <main>
 <section id="t-users">
@@ -172,6 +172,23 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);bor
   <button class="btn" id="uBtn">Salvar</button>
 </section>
 
+<section id="t-keys" class="hidden">
+  <div class="head"><div><h2>Chaves e integrações</h2><p>Chaves usadas pelo app e pelo servidor. Segredos são só gravados: nem o painel consegue ler de volta.</p></div></div>
+  <div class="card"><h3>Cloudinary — fotos de perfil</h3>
+    <div class="row">
+      <div><label>Cloud name</label><input id="kCloud" placeholder="r3ilptma" autocomplete="off"></div>
+      <div><label>API key</label><input id="kApiKey" placeholder="865992318819627" autocomplete="off"></div>
+    </div>
+    <label>API secret <span id="kSecretSt" class="tag free">verificando…</span></label>
+    <input id="kSecret" type="password" placeholder="Cole aqui para gravar ou trocar (deixe vazio para manter)" autocomplete="new-password">
+    <p class="note">O secret fica guardado só no servidor e assina o envio de cada foto; ele nunca vai para o app. Em Cloudinary → <i>View API Keys</i>.</p>
+    <div><button class="btn" id="kSave">Salvar chaves do Cloudinary</button> <button class="btn r" id="kSecretDel">Remover secret</button></div>
+  </div>
+  <div class="card"><h3>Unity Ads</h3>
+    <p class="note" style="margin-top:0">Game ID e placements ficam na aba <a href="#" onclick="document.querySelector('nav button[data-t=ads]').click();return false">Unity Ads</a>. Atual: <b id="kUnity">—</b></p>
+  </div>
+</section>
+
 <section id="t-upd" class="hidden">
   <div class="card"><h2>Atualização do app</h2>
     <div class="row"><div><label>versionCode mais recente</label><input id="pVer" type="number" min="0"></div></div>
@@ -235,7 +252,7 @@ async function boot(){
 
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x===b));
-  ["users","alerts","notif","look","ads","upd"].forEach(t => $("t-"+t).classList.toggle("hidden", t!==b.dataset.t));
+  ["users","alerts","notif","look","ads","keys","upd"].forEach(t => $("t-"+t).classList.toggle("hidden", t!==b.dataset.t));
 });
 
 // ---------- Usuários ----------
@@ -369,10 +386,39 @@ $("lSave").onclick = async () => {
   b.disabled = false; b.textContent = "Salvar aparência";
 };
 
+// ---------- Chaves ----------
+async function loadSecrets(){
+  const { data, error } = await sb.rpc("secrets_status");
+  const st = $("kSecretSt"), row = (data||[]).find(r => r.name === "cloudinary_api_secret");
+  if (error) { st.textContent = "erro"; st.className = "tag exp"; return; }
+  st.textContent = row?.configured ? "configurado ✓ " + new Date(row.updated_at).toLocaleDateString("pt-BR") : "não configurado";
+  st.className = "tag " + (row?.configured ? "t-ok" : "exp");
+}
+$("kSave").onclick = async () => {
+  const cloud = $("kCloud").value.trim(), key = $("kApiKey").value.trim(), secret = $("kSecret").value.trim();
+  if (!/^[a-z0-9_-]+$/i.test(cloud)) return toast("Cloud name inválido");
+  if (!/^[0-9]+$/.test(key)) return toast("API key deve ter só números");
+  await saveCfg({ cloudinary_cloud_name: cloud, cloudinary_api_key: key }, "Chaves salvas");
+  if (secret) {
+    const { error } = await sb.rpc("set_secret", { p_name: "cloudinary_api_secret", p_value: secret });
+    if (error) return toast(error.message);
+    $("kSecret").value = ""; toast("Chaves e secret salvos");
+  }
+  loadSecrets();
+};
+$("kSecretDel").onclick = async () => {
+  if (!confirm("Remover o API secret? O envio de fotos de perfil para até configurar de novo.")) return;
+  const { error } = await sb.rpc("set_secret", { p_name: "cloudinary_api_secret", p_value: "" });
+  toast(error ? error.message : "Secret removido"); loadSecrets();
+};
+
 // ---------- Config ----------
 async function loadCfg(){
   const { data:c } = await sb.from("app_config").select("*").eq("id",1).single(); if (!c) return;
   fillLook(c);
+  $("kCloud").value = c.cloudinary_cloud_name || ""; $("kApiKey").value = c.cloudinary_api_key || "";
+  $("kUnity").textContent = c.unity_game_id ? `Game ${c.unity_game_id} • ${c.unity_ad_unit || "sem interstitial"} • ${c.unity_banner_unit || "sem banner"}` : "não configurado";
+  loadSecrets();
   $("vipMsg").value = c.vip_message; $("uGame").value = c.unity_game_id; $("uUnit").value = c.unity_ad_unit; $("uTest").checked = c.unity_test_mode;
   $("uBanner").value = c.unity_banner_unit || ""; $("uEvery").value = c.ad_every_episodes || 5;
   $("pVer").value = c.latest_version_code; $("pNotice").value = c.update_notice; $("pReq").checked = c.update_required; $("pUrl").value = c.apk_url;

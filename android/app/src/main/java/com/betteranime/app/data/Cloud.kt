@@ -177,7 +177,8 @@ object Cloud {
             throw CloudError("Não foi possível enviar a foto" + (msg?.let { ": $it" } ?: " (HTTP $code)."), code)
         }
         val version = JSONObject(body).optLong("version")
-        val url = "https://res.cloudinary.com/r3ilptma/image/upload/c_fill,g_auto,w_256,h_256/f_auto,q_auto/v$version/betteranime/avatars/$uid"
+        val cloud = sign.optString("cloud").filter { it.isLetterOrDigit() || it == '_' || it == '-' }.ifBlank { "r3ilptma" }
+        val url = "https://res.cloudinary.com/$cloud/image/upload/c_fill,g_auto,w_256,h_256/f_auto,q_auto/v$version/betteranime/avatars/$uid"
         http("PATCH", "/rest/v1/profiles?id=eq.$uid", JSONObject().put("avatar_url", url).toString())
         url
     }
