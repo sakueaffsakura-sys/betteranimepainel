@@ -41,6 +41,7 @@ object Ads {
     var bannerUnit by androidx.compose.runtime.mutableStateOf(""); private set
     var sdkReady by androidx.compose.runtime.mutableStateOf(false); private set
     private var everyEpisodes = 5
+    private var helpMoreEvery = 3
     private var appContext: Context? = null
     private lateinit var prefs: SharedPreferences
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -69,6 +70,7 @@ object Ads {
     fun configure(context: Context, cfg: Cloud.Config) {
         init(context)
         everyEpisodes = cfg.adEveryEpisodes.coerceIn(1, 50)
+        helpMoreEvery = cfg.helpMoreEvery.coerceIn(1, 50)
         if (cfg.unityGameId.isBlank()) return
         if (bannerUnit != cfg.unityBannerUnit) bannerUnit = cfg.unityBannerUnit
         if (cfg.unityAdUnit.isBlank()) return
@@ -114,7 +116,8 @@ object Ads {
     }
 
     /** Há anúncio pendente antes deste episódio? (nunca para VIP ou sem anúncio configurado) */
-    private val effectiveEvery get() = if (AppState.helpMore) maxOf(1, everyEpisodes / 2) else everyEpisodes
+    /** "Ajudar mais" ligado: anúncio a cada 3 episódios (valor do painel); desligado: a cada 5. */
+    private val effectiveEvery get() = if (AppState.helpMore) helpMoreEvery else everyEpisodes
 
     fun dueBeforeEpisode(): Boolean =
         appContext != null && !AppState.isVip && placement.isNotBlank() && prefs.getInt("since_ad", 0) >= effectiveEvery

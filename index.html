@@ -162,7 +162,8 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);bor
   </div>
   <div class="card"><h3>Anúncio entre episódios (tela cheia)</h3>
     <div class="row"><div><label>Placement ID — Interstitial</label><input id="uUnit" placeholder="Interstitial_Android"></div>
-    <div><label>Mostrar a cada quantos episódios assistidos</label><input id="uEvery" type="number" min="1" max="50" value="5"></div></div>
+    <div><label>Mostrar a cada quantos episódios assistidos</label><input id="uEvery" type="number" min="1" max="50" value="5"></div>
+    <div><label>Com "Ajudar mais" ligado, a cada</label><input id="uHelp" type="number" min="1" max="50" value="3"></div></div>
     <p class="note">Um episódio conta como assistido quando passa de 70%. Ao atingir o número, o anúncio aparece <b>antes</b> do próximo episódio começar (ex.: com 5, depois do 5º e antes do 6º). Se o anúncio falhar, o contador não zera e ele tenta de novo no episódio seguinte.</p>
   </div>
   <div class="card"><h3>Banner</h3>
@@ -425,7 +426,7 @@ async function loadCfg(){
   $("kUnity").textContent = c.unity_game_id ? `Game ${c.unity_game_id} • ${c.unity_ad_unit || "sem interstitial"} • ${c.unity_banner_unit || "sem banner"}` : "não configurado";
   loadSecrets();
   $("vipMsg").value = c.vip_message; $("uGame").value = c.unity_game_id; $("uUnit").value = c.unity_ad_unit; $("uTest").checked = c.unity_test_mode;
-  $("uBanner").value = c.unity_banner_unit || ""; $("uEvery").value = c.ad_every_episodes || 5;
+  $("uBanner").value = c.unity_banner_unit || ""; $("uEvery").value = c.ad_every_episodes || 5; $("uHelp").value = c.help_more_every || 3;
   $("pVer").value = c.latest_version_code; $("pNotice").value = c.update_notice; $("pReq").checked = c.update_required; $("pUrl").value = c.apk_url;
 }
 async function saveCfg(patch, msg){ const { error } = await sb.from("app_config").update({ ...patch, updated_at:new Date().toISOString() }).eq("id",1); toast(error ? error.message : msg); }
@@ -433,7 +434,8 @@ $("vipBtn").onclick = () => saveCfg({ vip_message:$("vipMsg").value.trim() }, "A
 $("uBtn").onclick = () => {
   const every = Math.min(50, Math.max(1, parseInt($("uEvery").value) || 5));
   saveCfg({ unity_game_id:$("uGame").value.trim(), unity_ad_unit:$("uUnit").value.trim(), unity_banner_unit:$("uBanner").value.trim(),
-            ad_every_episodes: every, unity_test_mode:$("uTest").checked }, "Unity Ads salvo");
+            ad_every_episodes: every, help_more_every: Math.min(50, Math.max(1, parseInt($("uHelp").value) || 3)),
+            unity_test_mode:$("uTest").checked }, "Unity Ads salvo");
 };
 $("pBtn").onclick = async () => {
   const f = $("pFile").files[0];

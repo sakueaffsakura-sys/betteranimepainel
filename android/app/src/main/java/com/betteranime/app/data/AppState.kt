@@ -168,7 +168,7 @@ object AppState {
     var email by mutableStateOf(""); private set
     var vipUntil by mutableStateOf<Long?>(null); private set
     var avatarUrl by mutableStateOf(""); private set
-    /** "Ajudar mais": o usuário aceita anúncios com o dobro da frequência para apoiar o app. */
+    /** "Ajudar mais": o usuário aceita anúncio a cada 3 episódios (em vez de 5) para apoiar o app. */
     var helpMore by mutableStateOf(false); private set
     /** Links das redes vindos do painel (discord, facebook, instagram, twitter, site). */
     var socialLinks by mutableStateOf<Map<String, String>>(emptyMap())
