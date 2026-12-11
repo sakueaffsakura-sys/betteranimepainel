@@ -12,18 +12,10 @@
 *{box-sizing:border-box}html{color-scheme:dark}
 body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt);-webkit-font-smoothing:antialiased}
 a{color:#a995ff}code{background:#0f1218;border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:12px}
-header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;padding:0 20px;height:60px;background:rgba(14,16,22,.92);border-bottom:1px solid var(--line);backdrop-filter:saturate(1.2) blur(6px)}
 .brand{display:flex;align-items:center;gap:10px;white-space:nowrap}
 .brand i{width:30px;height:30px;border-radius:9px;background:var(--grad);display:grid;place-items:center;font:800 13px system-ui;color:#fff;font-style:normal}
-.brand h1{font-size:16px;margin:0;font-weight:700}.brand h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
-header .sp{flex:1}
-nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;height:100%}nav::-webkit-scrollbar{display:none}
-nav button{position:relative;background:none;border:0;color:var(--mut);padding:0 14px;cursor:pointer;font-weight:500;font-size:14px;font-family:inherit;white-space:nowrap;height:100%}
-nav button:hover{color:var(--txt)}
-nav button.on{color:var(--txt)}nav button.on::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:2px;border-radius:2px;background:var(--grad)}
+.brand h1{font-size:16px;margin:0;font-weight:700;line-height:1.15}.brand small{display:block;font-size:11px;font-weight:500;color:var(--mut);margin-top:2px}.brand h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 .badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--acc);color:#fff;font-size:11px;font-weight:700}
-.who{display:flex;align-items:center;gap:10px}.who .mono{max-width:180px;overflow:hidden;text-overflow:ellipsis}
-main{max-width:1120px;margin:0 auto;padding:24px 20px 60px}
 .head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 16px}
 .head h2{margin:0;font-size:20px}.head p{margin:2px 0 0;color:var(--mut);font-size:13px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin-bottom:16px}
@@ -75,7 +67,57 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);bor
 .pvSec{color:#fff;font-size:12px;margin:14px 0 8px;border-bottom:2px solid #2f3ff7;width:max-content;padding-bottom:3px}
 .pvRow{display:flex;gap:8px}.pvRow i{flex:1;height:84px;border-radius:4px;background:rgba(255,255,255,.08)}
 @media (max-width:900px){.look{grid-template-columns:1fr}.phone{position:static;max-width:280px;margin:auto}}
-@media (max-width:720px){header{padding:0 12px;gap:8px}.brand h1,.who .mono{display:none}main{padding:16px 12px 50px}.card{padding:16px}}
+/* ---------- Layout com menu lateral ---------- */
+body{background:radial-gradient(900px 500px at 85% -10%,rgba(124,92,255,.13),transparent 60%),radial-gradient(700px 420px at -10% 110%,rgba(255,77,109,.09),transparent 60%),var(--bg);background-attachment:fixed}
+.shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:6px;padding:18px 14px;background:rgba(13,15,21,.86);border-right:1px solid var(--line);backdrop-filter:blur(8px);z-index:20}
+.side .brand{padding:4px 8px 16px}.side .brand i{width:36px;height:36px;border-radius:11px;font-size:14px;box-shadow:0 6px 18px rgba(124,92,255,.35)}
+.side nav{display:flex;flex-direction:column;gap:2px;flex:1;overflow-y:auto}
+.ngroup{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:#5d6577;font-weight:600;padding:14px 10px 6px}
+.side nav button{display:flex;align-items:center;gap:11px;width:100%;background:none;border:0;color:var(--mut);padding:9px 10px;border-radius:9px;cursor:pointer;font:500 14px/1.2 inherit;font-family:inherit;text-align:left;transition:background .15s,color .15s}
+.side nav button:hover{background:rgba(255,255,255,.04);color:var(--txt)}
+.side nav button.on{background:linear-gradient(90deg,rgba(255,77,109,.16),rgba(124,92,255,.12));color:#fff;box-shadow:inset 2px 0 0 var(--acc)}
+.side nav button .badge{margin-left:auto}
+.ic{width:18px;height:18px;flex:none}
+.me{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.meav{width:34px;height:34px;border-radius:50%;background:var(--grad);display:grid;place-items:center;font-weight:700;color:#fff;flex:none;overflow:hidden}
+.meav img{width:100%;height:100%;object-fit:cover}
+.meinfo{min-width:0;flex:1}.meinfo b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meinfo .mono{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.iconbtn{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--mut);cursor:pointer;flex:none}
+.iconbtn:hover{color:var(--txt);border-color:var(--line2)}
+.content{min-width:0}
+.topbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:14px;padding:14px 28px;background:rgba(11,13,18,.78);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.topbar h1{margin:0;font-size:19px;font-weight:700}.crumb{font-size:12px;color:var(--mut)}
+.topbar .sp{flex:1}.mob{display:none}
+.chip{font-size:12px;color:var(--mut);border:1px solid var(--line2);border-radius:99px;padding:5px 11px;background:var(--card)}
+main{max-width:1180px;margin:0 auto;padding:26px 28px 70px}
+.card{box-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 30px rgba(0,0,0,.18)}
+/* Visão geral */
+.hero{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:22px 24px;margin-bottom:18px;border-radius:16px;border:1px solid var(--line2);
+  background:linear-gradient(120deg,rgba(255,77,109,.14),rgba(124,92,255,.14) 55%,rgba(21,25,34,.6))}
+.hero h2{margin:0 0 4px;font-size:22px}.hero p{margin:0;color:#b4bacb}
+.qa{display:flex;gap:8px;flex-wrap:wrap}.qa .btn{margin:0}.qa .btn .ic{width:16px;height:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:18px}
+.kpi{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;cursor:pointer;transition:transform .12s,border-color .15s}
+.kpi:hover{transform:translateY(-2px);border-color:var(--line2)}
+.kpi b{display:block;font-size:30px;font-weight:700;margin-top:12px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.kpi>span:not(.kic){color:#c3c8d4;font-size:13px;font-weight:500}.kpi small{display:block;color:var(--mut);font-size:11.5px;margin-top:3px;min-height:15px}
+.kic{display:grid;place-items:center;width:38px;height:38px;border-radius:11px}.kic .ic{width:20px;height:20px}
+.c1{background:rgba(124,92,255,.16);color:#b3a2ff}.c2{background:rgba(245,197,66,.14);color:#f5c542}.c3{background:rgba(255,77,109,.15);color:#ff8095}.c4{background:rgba(46,204,113,.13);color:#5fd795}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}.grid2 .card{margin:0}
+.ch{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.ch h3{margin:0}.ch a{font-size:12.5px;text-decoration:none}
+.feed{display:flex;flex-direction:column}.fi{display:flex;gap:11px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}.fi:first-child{border-top:0;padding-top:2px}
+.fi .av{margin:0;flex:none;width:32px;height:32px}.fi b{font-size:13px}.fi p{margin:2px 0 0;color:#aeb4c3;font-size:13px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.fi time{margin-left:auto;color:var(--mut);font-size:11.5px;white-space:nowrap;padding-left:8px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:9px 16px;font-size:13px}.kv span{color:var(--mut)}.kv b{font-weight:500;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scrim{display:none}
+@media (max-width:960px){
+  .shell{grid-template-columns:1fr}.mob{display:grid}
+  .side{position:fixed;left:0;top:0;bottom:0;width:260px;transform:translateX(-100%);transition:transform .2s}
+  .side.open{transform:none}.scrim.open{display:block;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:15}
+  .topbar{padding:12px 16px}main{padding:18px 14px 60px}
+}
+@media (max-width:720px){.card{padding:16px}.grid2{grid-template-columns:1fr}.chip{display:none}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.kpi{padding:13px}.kpi b{font-size:24px;margin-top:8px}.hero{padding:18px}}
 </style>
 </head>
 <body>
@@ -89,11 +131,37 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);bor
 </div>
 
 <div id="app" class="hidden">
-<header><div class="brand"><i>BA</i><h1>Better<span>Anime</span></h1></div>
-<nav><button data-t="users" class="on">Usuários</button><button data-t="alerts">Avisos<span id="aBadge" class="badge hidden">0</span></button><button data-t="notif">Notificações</button><button data-t="cmts">Comentários</button><button data-t="look">Aparência</button><button data-t="ads">Unity Ads</button><button data-t="keys">Chaves</button><button data-t="upd">Atualização</button></nav>
-<div class="sp"></div><div class="who"><span id="who" class="mono"></span><button class="btn g s" id="out">Sair</button></div></header>
+<div class="shell">
+<aside class="side" id="side">
+  <div class="brand"><i>BA</i><h1>Better<span>Anime</span><small>Painel administrativo</small></h1></div>
+  <nav><div class="ngroup">Painel</div><button data-t="home" class="on"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Visão geral</span></button><div class="ngroup">Gestão</div><button data-t="users"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Usuários</span></button><button data-t="alerts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg><span>Avisos</span><span id="aBadge" class="badge hidden">0</span></button><button data-t="notif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>Notificações</span></button><button data-t="cmts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Comentários</span></button><div class="ngroup">App</div><button data-t="look"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-2-2s1-2 2-2h2a3 3 0 0 0 3-3"/></svg><span>Aparência</span></button><button data-t="ads"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l2.5-6L12 15M8 13h3M15 9v6h1.5a2 2 0 0 0 0-6z"/></svg><span>Unity Ads</span></button><div class="ngroup">Sistema</div><button data-t="keys"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg><span>Chaves</span></button><button data-t="upd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg><span>Atualização</span></button></nav>
+  <div class="me"><span class="meav" id="meAv">A</span><div class="meinfo"><b id="meName">Administrador</b><span id="who" class="mono"></span></div>
+    <button class="iconbtn" id="out" title="Sair"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></button></div>
+</aside>
+<div class="scrim" id="scrim"></div>
+<div class="content">
+<div class="topbar"><button class="iconbtn mob" id="menuBtn" title="Menu"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  <div><div class="crumb">BetterAnime / <span id="crumb">Visão geral</span></div><h1 id="pageTitle">Visão geral</h1></div>
+  <div class="sp"></div><span class="chip" id="verChip">app v—</span></div>
 <main>
-<section id="t-users">
+<section id="t-home">
+  <div class="hero"><div><h2 id="hello">Olá!</h2><p>Resumo do BetterAnime agora. Toque num cartão para abrir a seção.</p></div>
+    <div class="qa"><button class="btn" data-go="notif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg> Enviar aviso</button><button class="btn g" data-go="upd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg> Atualização</button><button class="btn g" data-go="look"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-2-2s1-2 2-2h2a3 3 0 0 0 3-3"/></svg> Aparência</button></div></div>
+  <div class="kpis">
+    <div class="kpi" data-go="users"><span class="kic c1"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg></span><b id="kUsers">—</b><span>Usuários</span><small id="kUsersSub"></small></div>
+    <div class="kpi" data-go="users"><span class="kic c2"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l2.5-6L12 15M8 13h3M15 9v6h1.5a2 2 0 0 0 0-6z"/></svg></span><b id="kVip">—</b><span>VIP ativos</span><small id="kVipSub"></small></div>
+    <div class="kpi" data-go="alerts"><span class="kic c3"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg></span><b id="kAlerts">—</b><span>Avisos em aberto</span><small>monitoramento de anúncios</small></div>
+    <div class="kpi" data-go="cmts"><span class="kic c4"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></span><b id="kCmts">—</b><span>Comentários (24 h)</span><small id="kCmtsSub"></small></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><div class="ch"><h3>Últimos avisos</h3><a href="#" data-go="alerts">Ver todos</a></div><div id="hAlerts" class="feed"></div></div>
+    <div class="card"><div class="ch"><h3>Comentários recentes</h3><a href="#" data-go="cmts">Ver todos</a></div><div id="hCmts" class="feed"></div></div>
+    <div class="card"><div class="ch"><h3>Novos usuários</h3><a href="#" data-go="users">Ver todos</a></div><div id="hUsers" class="feed"></div></div>
+    <div class="card"><div class="ch"><h3>Configuração do app</h3><a href="#" data-go="ads">Ajustar</a></div><div id="hCfg" class="kv"></div></div>
+  </div>
+</section>
+
+<section id="t-users" class="hidden">
   <div class="stats"><div class="stat"><b id="sTot">0</b><span>Usuários</span></div><div class="stat"><b id="sVip">0</b><span>VIP ativos</span></div><div class="stat"><b id="sExp">0</b><span>VIP vencidos</span></div></div>
   <div class="card"><h2>Novo usuário</h2>
     <div class="row"><div><label>Nome</label><input id="nName"></div><div><label>Email</label><input id="nEmail" type="email"></div>
@@ -219,7 +287,7 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);bor
     Página pública de download: <a style="color:#a995ff" target="_blank" href="download.html">download.html</a></p>
     <button class="btn" id="pBtn">Salvar atualização</button></div>
 </section>
-</main></div>
+</main></div></div></div>
 
 <dialog id="dlg"><h2 id="dT" style="margin-top:0">Editar</h2>
   <label>Nome</label><input id="dName"><label>Email</label><input id="dEmail" type="email">
@@ -263,14 +331,68 @@ async function boot(){
   if (!session) return;
   const { data: p } = await sb.from("profiles").select("*").eq("id", session.user.id).single();
   if (!p?.is_admin) { toast("Esta conta não é administradora."); await sb.auth.signOut(); return; }
-  me = p; $("who").textContent = p.email; $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+  me = p; $("who").textContent = p.email;
+  $("meName").textContent = p.name || "Administrador";
+  $("meAv").innerHTML = p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="">` : esc((p.name||p.email||"A")[0].toUpperCase());
+  const h = new Date().getHours();
+  $("hello").textContent = (h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite") + ", " + (p.name || "admin") + "!";
+  const start = (location.hash || "").slice(1); if (TABS.includes(start)) go(start); $("login").classList.add("hidden"); $("app").classList.remove("hidden");
   loadUsers(); loadCfg(); loadNotifs(); loadAlerts(); loadComments();
 }
 
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+const TABS = ["home","users","alerts","notif","cmts","look","ads","keys","upd"];
+function go(t){
+  const b = document.querySelector(`nav button[data-t="${t}"]`); if (!b) return;
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x===b));
-  ["users","alerts","notif","cmts","look","ads","keys","upd"].forEach(t => $("t-"+t).classList.toggle("hidden", t!==b.dataset.t));
-});
+  TABS.forEach(x => $("t-"+x).classList.toggle("hidden", x!==t));
+  const label = b.querySelector("span").textContent;
+  $("pageTitle").textContent = label; $("crumb").textContent = label;
+  $("side").classList.remove("open"); $("scrim").classList.remove("open");
+  scrollTo({ top: 0 }); try { history.replaceState(null, "", "#" + t); } catch {}
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.t));
+document.addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (g) { e.preventDefault(); go(g.dataset.go); } });
+$("menuBtn").onclick = () => { $("side").classList.add("open"); $("scrim").classList.add("open"); };
+$("scrim").onclick = () => { $("side").classList.remove("open"); $("scrim").classList.remove("open"); };
+
+// ---------- Visão geral ----------
+let cfgCache = null;
+const SHORT = { abandono:"Abandono", bloqueador:"Bloqueador", app_modificado:"APK mod." };
+const ago = d => { const s = (Date.now() - new Date(d)) / 1000; if (!d || isNaN(s)) return ""; return s < 60 ? "agora" : s < 3600 ? Math.floor(s/60)+" min" : s < 86400 ? Math.floor(s/3600)+" h" : Math.floor(s/86400)+" d"; };
+const avHtml = (url, name) => url ? `<img src="${esc(url)}" loading="lazy" alt="" class="av">` : `<span class="av">${esc((name||"?")[0].toUpperCase())}</span>`;
+function renderHome(){
+  const now = Date.now();
+  if (users.length) {
+    $("kUsers").textContent = users.length;
+    const week = users.filter(u => now - new Date(u.created_at) < 7*864e5).length;
+    $("kUsersSub").textContent = week ? `+${week} nos últimos 7 dias` : "nenhum novo esta semana";
+    const vip = users.filter(u => u.validity && new Date(u.validity) > now);
+    $("kVip").textContent = vip.length;
+    const soon = vip.filter(u => new Date(u.validity) - now < 7*864e5).length;
+    $("kVipSub").textContent = soon ? `${soon} vencem em 7 dias` : `${users.length ? Math.round(vip.length*100/users.length) : 0}% das contas`;
+    $("hUsers").innerHTML = users.slice(0,5).map(u => `<div class="fi">${avHtml(u.avatar_url,u.name)}<div><b>${esc(u.name||"—")}</b><p>${esc(u.email)}</p></div><time>${ago(u.created_at)}</time></div>`).join("");
+  }
+  const open = alerts.filter(a => !a.resolved);
+  $("kAlerts").textContent = open.length;
+  $("hAlerts").innerHTML = open.slice(0,5).map(a => `<div class="fi"><span class="tag t-${esc(a.reason_code)}" style="flex:none">${esc(SHORT[a.reason_code]||a.reason_code)}</span><div><b>${esc(a.name)}</b><p>${esc(a.reason)}</p></div><time>${ago(a.created_at)}</time></div>`).join("")
+    || '<div class="empty" style="padding:18px">Nenhum aviso em aberto. 🎉</div>';
+  const day = cmts.filter(c => now - new Date(c.created_at) < 864e5);
+  $("kCmts").textContent = day.length;
+  $("kCmtsSub").textContent = cmts.length ? `${cmts.length} no total recente` : "";
+  $("hCmts").innerHTML = cmts.slice(0,5).map(c => `<div class="fi">${avHtml(c.author_avatar,c.author_name)}<div><b>${esc(c.author_name)}</b><p>${esc(c.body)}</p></div><time>${ago(c.created_at)}</time></div>`).join("")
+    || '<div class="empty" style="padding:18px">Nenhum comentário ainda.</div>';
+  const c = cfgCache;
+  if (c) {
+    $("verChip").textContent = "app v" + (c.latest_version_code || "—");
+    const row = (k, v) => `<span>${k}</span><b>${v}</b>`;
+    $("hCfg").innerHTML = row("Versão publicada", c.latest_version_code || "—") +
+      row("Atualização obrigatória", c.update_required ? "Sim" : "Não") +
+      row("Anúncio entre episódios", c.unity_ad_unit ? `a cada ${c.ad_every_episodes || 5} (Ajudar mais: ${c.help_more_every || 3})` : "desligado") +
+      row("Banner", c.unity_banner_unit || "desligado") +
+      row("Tema", c.seasonal_theme === "natal" ? "Natal ❄️" : "Padrão") +
+      row("Modo de teste de anúncios", c.unity_test_mode ? "Ligado" : "Desligado");
+  }
+}
 
 // ---------- Usuários ----------
 async function loadUsers(){
@@ -281,6 +403,7 @@ async function loadUsers(){
   $("sTot").textContent = users.length;
   $("sVip").textContent = users.filter(u => u.validity && new Date(u.validity) > now).length;
   $("sExp").textContent = users.filter(u => u.validity && new Date(u.validity) <= now).length;
+  renderHome();
   $("ntTo").innerHTML = '<option value="">Todos os usuários</option>' + users.map(u => `<option value="${u.id}">${esc(u.name)} — ${esc(u.email)}</option>`).join("");
 }
 function renderUsers(){
@@ -320,7 +443,7 @@ let alerts = [];
 async function loadAlerts(){
   const { data, error } = await sb.from("ad_alerts").select("*").order("created_at",{ascending:false}).limit(300);
   if (error) return;
-  alerts = data || []; renderAlerts();
+  alerts = data || []; renderAlerts(); renderHome();
 }
 function renderAlerts(){
   const f = $("aFilter").value, open = alerts.filter(a => !a.resolved);
@@ -346,7 +469,7 @@ let cmts = [];
 async function loadComments(){
   const { data, error } = await sb.from("episode_comments").select("*").order("created_at",{ascending:false}).limit(200);
   if (error) return toast(error.message);
-  cmts = data || []; renderComments();
+  cmts = data || []; renderComments(); renderHome();
 }
 function renderComments(){
   const q = $("cQ").value.toLowerCase();
@@ -468,7 +591,7 @@ $("kSecretDel").onclick = async () => {
 // ---------- Config ----------
 async function loadCfg(){
   const { data:c } = await sb.from("app_config").select("*").eq("id",1).single(); if (!c) return;
-  fillLook(c);
+  fillLook(c); cfgCache = c; renderHome();
   $("kCloud").value = c.cloudinary_cloud_name || ""; $("kApiKey").value = c.cloudinary_api_key || "";
   $("kUnity").textContent = c.unity_game_id ? `Game ${c.unity_game_id} • ${c.unity_ad_unit || "sem interstitial"} • ${c.unity_banner_unit || "sem banner"}` : "não configurado";
   loadSecrets();
