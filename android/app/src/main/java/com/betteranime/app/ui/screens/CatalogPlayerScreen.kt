@@ -116,11 +116,10 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
     }
     val previous = episodes.lastOrNull { it.number < selectedNumber }
     val next = episodes.firstOrNull { it.number > selectedNumber }
-    val commentCount by key(ref.path, current.season, current.number, current.episodeId, showComments, detail?.age) {
-        produceState<Int?>(null) {
-            if (showComments) value = CommentCountApiSource.load(current.episodeId)
-        }
-    }
+    // Comentários do próprio app, por episódio (carregados só quando a pessoa abre).
+    val comments = remember(ref.path, current.season, current.number) { CommentsState("${ref.path}:${current.season}:${current.number}") }
+    val commentScope = androidx.compose.runtime.rememberCoroutineScope()
+    LaunchedEffect(comments, showComments) { if (showComments) comments.loadIfNeeded() }
     val playbackRef = ref.copy(imageUrl = detail?.imageUrl?.ifBlank { ref.imageUrl } ?: ref.imageUrl)
 
     fun toggleFullscreen() {
@@ -179,19 +178,16 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
                     .clickable { showComments = !showComments },
                 contentAlignment = Alignment.Center
             ) {
-                Text(if (showComments) "OCULTAR COMENTÁRIOS" else "MOSTRAR COMENTÁRIOS",
+                Text(if (showComments) "OCULTAR COMENTÁRIOS"
+                    else "MOSTRAR COMENTÁRIOS" + (comments.comments.size.takeIf { it > 0 }?.let { " ($it)" } ?: ""),
                     color = Color(0xFFD5D5DD), fontSize = 16.sp, fontWeight = FontWeight.Light)
             }
             Spacer(Modifier.height(28.dp))
             LazyColumn(Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(),
                 contentPadding = PaddingValues(horizontal = 9.5.dp)) {
-                if (showComments) {
-                    item {
-                        Text(commentCount?.let { if (it == 1) "1 comentário" else "$it comentários" }
-                            ?: "Contagem de comentários indisponível.", color = BAColors.TextDim,
-                            modifier = Modifier.padding(vertical = 16.dp, horizontal = 10.dp))
-                    }
-                }
+                if (showComments) commentItems(comments,
+                    onSend = { commentScope.launch { comments.post() } },
+                    onDelete = { c -> commentScope.launch { comments.delete(c) } })
                 // Lista fornecida pelo catálogo; não gera números de episódios de exemplo.
                 items(episodes, key = { it.number }) { ep ->
                     Column(Modifier.background(BAColors.Surface)) {

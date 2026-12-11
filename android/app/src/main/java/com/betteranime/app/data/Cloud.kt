@@ -228,6 +228,30 @@ object Cloud {
         now
     }
 
+    // ---------- Comentários dos episódios (do próprio app) ----------
+    data class Comment(val id: Long, val userId: String, val author: String, val avatar: String, val body: String, val createdAt: Long)
+
+    suspend fun loadComments(episodeKey: String, limit: Int = 50): List<Comment> = withContext(Dispatchers.IO) {
+        ensureToken()
+        val key = java.net.URLEncoder.encode(episodeKey, "UTF-8")
+        val arr = JSONArray(http("GET", "/rest/v1/episode_comments?select=id,user_id,author_name,author_avatar,body,created_at" +
+            "&episode_key=eq.$key&order=created_at.desc&limit=$limit"))
+        (0 until arr.length()).map { arr.getJSONObject(it) }.map {
+            Comment(it.getLong("id"), it.optString("user_id"), it.optString("author_name").ifBlank { "Usuário" },
+                it.optString("author_avatar"), it.optString("body"), parseTime(it.optString("created_at")) ?: 0L)
+        }
+    }
+
+    suspend fun postComment(episodeKey: String, body: String) = withContext(Dispatchers.IO) {
+        ensureToken()
+        http("POST", "/rest/v1/episode_comments", JSONObject().put("episode_key", episodeKey).put("body", body.trim()).toString())
+        Unit
+    }
+
+    suspend fun deleteComment(id: Long) = withContext(Dispatchers.IO) {
+        ensureToken(); http("DELETE", "/rest/v1/episode_comments?id=eq.$id"); Unit
+    }
+
     /** Envia eventos de anúncio em lote (JSON array). Retorna true se o servidor aceitou. */
     suspend fun sendAdEvents(rows: JSONArray): Boolean = withContext(Dispatchers.IO) {
         if (rows.length() == 0 || !hasSession) return@withContext true

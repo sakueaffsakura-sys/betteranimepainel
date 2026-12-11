@@ -90,7 +90,7 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);bor
 
 <div id="app" class="hidden">
 <header><div class="brand"><i>BA</i><h1>Better<span>Anime</span></h1></div>
-<nav><button data-t="users" class="on">Usuários</button><button data-t="alerts">Avisos<span id="aBadge" class="badge hidden">0</span></button><button data-t="notif">Notificações</button><button data-t="look">Aparência</button><button data-t="ads">Unity Ads</button><button data-t="keys">Chaves</button><button data-t="upd">Atualização</button></nav>
+<nav><button data-t="users" class="on">Usuários</button><button data-t="alerts">Avisos<span id="aBadge" class="badge hidden">0</span></button><button data-t="notif">Notificações</button><button data-t="cmts">Comentários</button><button data-t="look">Aparência</button><button data-t="ads">Unity Ads</button><button data-t="keys">Chaves</button><button data-t="upd">Atualização</button></nav>
 <div class="sp"></div><div class="who"><span id="who" class="mono"></span><button class="btn g s" id="out">Sair</button></div></header>
 <main>
 <section id="t-users">
@@ -109,6 +109,13 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);bor
   <div class="stats"><div class="stat"><b id="aOpen">0</b><span>Em aberto</span></div><div class="stat"><b id="aAband">0</b><span>Fechou durante o anúncio</span></div><div class="stat"><b id="aBlock">0</b><span>Possível bloqueador</span></div><div class="stat"><b id="aMod">0</b><span>Possível app modificado</span></div></div>
   <div class="card" style="padding:0"><div class="tbl" style="border:0"><table><thead><tr><th>Data e hora</th><th>Usuário</th><th>E-mail</th><th>Motivo</th><th></th></tr></thead><tbody id="aBody"></tbody></table></div></div>
   <p class="note">Regras (últimas 24 h): <b>Abandono</b> — fechou o app no meio do anúncio 3+ vezes. <b>Bloqueador</b> — anúncio devido 3+ vezes sem nunca carregar, com 3+ falhas enquanto a internet funcionava, e só quando os anúncios carregam normalmente para a maioria dos outros usuários. <b>App modificado</b> — muitos episódios assistidos ou 5+ aberturas sem nenhum sinal do sistema de anúncios. VIP nunca entra. Um aviso por conta, por motivo, por dia.</p>
+</section>
+
+<section id="t-cmts" class="hidden">
+  <div class="head"><div><h2>Comentários dos episódios</h2><p>Os 200 mais recentes. Apagar remove para todos.</p></div>
+    <button class="btn g" id="cReload" style="margin:0">Atualizar</button></div>
+  <div class="toolbar"><input id="cQ" placeholder="Filtrar por usuário, texto ou anime"></div>
+  <div class="card" style="padding:0"><div class="tbl" style="border:0"><table><thead><tr><th>Data</th><th>Usuário</th><th>Comentário</th><th>Episódio</th><th></th></tr></thead><tbody id="cBody"></tbody></table></div></div>
 </section>
 
 <section id="t-notif" class="hidden">
@@ -257,12 +264,12 @@ async function boot(){
   const { data: p } = await sb.from("profiles").select("*").eq("id", session.user.id).single();
   if (!p?.is_admin) { toast("Esta conta não é administradora."); await sb.auth.signOut(); return; }
   me = p; $("who").textContent = p.email; $("login").classList.add("hidden"); $("app").classList.remove("hidden");
-  loadUsers(); loadCfg(); loadNotifs(); loadAlerts();
+  loadUsers(); loadCfg(); loadNotifs(); loadAlerts(); loadComments();
 }
 
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x===b));
-  ["users","alerts","notif","look","ads","keys","upd"].forEach(t => $("t-"+t).classList.toggle("hidden", t!==b.dataset.t));
+  ["users","alerts","notif","cmts","look","ads","keys","upd"].forEach(t => $("t-"+t).classList.toggle("hidden", t!==b.dataset.t));
 });
 
 // ---------- Usuários ----------
@@ -333,6 +340,25 @@ window.resolveA = async id => { const { error } = await sb.from("ad_alerts").upd
 window.delA = async id => { if (!confirm("Apagar este aviso?")) return; await sb.from("ad_alerts").delete().eq("id", id); loadAlerts(); };
 // Atualiza a cada minuto só com a aba do navegador visível.
 setInterval(() => { if (me && !document.hidden) loadAlerts(); }, 60000);
+
+// ---------- Comentários ----------
+let cmts = [];
+async function loadComments(){
+  const { data, error } = await sb.from("episode_comments").select("*").order("created_at",{ascending:false}).limit(200);
+  if (error) return toast(error.message);
+  cmts = data || []; renderComments();
+}
+function renderComments(){
+  const q = $("cQ").value.toLowerCase();
+  $("cBody").innerHTML = cmts.filter(c => !q || (c.author_name+c.body+c.episode_key).toLowerCase().includes(q)).map(c => {
+    const [path, season, ep] = c.episode_key.split(":");
+    return `<tr><td style="white-space:nowrap">${new Date(c.created_at).toLocaleString("pt-BR")}</td><td style="white-space:nowrap">${esc(c.author_name)}</td>
+      <td style="max-width:420px">${esc(c.body)}</td><td class="mono">${esc(path)} T${esc(season)} E${esc(ep)}</td>
+      <td><button class="btn r s" onclick="delC(${c.id})">Apagar</button></td></tr>`;
+  }).join("") || '<tr><td colspan="5" class="empty">Nenhum comentário.</td></tr>';
+}
+$("cQ").oninput = renderComments; $("cReload").onclick = loadComments;
+window.delC = async id => { if (!confirm("Apagar este comentário?")) return; const { error } = await sb.from("episode_comments").delete().eq("id", id); if (error) return toast(error.message); cmts = cmts.filter(c => c.id !== id); renderComments(); };
 
 // ---------- Notificações ----------
 async function loadNotifs(){
