@@ -201,6 +201,9 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
 .ntdlg b{display:block;font-size:17px;margin-bottom:8px;word-break:break-word}.ntdlg p{margin:0;color:#cfd0d8;font-size:13.5px;white-space:pre-wrap;word-break:break-word;max-height:160px;overflow:auto}
 .ntdlg span{display:block;text-align:right;color:#b7a4ff;font-weight:700;font-size:13px;margin-top:14px}
 @media (max-width:820px){.ntgrid{grid-template-columns:1fr}}
+.rank{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--card2);color:#c9b9ff;font-weight:800;font-size:12px;flex:none}
+.meter{height:6px;border-radius:99px;background:#1c2130;margin-top:7px;overflow:hidden}.meter i{display:block;height:100%;border-radius:99px;background:var(--grad)}
+.bars.hours{grid-template-columns:repeat(24,1fr);gap:3px;height:170px}
 </style>
 </head>
 <body>
@@ -228,7 +231,7 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
 <div class="shell">
 <aside class="side" id="side">
   <div class="brand"><i>BA</i><h1>Better<span>Anime</span><small>Painel administrativo</small></h1></div>
-  <nav><div class="ngroup">Painel</div><button data-t="home" class="on"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Visão geral</span></button><div class="ngroup">Gestão</div><button data-t="users"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Usuários</span></button><button data-t="alerts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg><span>Avisos</span><span id="aBadge" class="badge hidden">0</span></button><button data-t="notif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>Notificações</span></button><button data-t="cmts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Comentários</span></button><div class="ngroup">App</div><button data-t="look"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-2-2s1-2 2-2h2a3 3 0 0 0 3-3"/></svg><span>Aparência</span></button><button data-t="ads"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l2.5-6L12 15M8 13h3M15 9v6h1.5a2 2 0 0 0 0-6z"/></svg><span>Unity Ads</span></button><div class="ngroup">Sistema</div><button data-t="keys"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg><span>Chaves</span></button><button data-t="upd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg><span>Atualização</span></button></nav>
+  <nav><div class="ngroup">Painel</div><button data-t="home" class="on"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Visão geral</span></button><button data-t="stats"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Estatísticas</span></button><div class="ngroup">Gestão</div><button data-t="users"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Usuários</span></button><button data-t="alerts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg><span>Avisos</span><span id="aBadge" class="badge hidden">0</span></button><button data-t="notif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>Notificações</span></button><button data-t="cmts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Comentários</span></button><div class="ngroup">App</div><button data-t="look"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-2-2s1-2 2-2h2a3 3 0 0 0 3-3"/></svg><span>Aparência</span></button><button data-t="ads"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l2.5-6L12 15M8 13h3M15 9v6h1.5a2 2 0 0 0 0-6z"/></svg><span>Unity Ads</span></button><button data-t="intros"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg><span>Aberturas</span></button><div class="ngroup">Sistema</div><button data-t="keys"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg><span>Chaves</span></button><button data-t="upd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg><span>Atualização</span></button><button data-t="audit"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>Registro</span></button></nav>
   <div class="me"><span class="meav" id="meAv">A</span><div class="meinfo"><b id="meName">Administrador</b><span id="who" class="mono"></span></div>
     <button class="iconbtn" id="out" title="Sair"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></button></div>
 </aside>
@@ -255,6 +258,22 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
     <div class="card"><div class="ch"><h3>Comentários recentes</h3><a href="#" data-go="cmts">Ver todos</a></div><div id="hCmts" class="feed"></div></div>
     <div class="card"><div class="ch"><h3>Novos usuários</h3><a href="#" data-go="users">Ver todos</a></div><div id="hUsers" class="feed"></div></div>
     <div class="card"><div class="ch"><h3>Configuração do app</h3><a href="#" data-go="ads">Ajustar</a></div><div id="hCfg" class="kv"></div></div>
+  </div>
+</section>
+
+<section id="t-stats" class="hidden">
+  <div class="head"><div><h2>Estatísticas de uso</h2><p>Episódios abertos no app (a partir da versão 53). Sem dados pessoais além da conta.</p></div>
+    <div class="seg" id="sDays"><button data-d="1">Hoje</button><button data-d="7" class="on">7 dias</button><button data-d="30">30 dias</button></div></div>
+  <div class="kpis">
+    <div class="kpi k1"><span class="kic c1"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><b id="sPlays">—</b><span>Episódios abertos</span></div>
+    <div class="kpi k4"><span class="kic c4"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg></span><b id="sWatched">—</b><span>Assistidos até o fim</span><small>passaram de 70%</small></div>
+    <div class="kpi k2"><span class="kic c2"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/></svg></span><b id="sAds">—</b><span>Anúncios vistos</span></div>
+    <div class="kpi k3"><span class="kic c3"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/></svg></span><b id="sUsers">—</b><span>Usuários ativos</span></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><div class="ch"><h3>Animes mais assistidos</h3></div><div id="sTop" class="feed"></div></div>
+    <div class="card"><div class="ch"><h3>Horários de pico</h3><span class="sub">episódios abertos por hora</span></div><div id="sHours" class="bars hours"></div></div>
+    <div class="card"><div class="ch"><h3>Usuários ativos por dia</h3></div><div id="sActive" class="bars"></div></div>
   </div>
 </section>
 
@@ -340,6 +359,21 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
   </div>
 </section>
 
+<section id="t-intros" class="hidden">
+  <div class="head"><div><h2>Aberturas</h2><p>Quando a API não informa a abertura de um episódio, o botão "Pular abertura" usa o tempo marcado aqui para o anime inteiro.</p></div></div>
+  <div class="card"><h3>Marcar abertura</h3>
+    <div class="row">
+      <div><label>Anime (link ou caminho)</label><input id="iPath" placeholder="https://animefire.one/anime/... ou /anime/..."></div>
+      <div><label>Nome (para você reconhecer)</label><input id="iTitle" placeholder="Ex.: Black Clover"></div>
+      <div><label>Início (mm:ss)</label><input id="iStart" placeholder="0:00"></div>
+      <div><label>Fim (mm:ss)</label><input id="iEnd" placeholder="1:30"></div>
+    </div>
+    <p class="note">A abertura precisa ter entre 5 segundos e 4 minutos. Salvar de novo o mesmo anime atualiza o tempo.</p>
+    <button class="btn" id="iSave">Salvar abertura</button>
+  </div>
+  <div class="card" style="padding:0"><div class="tbl" style="border:0"><table><thead><tr><th>Anime</th><th>Caminho</th><th>Abertura</th><th>Atualizado</th><th></th></tr></thead><tbody id="iBody"></tbody></table></div></div>
+</section>
+
 <section id="t-ads" class="hidden">
   <div class="head"><div><h2>Unity Ads</h2><p>Contas VIP nunca veem anúncios. O app lê estes dados ao abrir.</p></div></div>
   <div class="card"><h3>Projeto</h3>
@@ -374,6 +408,13 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
   <div class="card"><h3>Unity Ads</h3>
     <p class="note" style="margin-top:0">Game ID e placements ficam na aba <a href="#" onclick="document.querySelector('nav button[data-t=ads]').click();return false">Unity Ads</a>. Atual: <b id="kUnity">—</b></p>
   </div>
+</section>
+
+<section id="t-audit" class="hidden">
+  <div class="head"><div><h2>Registro de ações</h2><p>Tudo que os administradores mudaram: VIP, admins, notificações, comentários apagados, configurações e aberturas.</p></div>
+    <button class="btn g" id="aReload" style="margin:0">Atualizar</button></div>
+  <div class="toolbar"><input id="lgQ" placeholder="Filtrar por admin, ação ou alvo"></div>
+  <div class="card" style="padding:0"><div class="tbl" style="border:0"><table><thead><tr><th>Data</th><th>Admin</th><th>Ação</th><th>Alvo</th><th>Detalhes</th></tr></thead><tbody id="lgBody"></tbody></table></div></div>
 </section>
 
 <section id="t-upd" class="hidden">
@@ -444,10 +485,10 @@ async function boot(){
   const h = new Date().getHours();
   $("hello").textContent = (h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite") + ", " + (p.name || "admin") + "!";
   const start = (location.hash || "").slice(1); if (TABS.includes(start)) go(start); $("login").classList.add("hidden"); $("app").classList.remove("hidden");
-  loadUsers(); loadCfg(); loadNotifs(); loadAlerts(); loadComments();
+  loadUsers(); loadCfg(); loadNotifs(); loadAlerts(); loadComments(); loadStats(); loadIntros(); loadAudit();
 }
 
-const TABS = ["home","users","alerts","notif","cmts","look","ads","keys","upd"];
+const TABS = ["home","stats","users","alerts","notif","cmts","look","intros","ads","keys","upd","audit"];
 function go(t){
   const b = document.querySelector(`nav button[data-t="${t}"]`); if (!b) return;
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x===b));
@@ -457,6 +498,7 @@ function go(t){
   $("pageTitle").textContent = label; $("crumb").textContent = label;
   $("side").classList.remove("open"); $("scrim").classList.remove("open");
   scrollTo({ top: 0 }); try { history.replaceState(null, "", "#" + t); } catch {}
+  if (me) ({ stats: loadStats, audit: loadAudit, intros: loadIntros })[t]?.();
 }
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.t));
 document.addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (g) { e.preventDefault(); go(g.dataset.go); } });
@@ -625,6 +667,67 @@ window.resolveA = async id => { const { error } = await sb.from("ad_alerts").upd
 window.delA = async id => { if (!confirm("Apagar este aviso?")) return; await sb.from("ad_alerts").delete().eq("id", id); loadAlerts(); };
 // Atualiza a cada minuto só com a aba do navegador visível.
 setInterval(() => { if (me && !document.hidden) loadAlerts(); }, 60000);
+
+// ---------- Estatísticas ----------
+let statDays = 7;
+async function loadStats(){
+  const { data, error } = await sb.rpc("admin_stats", { p_days: statDays });
+  if (error) return toast(error.message, "err");
+  const t = data.totals || {};
+  $("sPlays").textContent = t.plays ?? 0; $("sWatched").textContent = t.watched ?? 0; $("sAds").textContent = t.ads ?? 0; $("sUsers").textContent = t.users ?? 0;
+  const top = data.top || [], maxTop = Math.max(1, ...top.map(x => x.plays));
+  $("sTop").innerHTML = top.map((x,i) => `<div class="fi"><span class="rank">${i+1}</span><div style="flex:1;min-width:0"><b>${esc(x.title || x.path)}</b>
+    <div class="meter"><i style="width:${x.plays*100/maxTop}%"></i></div></div><time>${x.plays} ep · ${x.users} pessoa(s)</time></div>`).join("")
+    || '<div class="empty">Sem dados ainda. Os números aparecem quando a v53 estiver nos celulares.</div>';
+  const hrs = Array(24).fill(0); (data.hours || []).forEach(h => hrs[h.hour] = h.plays); const mh = Math.max(1, ...hrs);
+  $("sHours").innerHTML = hrs.map((v,h) => `<div class="bc" title="${h}h: ${v}"><div class="bp"><i style="height:${v*100/mh}%;width:70%;max-width:12px;background:linear-gradient(#ffb36b,#ff6a3d)"></i></div><span>${h%3 ? "" : h+"h"}</span></div>`).join("");
+  const act = data.active || [], ma = Math.max(1, ...act.map(a => a.users));
+  $("sActive").innerHTML = act.map(a => `<div class="bc" title="${a.day}: ${a.users}"><div class="bp"><i style="height:${a.users*100/ma}%;width:60%;max-width:16px;background:linear-gradient(#a58bff,#6d4dff)"></i></div><span>${a.day.slice(8)}/${a.day.slice(5,7)}</span></div>`).join("")
+    || '<div class="empty" style="grid-column:1/-1">Sem dados ainda.</div>';
+  $("sActive").style.gridTemplateColumns = `repeat(${Math.max(act.length,1)},1fr)`;
+}
+document.querySelectorAll("#sDays button").forEach(b => b.onclick = () => {
+  statDays = +b.dataset.d; document.querySelectorAll("#sDays button").forEach(x => x.classList.toggle("on", x===b)); loadStats();
+});
+
+// ---------- Aberturas ----------
+const mmss = v => { const p = String(v).trim().split(":").map(Number); if (p.some(isNaN)) return NaN; return p.length === 2 ? p[0]*60 + p[1] : p[0]; };
+const fmtS = s => `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+function animePath(v){ v = v.trim(); try { if (v.startsWith("http")) v = new URL(v).pathname; } catch {} return v.replace(/\/+$/,""); }
+async function loadIntros(){
+  const { data, error } = await sb.from("anime_intros").select("*").order("updated_at",{ascending:false});
+  if (error) return;
+  $("iBody").innerHTML = (data||[]).map(r => `<tr><td>${esc(r.title||"—")}</td><td class="mono">${esc(r.anime_path)}</td><td><span class="tag t-ok">${fmtS(r.start_sec)} → ${fmtS(r.end_sec)}</span></td>
+    <td style="color:var(--mut)">${new Date(r.updated_at).toLocaleDateString("pt-BR")}</td>
+    <td style="white-space:nowrap;text-align:right"><button class="btn g s" onclick='editIntro(${JSON.stringify(r).replace(/'/g,"&#39;")})'>Editar</button><button class="btn r s" onclick="delIntro('${esc(r.anime_path)}')">Apagar</button></td></tr>`).join("")
+    || '<tr><td colspan="5" class="empty">Nenhuma abertura marcada.</td></tr>';
+}
+window.editIntro = r => { $("iPath").value = r.anime_path; $("iTitle").value = r.title; $("iStart").value = fmtS(r.start_sec); $("iEnd").value = fmtS(r.end_sec); scrollTo({top:0,behavior:"smooth"}); };
+window.delIntro = async p => { if (!confirm("Apagar a abertura deste anime?")) return; await sb.from("anime_intros").delete().eq("anime_path", p); toast("Abertura apagada", "ok"); loadIntros(); };
+$("iSave").onclick = async () => {
+  const path = animePath($("iPath").value), a = mmss($("iStart").value), b = mmss($("iEnd").value);
+  if (!/^\/[A-Za-z0-9\/_-]{2,180}$/.test(path)) return toast("Caminho do anime inválido", "err");
+  if (isNaN(a) || isNaN(b) || b - a < 5 || b - a > 240) return toast("Tempo inválido: a abertura deve ter de 5 s a 4 min", "err");
+  const { error } = await sb.from("anime_intros").upsert({ anime_path: path, title: $("iTitle").value.trim(), start_sec: a, end_sec: b, updated_at: new Date().toISOString() });
+  if (error) return toast(error.message, "err");
+  toast("Abertura salva", "ok"); ["iPath","iTitle","iStart","iEnd"].forEach(i => $(i).value = ""); loadIntros();
+};
+
+// ---------- Registro ----------
+let auditRows = [];
+async function loadAudit(){
+  const { data, error } = await sb.from("admin_audit").select("*").order("created_at",{ascending:false}).limit(300);
+  if (error) return; auditRows = data || []; renderAudit();
+}
+function renderAudit(){
+  const q = $("lgQ").value.toLowerCase();
+  const det = d => Object.entries(d||{}).map(([k,v]) => `${esc(k)}: ${esc(typeof v === "string" && /^\d{4}-\d\d-\d\dT/.test(v) ? new Date(v).toLocaleDateString("pt-BR") : (typeof v === "object" ? JSON.stringify(v) : v))}`).join(" · ");
+  $("lgBody").innerHTML = auditRows.filter(r => !q || (r.actor_email+r.action+r.target).toLowerCase().includes(q)).map(r =>
+    `<tr><td style="white-space:nowrap">${new Date(r.created_at).toLocaleString("pt-BR")}</td><td>${esc(r.actor_email)}</td><td><span class="tag adm">${esc(r.action)}</span></td>
+     <td>${esc(r.target)}</td><td style="color:var(--mut);font-size:12px;max-width:380px">${det(r.details)}</td></tr>`).join("")
+    || '<tr><td colspan="5" class="empty">Nenhuma ação registrada ainda.</td></tr>';
+}
+$("lgQ").oninput = renderAudit; $("aReload").onclick = loadAudit;
 
 // ---------- Comentários ----------
 let cmts = [];
