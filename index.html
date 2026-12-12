@@ -53,6 +53,7 @@ tbody tr:hover td{background:rgba(255,255,255,.02)}
 .chk{display:flex;align-items:center;gap:9px;margin-top:14px}.chk input{width:16px;height:16px;accent-color:var(--acc2)}.chk label{margin:0;color:var(--txt);font-size:13px}
 dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);border-radius:14px;width:min(460px,92vw);padding:22px}dialog::backdrop{background:rgba(0,0,0,.6)}
 .note{color:var(--mut);font-size:12px;margin-top:10px}
+.muted{color:var(--mut)}
 .av{width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:9px;display:inline-grid;place-items:center;background:var(--card2);color:var(--mut);font-size:12px;font-weight:700}
 .reason{max-width:420px}.reason small{display:block;color:var(--mut);margin-top:3px}
 .look{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px;align-items:start}
@@ -231,7 +232,7 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
 <div class="shell">
 <aside class="side" id="side">
   <div class="brand"><i>BA</i><h1>Better<span>Anime</span><small>Painel administrativo</small></h1></div>
-  <nav><div class="ngroup">Painel</div><button data-t="home" class="on"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Visão geral</span></button><button data-t="stats"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Estatísticas</span></button><div class="ngroup">Gestão</div><button data-t="users"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Usuários</span></button><button data-t="alerts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg><span>Avisos</span><span id="aBadge" class="badge hidden">0</span></button><button data-t="notif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>Notificações</span></button><button data-t="cmts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Comentários</span></button><div class="ngroup">App</div><button data-t="look"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-2-2s1-2 2-2h2a3 3 0 0 0 3-3"/></svg><span>Aparência</span></button><button data-t="ads"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l2.5-6L12 15M8 13h3M15 9v6h1.5a2 2 0 0 0 0-6z"/></svg><span>Unity Ads</span></button><button data-t="intros"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg><span>Aberturas</span></button><div class="ngroup">Sistema</div><button data-t="keys"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg><span>Chaves</span></button><button data-t="upd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg><span>Atualização</span></button><button data-t="audit"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>Registro</span></button></nav>
+  <nav><div class="ngroup">Painel</div><button data-t="home" class="on"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Visão geral</span></button><button data-t="stats"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Estatísticas</span></button><div class="ngroup">Gestão</div><button data-t="users"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Usuários</span></button><button data-t="alerts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg><span>Avisos</span><span id="aBadge" class="badge hidden">0</span></button><button data-t="notif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>Notificações</span></button><button data-t="cmts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Comentários</span></button><button data-t="reports"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg><span>Reportes</span><span id="rBadge" class="badge hidden">0</span></button><div class="ngroup">App</div><button data-t="look"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-2-2s1-2 2-2h2a3 3 0 0 0 3-3"/></svg><span>Aparência</span></button><button data-t="ads"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l2.5-6L12 15M8 13h3M15 9v6h1.5a2 2 0 0 0 0-6z"/></svg><span>Unity Ads</span></button><button data-t="intros"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg><span>Aberturas</span></button><div class="ngroup">Sistema</div><button data-t="keys"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg><span>Chaves</span></button><button data-t="upd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg><span>Atualização</span></button><button data-t="audit"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>Registro</span></button></nav>
   <div class="me"><span class="meav" id="meAv">A</span><div class="meinfo"><b id="meName">Administrador</b><span id="who" class="mono"></span></div>
     <button class="iconbtn" id="out" title="Sair"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></button></div>
 </aside>
@@ -303,6 +304,18 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
     <button class="btn g" id="cReload" style="margin:0">Atualizar</button></div>
   <div class="toolbar"><input id="cQ" placeholder="Filtrar por usuário, texto ou anime"></div>
   <div class="card" style="padding:0"><div class="tbl" style="border:0"><table><thead><tr><th>Data</th><th>Usuário</th><th>Comentário</th><th>Episódio</th><th></th></tr></thead><tbody id="cBody"></tbody></table></div></div>
+</section>
+
+<section id="t-reports" class="hidden">
+  <div class="head"><div><h2>Reportes e avaliações</h2><p>Problemas enviados pelo botão de bandeira do player e o que os usuários acharam dos episódios.</p></div>
+    <button class="btn g" id="rReload" style="margin:0">Atualizar</button></div>
+  <div class="stats"><div class="stat"><b id="rOpen">0</b><span>Reportes em aberto</span></div><div class="stat"><b id="rDay">0</b><span>Nas últimas 24 h</span></div><div class="stat"><b id="rTop">—</b><span>Motivo mais comum</span></div><div class="stat"><b id="rRated">0</b><span>Episódios avaliados</span></div></div>
+  <div class="toolbar"><input id="rQ" placeholder="Filtrar por anime, usuário ou detalhe">
+    <select id="rFilter" style="max-width:180px"><option value="aberto">Em aberto</option><option value="all">Todos</option><option value="resolvido">Resolvidos</option></select></div>
+  <div class="card" style="padding:0"><div class="tbl" style="border:0"><table><thead><tr><th>Data e hora</th><th>Usuário</th><th>Anime / episódio</th><th>Motivo</th><th>Detalhes</th><th></th></tr></thead><tbody id="rBody"></tbody></table></div></div>
+  <div class="card"><div class="ch"><h3>Episódios mais bem avaliados</h3></div>
+    <div class="tbl"><table><thead><tr><th>Anime</th><th>Episódio</th><th>Amei</th><th>Gostei</th><th>Não gostei</th><th>Total</th></tr></thead><tbody id="rtBody"></tbody></table></div>
+    <p class="note">Cada conta dá uma nota por episódio (pode trocar ou tirar). Ordenado por avaliações positivas.</p></div>
 </section>
 
 <section id="t-notif" class="hidden">
@@ -380,15 +393,20 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
     <div class="row"><div><label>Game ID (Android)</label><input id="uGame" placeholder="5724107"></div></div>
     <div class="chk"><input type="checkbox" id="uTest"><label for="uTest">Modo de teste (anúncios de teste, sem receita)</label></div>
   </div>
-  <div class="card"><h3>Anúncio entre episódios (tela cheia)</h3>
+  <div class="card"><h3>Formato do anúncio entre episódios</h3>
+    <div class="row"><div><label>Formato</label><select id="uFormat"><option value="break">Intervalo: episódio em card + banner grande (novo)</option><option value="interstitial">Tela cheia (interstitial)</option></select></div>
+    <div><label>Duração do intervalo (segundos)</label><input id="uBreakSec" type="number" min="5" max="60" value="10"></div></div>
+    <p class="note">No <b>intervalo</b>, o episódio aparece num card pequeno com o tempo restante, ao lado de um banner grande (300×250, usa o Placement do Banner abaixo). O botão de expandir libera ao fim da contagem. Se o banner não carregar, o app usa o anúncio de tela cheia. O banner costuma render menos que o de tela cheia.</p>
+  </div>
+  <div class="card"><h3>Anúncio entre episódios</h3>
     <div class="row"><div><label>Placement ID — Interstitial</label><input id="uUnit" placeholder="Interstitial_Android"></div>
     <div><label>Mostrar a cada quantos episódios assistidos</label><input id="uEvery" type="number" min="1" max="50" value="5"></div>
     <div><label>Com "Ajudar mais" ligado, a cada</label><input id="uHelp" type="number" min="1" max="50" value="3"></div></div>
     <p class="note">Um episódio conta como assistido quando passa de 70%. Ao atingir o número, o anúncio aparece <b>antes</b> do próximo episódio começar (ex.: com 5, depois do 5º e antes do 6º). Se o anúncio falhar, o contador não zera e ele tenta de novo no episódio seguinte.</p>
   </div>
   <div class="card"><h3>Banner</h3>
-    <div class="row"><div><label>Placement ID — Banner (320×50)</label><input id="uBanner" placeholder="BP_Banner_Android"></div></div>
-    <p class="note">Fica fixo embaixo das telas do app (fora do vídeo). Deixe vazio para desligar.</p>
+    <div class="row"><div><label>Placement ID — Banner</label><input id="uBanner" placeholder="BP_Banner_Android"></div></div>
+    <p class="note">Fica fixo embaixo das telas do app (320×50, fora do vídeo) e é usado no intervalo entre episódios (300×250). Deixe vazio para desligar.</p>
   </div>
   <button class="btn" id="uBtn">Salvar</button>
 </section>
@@ -485,10 +503,10 @@ async function boot(){
   const h = new Date().getHours();
   $("hello").textContent = (h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite") + ", " + (p.name || "admin") + "!";
   const start = (location.hash || "").slice(1); if (TABS.includes(start)) go(start); $("login").classList.add("hidden"); $("app").classList.remove("hidden");
-  loadUsers(); loadCfg(); loadNotifs(); loadAlerts(); loadComments(); loadStats(); loadIntros(); loadAudit();
+  loadUsers(); loadCfg(); loadNotifs(); loadAlerts(); loadComments(); loadStats(); loadIntros(); loadAudit(); loadReports();
 }
 
-const TABS = ["home","stats","users","alerts","notif","cmts","look","intros","ads","keys","upd","audit"];
+const TABS = ["home","stats","users","alerts","notif","cmts","reports","look","intros","ads","keys","upd","audit"];
 function go(t){
   const b = document.querySelector(`nav button[data-t="${t}"]`); if (!b) return;
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x===b));
@@ -498,7 +516,7 @@ function go(t){
   $("pageTitle").textContent = label; $("crumb").textContent = label;
   $("side").classList.remove("open"); $("scrim").classList.remove("open");
   scrollTo({ top: 0 }); try { history.replaceState(null, "", "#" + t); } catch {}
-  if (me) ({ stats: loadStats, audit: loadAudit, intros: loadIntros })[t]?.();
+  if (me) ({ stats: loadStats, audit: loadAudit, intros: loadIntros, reports: loadReports })[t]?.();
 }
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.t));
 document.addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (g) { e.preventDefault(); go(g.dataset.go); } });
@@ -748,6 +766,43 @@ function renderComments(){
 $("cQ").oninput = renderComments; $("cReload").onclick = loadComments;
 window.delC = async id => { if (!confirm("Apagar este comentário?")) return; const { error } = await sb.from("episode_comments").delete().eq("id", id); if (error) return toast(error.message); cmts = cmts.filter(c => c.id !== id); renderComments(); };
 
+// ---------- Reportes e avaliações ----------
+const REASONS = { nao_carrega:"Não carrega", travando:"Travando", audio_legenda:"Áudio/legenda", episodio_errado:"Episódio errado", qualidade:"Qualidade ruim", outro:"Outro" };
+let reps = [];
+async function loadReports(){
+  const { data, error } = await sb.from("episode_reports").select("*, profiles(name,email)").order("created_at",{ascending:false}).limit(300);
+  if (error) return toast(error.message, "err");
+  reps = data || []; renderReports();
+  const { data: rt } = await sb.rpc("admin_episode_ratings", { p_limit: 30 });
+  $("rRated").textContent = (rt||[]).length;
+  $("rtBody").innerHTML = (rt||[]).map(r => { const [path, season, ep] = r.episode_key.split(":");
+    return `<tr><td>${esc(r.anime_title || path)}</td><td>T${esc(season)} E${esc(ep)}</td><td>${r.amei}</td><td>${r.gostei}</td><td>${r.nao_gostei}</td><td><b>${r.total}</b></td></tr>`; }).join("")
+    || '<tr><td colspan="6" class="empty">Nenhuma avaliação ainda.</td></tr>';
+}
+function renderReports(){
+  const f = $("rFilter").value, q = $("rQ").value.toLowerCase();
+  const open = reps.filter(r => r.status === "aberto");
+  $("rOpen").textContent = open.length;
+  $("rDay").textContent = reps.filter(r => Date.now() - new Date(r.created_at) < 864e5).length;
+  const cnt = {}; open.forEach(r => cnt[r.reason] = (cnt[r.reason]||0) + 1);
+  const top = Object.entries(cnt).sort((a,b) => b[1]-a[1])[0]; $("rTop").textContent = top ? REASONS[top[0]] : "—";
+  const b = $("rBadge"); b.textContent = open.length; b.classList.toggle("hidden", !open.length);
+  $("rBody").innerHTML = reps.filter(r => (f === "all" || r.status === f) &&
+      (!q || [r.anime_title, r.episode_label, r.details, r.profiles?.name, r.profiles?.email].join(" ").toLowerCase().includes(q))).map(r =>
+    `<tr><td style="white-space:nowrap">${new Date(r.created_at).toLocaleString("pt-BR")}</td>
+      <td style="white-space:nowrap">${esc(r.profiles?.name || "—")}<br><small class="muted">${esc(r.profiles?.email || "")}</small></td>
+      <td><b>${esc(r.anime_title)}</b><br><small class="muted">${esc(r.episode_label)}${r.app_version ? " • v" + r.app_version : ""}</small></td>
+      <td><span class="tag ${r.status === 'aberto' ? 'free' : 'vip'}">${esc(REASONS[r.reason] || r.reason)}</span></td>
+      <td style="max-width:320px">${esc(r.details) || '<span class="muted">—</span>'}</td>
+      <td style="white-space:nowrap">${r.status === "aberto" ? `<button class="btn s" onclick="resR(${r.id})">Resolver</button> ` : ""}<button class="btn r s" onclick="delR(${r.id})">Apagar</button></td></tr>`).join("")
+    || '<tr><td colspan="6" class="empty">Nenhum reporte.</td></tr>';
+}
+$("rFilter").onchange = renderReports; $("rQ").oninput = renderReports; $("rReload").onclick = loadReports;
+window.resR = async id => { const { error } = await sb.from("episode_reports").update({ status:"resolvido" }).eq("id", id);
+  if (error) return toast(error.message, "err"); const r = reps.find(x => x.id === id); if (r) r.status = "resolvido"; renderReports(); toast("Marcado como resolvido"); };
+window.delR = async id => { if (!confirm("Apagar este reporte?")) return; const { error } = await sb.from("episode_reports").delete().eq("id", id);
+  if (error) return toast(error.message, "err"); reps = reps.filter(x => x.id !== id); renderReports(); };
+
 // ---------- Notificações ----------
 async function loadNotifs(){
   const { data } = await sb.from("notifications").select("*, profiles(email)").order("created_at",{ascending:false}).limit(100);
@@ -866,6 +921,7 @@ async function loadCfg(){
   loadSecrets();
   $("vipMsg").value = c.vip_message; $("uGame").value = c.unity_game_id; $("uUnit").value = c.unity_ad_unit; $("uTest").checked = c.unity_test_mode;
   $("uBanner").value = c.unity_banner_unit || ""; $("uEvery").value = c.ad_every_episodes || 5; $("uHelp").value = c.help_more_every || 3;
+  $("uFormat").value = c.ad_format || "break"; $("uBreakSec").value = c.ad_break_seconds || 10;
   $("pVer").value = c.latest_version_code; $("pNotice").value = c.update_notice; $("pReq").checked = c.update_required; $("pUrl").value = c.apk_url;
 }
 async function saveCfg(patch, msg){ const { error } = await sb.from("app_config").update({ ...patch, updated_at:new Date().toISOString() }).eq("id",1); toast(error ? error.message : msg); }
@@ -874,6 +930,7 @@ $("uBtn").onclick = () => {
   const every = Math.min(50, Math.max(1, parseInt($("uEvery").value) || 5));
   saveCfg({ unity_game_id:$("uGame").value.trim(), unity_ad_unit:$("uUnit").value.trim(), unity_banner_unit:$("uBanner").value.trim(),
             ad_every_episodes: every, help_more_every: Math.min(50, Math.max(1, parseInt($("uHelp").value) || 3)),
+            ad_format: $("uFormat").value, ad_break_seconds: Math.min(60, Math.max(5, parseInt($("uBreakSec").value) || 10)),
             unity_test_mode:$("uTest").checked }, "Unity Ads salvo");
 };
 $("pBtn").onclick = async () => {
