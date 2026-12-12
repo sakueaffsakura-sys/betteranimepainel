@@ -60,15 +60,30 @@ fun EpisodeOptionsDialog(
     languages: List<String>,
     authorizedLanguages: List<String> = emptyList(),
     availabilityKnown: Boolean = false,
+    /** Com anime e episódio, "Baixar" e os apps externos funcionam aqui mesmo. */
+    ref: com.betteranime.app.data.CatalogRef? = null,
+    episode: com.betteranime.app.data.CatalogEpisode? = null,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val activity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+        .filterIsInstance<android.app.Activity>().firstOrNull()
     // A fonte de mídia confirmada tem prioridade sobre o rótulo de catálogo.
     val valid = setOf("Legendado", "Dublado", "Original")
     val confirmed = authorizedLanguages.filter { it in valid }.distinct()
     val offered = if (availabilityKnown) confirmed else confirmed.ifEmpty { languages.filter { it in valid }.distinct() }
     var requestedLanguage by remember { mutableStateOf("") }
     val language = requestedLanguage.takeIf { it in offered } ?: offered.firstOrNull().orEmpty()
-    val type = "Assistir"
-    val app = "Interno"
+    var type by remember { mutableStateOf("Assistir") }
+    var app by remember { mutableStateOf("Interno") }
+    val actionsAvailable = ref != null && episode != null
+    // Baixar não usa aplicativo; o app volta para Interno.
+    val confirm: () -> Unit = {
+        when {
+            !actionsAvailable || (type == "Assistir" && app == "Interno") -> onConfirm(language, type, app)
+            type == "Baixar" -> { EpisodeActions.download(context, ref!!, episode!!, language); onDismiss() }
+            else -> { EpisodeActions.openExternal(activity, context, ref!!, episode!!, language, app); onDismiss() }
+        }
+    }
     val scroll = rememberScrollState()
 
     Dialog(
@@ -115,13 +130,21 @@ fun EpisodeOptionsDialog(
                     if (offered.isEmpty()) Text("Idioma indisponível", color = BAColors.TextDim)
                     else OptionGroup("Idioma :", offered, language) { requestedLanguage = it }
                     Spacer(Modifier.height(10.dp))
-                    OptionGroup("Tipo :", listOf("Assistir", "Baixar"), type, enabledOptions = setOf("Assistir")) { }
+                    OptionGroup("Tipo :", listOf("Assistir", "Baixar"), type,
+                        enabledOptions = if (actionsAvailable) setOf("Assistir", "Baixar") else setOf("Assistir")) {
+                        type = it; if (it == "Baixar") app = "Interno"
+                    }
                     Spacer(Modifier.height(10.dp))
                     OptionGroup(
                         "Aplicativo :",
                         listOf("Interno", "MXPlayer", "VLC", "LocalCast", "Web Video Caster", "AllCast"),
-                        app, enabledOptions = setOf("Interno")
-                    ) { }
+                        app, enabledOptions = if (actionsAvailable && type == "Assistir") setOf("Interno") + EpisodeActions.externalApps.keys else setOf("Interno")
+                    ) { app = it }
+                    if (actionsAvailable && type == "Assistir" && app != "Interno") {
+                        Spacer(Modifier.height(6.dp))
+                        Text("O vídeo abre no $app. Se ele não estiver instalado, abrimos a Play Store.",
+                            color = Color(0xFFBBBCCB), fontSize = 12.sp, lineHeight = 15.sp)
+                    }
                     Spacer(Modifier.height(8.dp))
                 }
 
@@ -131,11 +154,11 @@ fun EpisodeOptionsDialog(
                         Modifier
                             .clip(RoundedCornerShape(4.dp))
                             .background(BAColors.Accent)
-                            .clickable(enabled = language.isNotBlank()) { onConfirm(language, type, app) }
+                            .clickable(enabled = language.isNotBlank(), onClick = confirm)
                             .padding(horizontal = 17.dp, vertical = 14.dp)
                     ) {
                         Text(
-                            "Assistir agora",
+                            when { type == "Baixar" -> "Baixar agora"; app != "Interno" -> "Abrir no $app"; else -> "Assistir agora" },
                             color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold
                         )
                     }

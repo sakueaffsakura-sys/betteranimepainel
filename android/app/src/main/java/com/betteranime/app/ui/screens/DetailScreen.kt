@@ -153,7 +153,8 @@ fun OnlineDetailScreen(hero: CatalogRef, onPlayer: (CatalogEpisode, String) -> U
             onConfirm = { language, _, _ -> selected = null; onPlayer(episode, language) },
             languages = choices,
             authorizedLanguages = authorized,
-            availabilityKnown = availability.verified
+            availabilityKnown = availability.verified,
+            ref = hero, episode = episode
         )
     }
 }

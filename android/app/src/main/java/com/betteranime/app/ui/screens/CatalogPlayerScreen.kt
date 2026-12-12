@@ -316,12 +316,15 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
             onDismiss = { pendingEpisode = null },
             onConfirm = { selected, _, _ ->
                 pendingEpisode = null
-                // A cada N episódios assistidos, o anúncio aparece antes do próximo começar.
-                playEpisode(target, selected)
+                // Mesmo episódio e idioma que já estão tocando: só fecha a janela.
+                if (target.number != selectedNumber || !selected.equals(selectedLanguage, true))
+                    // A cada N episódios assistidos, o anúncio aparece antes do próximo começar.
+                    playEpisode(target, selected)
             },
             languages = observed,
             authorizedLanguages = authorized,
-            availabilityKnown = availability.verified
+            availabilityKnown = availability.verified,
+            ref = playbackRef, episode = target
         )
     }
 }

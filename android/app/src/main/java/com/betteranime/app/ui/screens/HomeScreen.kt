@@ -252,7 +252,8 @@ fun HomeScreen(
                             onConfirm = { language, _, _ -> selectedRelease = null; onPlay(ref, episode, language) },
                             languages = languages,
                             authorizedLanguages = authorized,
-                            availabilityKnown = availability.verified
+                            availabilityKnown = availability.verified,
+                            ref = ref, episode = episode
                         )
                     }
                 }
