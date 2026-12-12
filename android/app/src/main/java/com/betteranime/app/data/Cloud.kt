@@ -228,6 +228,21 @@ object Cloud {
         now
     }
 
+    // ---------- Abertura marcada no painel (por anime) ----------
+    private val introCache = java.util.concurrent.ConcurrentHashMap<String, LongRange>()
+    private val introMissing = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** Trecho da abertura (ms) definido no painel para o anime, ou null. Cache de 30 min. */
+    suspend fun manualIntro(animePath: String): LongRange? = withContext(Dispatchers.IO) {
+        introCache[animePath]?.let { return@withContext it }
+        if (System.currentTimeMillis() - (introMissing[animePath] ?: 0L) < 30 * 60_000L) return@withContext null
+        val key = java.net.URLEncoder.encode(animePath, "UTF-8")
+        runCatching {
+            val arr = JSONArray(http("GET", "/rest/v1/anime_intros?select=start_sec,end_sec&anime_path=eq.$key", auth = false))
+            if (arr.length() == 0) null else arr.getJSONObject(0).let { it.getLong("start_sec") * 1000..it.getLong("end_sec") * 1000 }
+        }.getOrNull().also { if (it != null) introCache[animePath] = it else introMissing[animePath] = System.currentTimeMillis() }
+    }
+
     // ---------- Comentários dos episódios (do próprio app) ----------
     data class Comment(val id: Long, val userId: String, val author: String, val avatar: String, val body: String, val createdAt: Long)
 

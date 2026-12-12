@@ -116,6 +116,10 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
     }
     val previous = episodes.lastOrNull { it.number < selectedNumber }
     val next = episodes.firstOrNull { it.number > selectedNumber }
+    // Estatística do painel: episódio aberto (anime + episódio).
+    LaunchedEffect(ref.path, current.season, current.number) {
+        com.betteranime.app.data.Ads.track("episode_play", "${ref.path}|${ref.title.take(120)}|${current.season}:${current.number}")
+    }
     // Comentários do próprio app, por episódio (carregados só quando a pessoa abre).
     val comments = remember(ref.path, current.season, current.number) { CommentsState("${ref.path}:${current.season}:${current.number}") }
     val commentScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -271,6 +275,8 @@ private fun EpisodeVideo(
         PlaybackIssue.NOT_CONFIGURED -> "Fonte de mídia não configurada."
         null -> if (availability?.sources?.isNotEmpty() == true && asset == null) "Idioma selecionado indisponível." else "Mídia indisponível"
     }
+    // Abertura marcada no painel para este anime (usada quando a API não informa).
+    val manualIntro by produceState<LongRange?>(null, ref.path) { value = com.betteranime.app.data.Cloud.manualIntro(ref.path) }
     val player = remember(asset) { asset?.let { com.betteranime.app.data.PlayerFactory.create(context.applicationContext) } }
     val latestRef by rememberUpdatedState(ref)
     val latestEpisode by rememberUpdatedState(episode)
@@ -414,7 +420,7 @@ private fun EpisodeVideo(
                 val dur = player.duration.coerceAtLeast(0)
                 // Só atualiza o estado da tela quando algo visível depende dele (controles abertos ou
                 // trecho da abertura). Com os controles escondidos, a tela não é redesenhada 5x por segundo.
-                val watchIntro = asset.intro != null
+                val watchIntro = asset.intro != null || manualIntro != null
                 if (controls || seeking || watchIntro || kotlin.math.abs(pos - position) > 5_000) position = pos
                 if (dur != duration) duration = dur
                 player.videoFormat?.height?.takeIf { it > 0 && it != actualHeight }?.let { actualHeight = it }
@@ -456,7 +462,8 @@ private fun EpisodeVideo(
     }
 
     // Marcador de abertura do stream escolhido (se a API informar).
-    val intro = asset?.intro
+    // Abertura: a da API; se não vier, a marcada no painel para este anime.
+    val intro = asset?.intro ?: manualIntro
     val inIntro = intro != null && player != null && position >= intro.first && position < intro.last - 800
     val skipIntro: (() -> Unit)? = if (intro != null && player != null) ({ seekTo(intro.last) }) else null
 

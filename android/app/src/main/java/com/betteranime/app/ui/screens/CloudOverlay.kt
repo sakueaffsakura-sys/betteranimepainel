@@ -63,7 +63,18 @@ fun CloudGate(content: @Composable () -> Unit) {
         )
     }
     if (AppState.signedIn) {
-        LaunchedEffect(Cloud.userId) { Ads.appOpened(); AppState.syncLibrary() }
+        val notifPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+        LaunchedEffect(Cloud.userId) {
+            Ads.appOpened(); AppState.syncLibrary()
+            com.betteranime.app.data.NotifyWorker.schedule(context)
+            // Android 13+: pede uma vez a permissão de notificação.
+            val p = context.getSharedPreferences("cloud_notices", android.content.Context.MODE_PRIVATE)
+            if (android.os.Build.VERSION.SDK_INT >= 33 && !p.getBoolean("asked_notif", false)) {
+                p.edit().putBoolean("asked_notif", true).apply()
+                notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
         NotificationsDialog(context)
     }
 }

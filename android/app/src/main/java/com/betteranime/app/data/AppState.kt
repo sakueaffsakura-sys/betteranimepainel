@@ -104,7 +104,10 @@ object AppState {
         job.cancel(); pushJob = syncScope.launch { pushLibraryNow() }
     }
 
+    private var appContext: Context? = null
+
     fun initialize(context: Context) {
+        appContext = context.applicationContext
         if (prefs != null) return
         val p = context.getSharedPreferences("catalog_profile_v24", Context.MODE_PRIVATE)
         prefs = p
@@ -245,6 +248,7 @@ object AppState {
         favorites.clear(); completed.clear(); history.clear(); watched.keys.toList().forEach { watched[it] = emptySet() }
         lastLibrary = ""
         prefs?.edit()?.remove("lib_changed")?.remove("lib_owner")?.apply()
+        appContext?.let { NotifyWorker.cancel(it) }
         Ads.reset(); signedIn = false; vipUntil = null; email = ""; avatarUrl = ""; Cloud.clear(); persist() }
     fun updateSlideAutoPlay(value: Boolean) { slideAutoPlay = value; persist() }
     fun isFavorite(ref: CatalogRef) = favorites.any { it.path == ref.path }
