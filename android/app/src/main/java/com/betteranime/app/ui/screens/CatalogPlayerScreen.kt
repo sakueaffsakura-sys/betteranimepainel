@@ -53,6 +53,7 @@ import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Brush
@@ -733,6 +734,7 @@ private fun systemBrightness(activity: Activity?): Float = runCatching {
     android.provider.Settings.System.getInt(activity!!.contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS) / 255f
 }.getOrDefault(0.5f).coerceIn(0f, 1f)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlayerControls(
     modifier: Modifier, title: String, subtitle: String, landscape: Boolean, playing: Boolean, position: Long,
@@ -794,8 +796,8 @@ private fun PlayerControls(
         }
 
         // ---------- Brilho (esquerda) ----------
-        BrightnessBar(brightness, onBrightness, height = if (landscape) 120.dp else 70.dp,
-            modifier = Modifier.align(Alignment.CenterStart).padding(start = if (landscape) 26.dp else 6.dp, top = if (landscape) 0.dp else 14.dp))
+        BrightnessBar(brightness, onBrightness, height = if (landscape) 120.dp else 54.dp,
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = if (landscape) 26.dp else 6.dp, bottom = if (landscape) 0.dp else 26.dp))
 
         // ---------- Centro: -10 | play | +10 ----------
         Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically,
@@ -816,12 +818,23 @@ private fun PlayerControls(
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .padding(start = if (landscape) 22.dp else 8.dp, end = if (landscape) 22.dp else 4.dp, bottom = if (landscape) 8.dp else 0.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // Barra fina azul com bolinha redonda (como no modelo).
+                val seekable = hasMedia && duration > 0
                 Slider(value = position.coerceIn(0L, duration.coerceAtLeast(1)).toFloat(),
                     onValueChange = { onSeekChange(it.toLong()) }, onValueChangeFinished = onSeekFinished,
-                    enabled = hasMedia && duration > 0, valueRange = 0f..duration.coerceAtLeast(1).toFloat(),
-                    colors = SliderDefaults.colors(thumbColor = PlayerBlue, activeTrackColor = PlayerBlue,
-                        inactiveTrackColor = Color(0x66FFFFFF), disabledThumbColor = inactive, disabledInactiveTrackColor = Color(0x33FFFFFF)),
-                    modifier = Modifier.weight(1f).height(if (landscape) 36.dp else 30.dp))
+                    enabled = seekable, valueRange = 0f..duration.coerceAtLeast(1).toFloat(),
+                    modifier = Modifier.weight(1f).height(if (landscape) 36.dp else 30.dp),
+                    thumb = {
+                        Box(Modifier.size(if (landscape) 16.dp else 14.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(if (seekable) PlayerBlue else inactive))
+                    },
+                    track = { st ->
+                        val span = (st.valueRange.endInclusive - st.valueRange.start).coerceAtLeast(1f)
+                        val frac = ((st.value - st.valueRange.start) / span).coerceIn(0f, 1f)
+                        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x66FFFFFF))) {
+                            Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(if (seekable) PlayerBlue else inactive))
+                        }
+                    })
                 Spacer(Modifier.width(10.dp))
                 // Tempo restante (ao arrastar, mostra o ponto escolhido).
                 Text(when {
@@ -1033,10 +1046,11 @@ private fun ReportDialog(label: String, onDismiss: () -> Unit, onSend: (reason: 
             Text(label, color = Color(0xFF9A9CA8), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         } },
         text = {
-            Column {
+            // Rolável: em paisagem a janela é baixa.
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 REPORT_REASONS.forEach { (code, text) ->
                     val on = reason == code
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { reason = code }.padding(vertical = 8.dp),
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { reason = code }.padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = on, onClick = { reason = code },
                             colors = RadioButtonDefaults.colors(selectedColor = PlayerBlue, unselectedColor = Color(0x88FFFFFF)))

@@ -157,8 +157,9 @@ fun DrawerContent(onNavigate: (Route) -> Unit, onLogout: () -> Unit) {
                         Switch(
                             checked = AppState.helpMore, onCheckedChange = { AppState.updateHelpMore(it) },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = ThumbGreen, checkedTrackColor = Color(0xFF3A3F48),
-                                uncheckedThumbColor = ThumbGreen, uncheckedTrackColor = Color(0xFF3A3F48),
+                                // Ligado: bolinha verde sobre trilho verde-escuro; desligado: bolinha cinza.
+                                checkedThumbColor = ThumbGreen, checkedTrackColor = Color(0xFF1F4D2E),
+                                uncheckedThumbColor = Color(0xFF8A8F98), uncheckedTrackColor = Color(0xFF3A3F48),
                                 checkedBorderColor = Color.Transparent, uncheckedBorderColor = Color.Transparent
                             ),
                             thumbContent = null,
