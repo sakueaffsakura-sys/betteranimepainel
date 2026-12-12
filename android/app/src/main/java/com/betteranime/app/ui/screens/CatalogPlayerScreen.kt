@@ -211,6 +211,7 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
             activity?.requestedOrientation = previousOrientation
             // Brilho ajustado no player vale só dentro dele.
             PlayerSession.brightness = -1f
+            PlayerSession.locked = false
             activity?.window?.let { w -> w.attributes = w.attributes.apply {
                 screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE } }
         }

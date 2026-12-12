@@ -131,18 +131,25 @@ fun DrawerContent(onNavigate: (Route) -> Unit, onLogout: () -> Unit) {
 
                 Column(Modifier.fillMaxWidth()) {
                     // ---------- Redes sociais (links definidos no painel) ----------
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        SocialIcon(painterResource(R.drawable.ic_discord), "Discord") { openLink("discord") }
-                        SocialIcon(painterResource(R.drawable.ic_social_facebook), "Facebook") { openLink("facebook") }
-                        SocialIcon(painterResource(R.drawable.ic_social_instagram), "Instagram") { openLink("instagram") }
-                        SocialIcon(painterResource(R.drawable.ic_social_twitter), "Twitter") { openLink("twitter") }
-                        SocialIcon(rememberVectorPainter(Icons.Outlined.Language), "Site") { openLink("site") }
+                    // Só aparece o ícone que tem link no painel (sem link, não vira botão que não faz nada).
+                    val links = AppState.socialLinks
+                    val socials = listOf(
+                        Triple("discord", "Discord", painterResource(R.drawable.ic_discord)),
+                        Triple("facebook", "Facebook", painterResource(R.drawable.ic_social_facebook)),
+                        Triple("instagram", "Instagram", painterResource(R.drawable.ic_social_instagram)),
+                        Triple("twitter", "Twitter", painterResource(R.drawable.ic_social_twitter)),
+                        Triple("site", "Site", rememberVectorPainter(Icons.Outlined.Language))
+                    ).filter { links[it.first].orEmpty().isNotBlank() }
+                    if (socials.isNotEmpty()) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalArrangement = if (socials.size > 2) Arrangement.SpaceBetween else Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            socials.forEach { (key, label, painter) -> SocialIcon(painter, label) { openLink(key) } }
+                        }
+                        Spacer(Modifier.height(8.dp))
                     }
-                    Spacer(Modifier.height(8.dp))
                     Box(Modifier.fillMaxWidth().height(1.dp).background(SplitLine))
 
                     // ---------- Ajudar mais ----------

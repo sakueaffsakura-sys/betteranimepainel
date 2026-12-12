@@ -29,6 +29,7 @@ import com.betteranime.app.data.Ads
 import com.betteranime.app.data.AppState
 import com.betteranime.app.data.Cloud
 import kotlinx.coroutines.delay
+import androidx.lifecycle.repeatOnLifecycle
 
 /** Lê a configuração do painel, aplica atualização obrigatória e mostra as notificações. */
 @Composable
@@ -38,12 +39,22 @@ fun CloudGate(content: @Composable () -> Unit) {
     var dismissedOptional by rememberSaveable { mutableStateOf(false) }
 
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(Unit) {
-        while (true) {
-            // Em segundo plano não consulta o servidor: economiza dados, bateria e requisições.
-            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))
-                runCatching { Cloud.config() }.onSuccess { if (it != config) config = it; Ads.configure(context, it); com.betteranime.app.data.Appearance.apply(context, it); if (AppState.socialLinks != it.links) AppState.socialLinks = it.links }
-            delay(10 * 60_000L)
+    LaunchedEffect(lifecycle) {
+        // Lê ao abrir, ao voltar para o app (se passou 1 min) e a cada 10 min com o app aberto.
+        // Em segundo plano não consulta o servidor: economiza dados, bateria e requisições.
+        var lastFetch = 0L
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                if (System.currentTimeMillis() - lastFetch >= 60_000L) {
+                    runCatching { Cloud.config() }.onSuccess {
+                        lastFetch = System.currentTimeMillis()
+                        if (it != config) config = it; Ads.configure(context, it)
+                        com.betteranime.app.data.Appearance.apply(context, it)
+                        if (AppState.socialLinks != it.links) AppState.socialLinks = it.links
+                    }
+                }
+                delay(10 * 60_000L)
+            }
         }
     }
 

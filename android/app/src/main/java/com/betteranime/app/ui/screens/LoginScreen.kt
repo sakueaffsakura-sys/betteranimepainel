@@ -213,14 +213,8 @@ private fun LoginForm(onRegister: () -> Unit) {
             error?.let { Text(it, color = ErrorRed, fontSize = 12.sp, textAlign = TextAlign.Center) }
         }
         FilledAuthButton(if (busy) "Entrando..." else "Iniciar sessão") { focus.clearFocus(); submit() }
-        Spacer(Modifier.height(26.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(94.dp, Alignment.CenterHorizontally)) {
-            Image(painterResource(R.drawable.ic_google_g), "Google", Modifier.size(28.dp)
-                .clickable { unavailable("Entrada com Google indisponível neste projeto.") })
-            Image(painterResource(R.drawable.ic_discord), "Discord", Modifier.size(28.dp)
-                .clickable { unavailable("Entrada com Discord indisponível neste projeto.") })
-        }
-        Spacer(Modifier.height(25.dp))
+        // Entrada com Google/Discord não existe no projeto: os ícones saíram para não parecerem botões quebrados.
+        Spacer(Modifier.height(30.dp))
         Box(
             Modifier.fillMaxWidth().height(46.dp).clip(ButtonShape).border(1.dp, Color(0xFF302D40), ButtonShape)
                 .clickable(onClick = onRegister),
