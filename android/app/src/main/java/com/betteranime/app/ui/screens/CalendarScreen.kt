@@ -84,7 +84,7 @@ fun CalendarScreen(onMenu: () -> Unit, onSearch: () -> Unit, onOpenRemote: (Sche
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = 18.dp),
                 pageSpacing = 6.dp,
-                beyondBoundsPageCount = 1,
+                beyondViewportPageCount = 1,
                 verticalAlignment = Alignment.Top
             ) { page ->
                 Column(
