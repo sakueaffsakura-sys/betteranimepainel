@@ -408,7 +408,7 @@ private fun EpisodeVideo(
     var seekFlashKey by remember { mutableIntStateOf(0) }
     val inPip = PlayerPip.inPip
     // Tocando = pode virar janela ao sair do app.
-    LaunchedEffect(playing, locked) { PlayerPip.setEligible(activity, playing) }
+    LaunchedEffect(playing) { PlayerPip.setEligible(activity, playing) }
     DisposableEffect(Unit) { onDispose { PlayerPip.setEligible(activity, false) } }
     LaunchedEffect(inPip) { if (inPip) { controls = false; panel = PlayerPanel.None } }
     var locked by remember { mutableStateOf(PlayerSession.locked) }
