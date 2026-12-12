@@ -40,6 +40,10 @@ object Ads {
     @Volatile private var loading = false
     var bannerUnit by androidx.compose.runtime.mutableStateOf(""); private set
     var sdkReady by androidx.compose.runtime.mutableStateOf(false); private set
+    /** "break" = intervalo com o episódio em card ao lado de um banner grande; "interstitial" = tela cheia. */
+    private var adFormat = "break"
+    /** Segundos do intervalo antes de liberar o episódio. */
+    var breakSeconds = 10; private set
     private var everyEpisodes = 5
     private var helpMoreEvery = 3
     private var appContext: Context? = null
@@ -71,6 +75,8 @@ object Ads {
         init(context)
         everyEpisodes = cfg.adEveryEpisodes.coerceIn(1, 50)
         helpMoreEvery = cfg.helpMoreEvery.coerceIn(1, 50)
+        adFormat = cfg.adFormat
+        breakSeconds = cfg.adBreakSeconds.coerceIn(5, 60)
         if (cfg.unityGameId.isBlank()) return
         if (bannerUnit != cfg.unityBannerUnit) bannerUnit = cfg.unityBannerUnit
         if (cfg.unityAdUnit.isBlank()) return
@@ -120,7 +126,30 @@ object Ads {
     private val effectiveEvery get() = if (AppState.helpMore) helpMoreEvery else everyEpisodes
 
     fun dueBeforeEpisode(): Boolean =
-        appContext != null && !AppState.isVip && placement.isNotBlank() && prefs.getInt("since_ad", 0) >= effectiveEvery
+        appContext != null && !AppState.isVip && (placement.isNotBlank() || useBreak) && prefs.getInt("since_ad", 0) >= effectiveEvery
+
+    /** Usar o intervalo com card + banner (painel em "break", banner configurado e SDK pronto). */
+    val useBreak get() = adFormat == "break" && bannerUnit.isNotBlank() && sdkReady
+
+    // ---------- Intervalo com card + banner ----------
+    // Usa os mesmos eventos do anúncio de tela cheia, para o monitoramento continuar valendo:
+    // início ao aparecer o banner, conclusão ao fim da contagem; app fechado no meio = "abandoned".
+    fun breakStarted() {
+        if (appContext == null) return
+        track("opportunity", "break")
+        prefs.edit().putBoolean("showing", true).putString("showing_placement", "BREAK $bannerUnit").apply()
+        track("show_start", "BREAK")
+    }
+    fun breakCompleted() {
+        if (appContext == null) return
+        prefs.edit().putBoolean("showing", false).putInt("since_ad", 0).apply()
+        track("show_complete", "BREAK"); flush()
+    }
+    /** Saiu do intervalo antes do fim: não conta como visto, o anúncio continua devido. */
+    fun breakLeft() {
+        if (appContext == null) return
+        prefs.edit().putBoolean("showing", false).apply(); flush()
+    }
 
     /**
      * Mostra o anúncio pendente e chama [onDone] ao terminar (concluído, pulado ou falha).

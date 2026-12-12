@@ -35,6 +35,27 @@ import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.ThumbDown
+import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.outlined.Subtitles
+import androidx.compose.material.icons.outlined.AspectRatio
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -115,7 +136,6 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
         if (it.number == episode.number && episode.episodeId != null)
             it.copy(episodeId = episode.episodeId) else it
     }
-    val previous = episodes.lastOrNull { it.number < selectedNumber }
     val next = episodes.firstOrNull { it.number > selectedNumber }
     // Estatística do painel: episódio aberto (anime + episódio).
     LaunchedEffect(ref.path, current.season, current.number) {
@@ -130,6 +150,37 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
         if (showComments) { episodeListState.scrollToItem(0); comments.loadIfNeeded() }
     }
     val playbackRef = ref.copy(imageUrl = detail?.imageUrl?.ifBlank { ref.imageUrl } ?: ref.imageUrl)
+
+    // Intervalo de anúncio (card + banner) antes do próximo episódio, quando devido.
+    var breakTarget by remember { mutableStateOf<Pair<CatalogEpisode, String>?>(null) }
+    // Troca de idioma no meio do episódio: o novo áudio continua do mesmo ponto.
+    var carryPosition by remember { mutableStateOf<Long?>(null) }
+    fun startEpisode(ep: CatalogEpisode, lang: String) { selectedNumber = ep.number; selectedLanguage = lang }
+    fun playEpisode(ep: CatalogEpisode, lang: String) {
+        carryPosition = null
+        if (com.betteranime.app.data.Ads.dueBeforeEpisode()) {
+            if (com.betteranime.app.data.Ads.useBreak) breakTarget = ep to lang
+            else adScope.launch { com.betteranime.app.data.Ads.showBeforeEpisode(activity) { startEpisode(ep, lang) } }
+        } else startEpisode(ep, lang)
+    }
+
+    // Avaliação do episódio (não gostei / gostei / amei) e reporte de problema.
+    val episodeKey = "${ref.path}:${current.season}:${current.number}"
+    var rating by remember(episodeKey) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(episodeKey) { rating = runCatching { com.betteranime.app.data.Cloud.myRating(episodeKey) }.getOrNull() }
+    val rateScope = androidx.compose.runtime.rememberCoroutineScope()
+    fun rate(value: Int) {
+        val old = rating
+        val new = if (old == value) null else value
+        rating = new
+        rateScope.launch {
+            runCatching { com.betteranime.app.data.Cloud.rateEpisode(episodeKey, ref.path, ref.title, new) }.onFailure {
+                rating = old
+                android.widget.Toast.makeText(context, "Não foi possível salvar a avaliação.", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    var reporting by remember { mutableStateOf(false) }
 
     fun toggleFullscreen() {
         activity?.requestedOrientation =
@@ -153,6 +204,10 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
                 WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
             }
             activity?.requestedOrientation = previousOrientation
+            // Brilho ajustado no player vale só dentro dele.
+            PlayerSession.brightness = -1f
+            activity?.window?.let { w -> w.attributes = w.attributes.apply {
+                screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE } }
         }
     }
 
@@ -162,8 +217,10 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
                 ref = playbackRef, episode = current, language = selectedLanguage,
                 landscape = landscape, modifier = modifier,
                 onBack = { if (landscape) toggleFullscreen() else onBack() },
-                onPrev = previous?.let { ep -> { pendingEpisode = ep } },
-                onNext = next?.let { ep -> { pendingEpisode = ep } },
+                onNext = next?.let { ep -> { playEpisode(ep, selectedLanguage) } },
+                episodes = episodes, onPickEpisode = { ep -> playEpisode(ep, selectedLanguage) },
+                onLanguage = { lang, pos -> carryPosition = pos; selectedLanguage = lang },
+                startAt = carryPosition, rating = rating, onRate = ::rate, onReport = { reporting = true },
                 onFullscreen = { toggleFullscreen() },
                 onNearEnd = next?.let { ep -> {
                     prefetchScope.launch {
@@ -174,6 +231,17 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
         }
     }
 
+    breakTarget?.let { (target, lang) ->
+        com.betteranime.app.ui.components.AdBreakScreen(playbackRef, target, lang,
+            onDone = { breakTarget = null; startEpisode(target, lang) },
+            onLeave = { breakTarget = null },
+            onFallback = {
+                breakTarget = null
+                adScope.launch { com.betteranime.app.data.Ads.showBeforeEpisode(activity) { startEpisode(target, lang) } }
+            })
+        return
+    }
+
     // Uma única instância do player permanece na composição ao girar o dispositivo.
     Column(Modifier.fillMaxSize().clipToBounds().background(if (landscape) Color.Black else BAColors.Background)) {
         video(if (landscape) Modifier.fillMaxSize() else Modifier.statusBarsPadding().fillMaxWidth().aspectRatio(16f / 9f))
@@ -181,6 +249,8 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
             Spacer(Modifier.height(18.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF55555C)))
             Spacer(Modifier.height(20.dp))
+            RatingRow(rating, ::rate, onReport = { reporting = true })
+            Spacer(Modifier.height(14.dp))
             DownloadRow(playbackRef, current, selectedLanguage)
             Spacer(Modifier.height(12.dp))
             Box(
@@ -214,6 +284,21 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
             }
         }
     }
+    if (reporting) {
+        ReportDialog(
+            label = "T${current.season}:E${current.number} • ${ref.title}",
+            onDismiss = { reporting = false },
+            onSend = { reason, details ->
+                rateScope.launch {
+                    val msg = runCatching {
+                        com.betteranime.app.data.Cloud.reportEpisode(episodeKey, ref.path, ref.title,
+                            "T${current.season}:E${current.number} ${current.title}".trim(), reason, details)
+                    }.fold({ "Obrigado! O problema foi enviado." }, { it.message?.takeIf { m -> m.length < 90 } ?: "Não foi possível enviar." })
+                    android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                }
+                reporting = false
+            })
+    }
     pendingEpisode?.let { target ->
         val availability by androidx.compose.runtime.produceState(com.betteranime.app.data.PlaybackAvailability(emptyList()), ref.path, target.number, target.season, target.episodeId) {
             value = CatalogPlayback.inspect(context, ref, target.number, target.season, target.episodeId)
@@ -224,11 +309,8 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
             onDismiss = { pendingEpisode = null },
             onConfirm = { selected, _, _ ->
                 pendingEpisode = null
-                val switchTo = { selectedNumber = target.number; selectedLanguage = selected }
                 // A cada N episódios assistidos, o anúncio aparece antes do próximo começar.
-                if (com.betteranime.app.data.Ads.dueBeforeEpisode()) {
-                    adScope.launch { com.betteranime.app.data.Ads.showBeforeEpisode(activity) { switchTo() } }
-                } else switchTo()
+                playEpisode(target, selected)
             },
             languages = observed,
             authorizedLanguages = authorized,
@@ -255,8 +337,11 @@ private fun videoQualities(tracks: Tracks): List<VideoQuality> =
 @Composable
 private fun EpisodeVideo(
     ref: CatalogRef, episode: CatalogEpisode, language: String, landscape: Boolean,
-    modifier: Modifier, onBack: () -> Unit, onPrev: (() -> Unit)?, onNext: (() -> Unit)?,
-    onFullscreen: () -> Unit, onNearEnd: (() -> Unit)? = null
+    modifier: Modifier, onBack: () -> Unit, onNext: (() -> Unit)?,
+    onFullscreen: () -> Unit, onNearEnd: (() -> Unit)? = null,
+    episodes: List<CatalogEpisode> = emptyList(), onPickEpisode: (CatalogEpisode) -> Unit = {},
+    onLanguage: (String, Long) -> Unit = { _, _ -> }, startAt: Long? = null,
+    rating: Int? = null, onRate: (Int) -> Unit = {}, onReport: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val activity = context.findActivity()
@@ -304,6 +389,20 @@ private fun EpisodeVideo(
     var actualHeight by remember(player) { mutableIntStateOf(0) }
     var qualityMenuOpen by remember { mutableStateOf(false) }
     var autoRecoveries by remember(player) { mutableIntStateOf(0) }
+    var panel by remember { mutableStateOf(PlayerPanel.None) }
+    var locked by remember { mutableStateOf(PlayerSession.locked) }
+    var lockHint by remember { mutableIntStateOf(0) }
+    LaunchedEffect(locked) { PlayerSession.locked = locked }
+    // Velocidade escolhida vale para os próximos episódios da sessão.
+    LaunchedEffect(player, PlayerSession.speed) { player?.setPlaybackSpeed(PlayerSession.speed) }
+    // Brilho do player (só enquanto ele está aberto).
+    LaunchedEffect(activity) { if (PlayerSession.brightness >= 0f) applyBrightness(activity, PlayerSession.brightness) }
+    val brightness = if (PlayerSession.brightness >= 0f) PlayerSession.brightness else systemBrightness(activity)
+    // Idiomas que a API confirmou para este episódio.
+    val languages = (availability?.sources?.map { it.language }.orEmpty() + language).distinctBy { it.lowercase() }
+    androidx.activity.compose.BackHandler(enabled = locked || panel != PlayerPanel.None) {
+        if (panel != PlayerPanel.None) panel = PlayerPanel.None else lockHint++
+    }
 
     fun retry() {
         player?.let { AppState.recordPlayback(latestRef, latestEpisode, language, it.currentPosition, it.duration) }
@@ -406,7 +505,7 @@ private fun EpisodeVideo(
             }
             player.addListener(listener)
             lifecycle?.addObserver(observer)
-            val resume = AppState.history.firstOrNull {
+            val resume = startAt ?: AppState.history.firstOrNull {
                 it.ref.path == ref.path && it.episode.number == episode.number && it.episode.season == episode.season && it.language.equals(language, true)
                     && it.positionMs < it.durationMs
             }?.positionMs ?: 0L
@@ -460,8 +559,8 @@ private fun EpisodeVideo(
             }
         }
     }
-    LaunchedEffect(controls, playing, touch, seeking, qualityMenuOpen) {
-        if (controls && playing && !seeking && !qualityMenuOpen) { delay(3500); controls = false }
+    LaunchedEffect(controls, playing, touch, seeking, qualityMenuOpen, panel) {
+        if (controls && playing && !seeking && !qualityMenuOpen && panel == PlayerPanel.None) { delay(3500); controls = false }
     }
     fun seekTo(value: Long) {
         if (duration > 0 && player != null) {
@@ -492,18 +591,25 @@ private fun EpisodeVideo(
         }
         Box(Modifier.fillMaxSize().clickable(
             interactionSource = remember { MutableInteractionSource() }, indication = null
-        ) { controls = !controls; touch++ })
-        if (controls) {
+        ) {
+            when {
+                locked -> lockHint++
+                panel != PlayerPanel.None -> panel = PlayerPanel.None
+                else -> { controls = !controls; touch++ }
+            }
+        })
+        if (controls && !locked && panel == PlayerPanel.None) {
             PlayerControls(
                 modifier = if (landscape) Modifier.fillMaxSize().displayCutoutPadding() else Modifier.fillMaxSize(),
-                title = (if (episode.season > 1) "T${episode.season} " else "") + "Episódio %02d - %s".format(episode.number, ref.title),
+                title = "T${episode.season}:E${episode.number} \"" + episode.title.ifBlank { "Episódio %02d".format(episode.number) } + "\"",
+                subtitle = ref.title,
                 landscape = landscape, playing = playing, position = if (seeking) seekPosition else position,
-                duration = duration, hasMedia = player != null && error == null,
+                duration = duration, hasMedia = player != null && error == null, seeking = seeking,
                 qualities = qualityOptions.map { it.height }, selectedQuality = selectedQuality,
                 actualHeight = actualHeight, qualityMenuOpen = qualityMenuOpen,
                 onQualityMenu = { open -> qualityMenuOpen = open; touch++ },
                 onQualitySelected = ::changeQuality,
-                onBack = onBack, onPrev = onPrev, onNext = onNext,
+                onBack = onBack, onNext = onNext,
                 onReplay = { seekTo(position - 10_000); touch++ },
                 onForward = { seekTo(position + 10_000); touch++ },
                 onTogglePlay = {
@@ -517,8 +623,44 @@ private fun EpisodeVideo(
                 onSeekChange = { seeking = true; seekPosition = it; touch++ },
                 onSeekFinished = { if (seeking) seekTo(seekPosition); seeking = false; touch++ },
                 onZoom = { zoomed = !zoomed; touch++ }, onFullscreen = onFullscreen,
-                onSkipIntro = skipIntro
+                rating = rating, onRate = { onRate(it); touch++ }, onReport = { player?.pause(); onReport() },
+                onLock = { locked = true; controls = false; lockHint++ },
+                brightness = brightness,
+                onBrightness = { PlayerSession.brightness = it; applyBrightness(activity, it); touch++ },
+                speed = PlayerSession.speed,
+                onPanel = { panel = it; touch++ }
             )
+        }
+        // Painéis por cima do vídeo: velocidade, episódios, idioma.
+        when (panel) {
+            PlayerPanel.Speed -> SpeedPanel(PlayerSession.speed, landscape, Modifier.align(Alignment.BottomCenter)) {
+                PlayerSession.speed = it; panel = PlayerPanel.None
+            }
+            PlayerPanel.Episodes -> EpisodesPanel(episodes, episode, ref, landscape, Modifier.align(Alignment.CenterEnd),
+                onClose = { panel = PlayerPanel.None }) { ep -> panel = PlayerPanel.None; if (ep.number != episode.number) onPickEpisode(ep) }
+            PlayerPanel.Language -> LanguagePanel(languages, language, Modifier.align(Alignment.Center),
+                onClose = { panel = PlayerPanel.None }) { lang ->
+                panel = PlayerPanel.None
+                if (!lang.equals(language, true)) onLanguage(lang, player?.currentPosition ?: 0L)
+            }
+            PlayerPanel.None -> Unit
+        }
+        // Tela travada: só o cadeado aparece (por 2,5 s a cada toque) para destravar.
+        if (locked) {
+            var showLock by remember { mutableStateOf(true) }
+            LaunchedEffect(lockHint) { showLock = true; delay(2_500); showLock = false }
+            androidx.compose.animation.AnimatedVisibility(showLock, Modifier.align(Alignment.Center),
+                enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(56.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xCC1A1A22))
+                        .clickable { locked = false; controls = true; touch++ }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.Lock, "Destravar tela", tint = Color.White, modifier = Modifier.size(28.dp))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("Tela travada • toque no cadeado para destravar", color = Color.White, fontSize = 12.sp,
+                        modifier = Modifier.background(Color(0x99000000), RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
+                }
+            }
         }
         // Botão "Pular abertura": aparece sozinho durante a abertura (mesmo com os controles escondidos).
         androidx.compose.animation.AnimatedVisibility(
@@ -568,41 +710,69 @@ private fun EpisodeVideo(
     }
 }
 
+/** Painel aberto por cima do vídeo. */
+private enum class PlayerPanel { None, Speed, Episodes, Language }
+
+/** Preferências do player que valem enquanto o app está aberto (entre episódios). */
+internal object PlayerSession {
+    var speed by mutableFloatStateOf(1f)
+    var brightness by mutableFloatStateOf(-1f)
+    var locked = false
+}
+
+private val PlayerBlue = Color(0xFF2F6BFF)
+private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+
+private fun speedLabel(v: Float) = (if (v % 1f == 0f) "%.0f".format(v) else "%s".format(v.toString().trimEnd('0'))).replace('.', ',') + "x"
+
+private fun applyBrightness(activity: Activity?, value: Float) {
+    activity?.window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = value.coerceIn(0.02f, 1f) } }
+}
+
+private fun systemBrightness(activity: Activity?): Float = runCatching {
+    android.provider.Settings.System.getInt(activity!!.contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS) / 255f
+}.getOrDefault(0.5f).coerceIn(0f, 1f)
+
 @Composable
 private fun PlayerControls(
-    modifier: Modifier, title: String, landscape: Boolean, playing: Boolean, position: Long,
-    duration: Long, hasMedia: Boolean,
+    modifier: Modifier, title: String, subtitle: String, landscape: Boolean, playing: Boolean, position: Long,
+    duration: Long, hasMedia: Boolean, seeking: Boolean,
     qualities: List<Int>, selectedQuality: Int?, actualHeight: Int, qualityMenuOpen: Boolean,
     onQualityMenu: (Boolean) -> Unit, onQualitySelected: (Int?) -> Unit,
-    onBack: () -> Unit,
-    onPrev: (() -> Unit)?, onNext: (() -> Unit)?, onReplay: () -> Unit, onForward: () -> Unit,
+    onBack: () -> Unit, onNext: (() -> Unit)?, onReplay: () -> Unit, onForward: () -> Unit,
     onTogglePlay: () -> Unit, onSeekChange: (Long) -> Unit, onSeekFinished: () -> Unit,
     onZoom: () -> Unit, onFullscreen: () -> Unit,
-    onSkipIntro: (() -> Unit)? = null
+    rating: Int?, onRate: (Int) -> Unit, onReport: () -> Unit, onLock: () -> Unit,
+    brightness: Float, onBrightness: (Float) -> Unit, speed: Float, onPanel: (PlayerPanel) -> Unit
 ) {
-    val k = if (landscape) 1.5f else 1f
+    val k = if (landscape) 1.35f else 1f
     val white = Color.White
-    val inactive = Color(0xFF55555F)
+    val inactive = Color(0xFF6A6A74)
     val mediaColor = if (hasMedia) white else inactive
-    Box(modifier.background(Color(0x73000000))) {
-        Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp),
+    Box(modifier.background(Brush.verticalGradient(listOf(Color(0xB0000000), Color(0x55000000), Color(0x55000000), Color(0xC0000000))))) {
+        // ---------- Topo: voltar + título | avaliar | reportar, qualidade, travar ----------
+        Row(Modifier.align(Alignment.TopStart).fillMaxWidth()
+            .padding(start = 4.dp, end = if (landscape) 18.dp else 6.dp, top = if (landscape) 10.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar", tint = white, modifier = Modifier.size(26.dp))
             }
-            Text(title, color = white, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, color = white, fontSize = if (landscape) 17.sp else 13.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (landscape) Text(subtitle, color = Color(0xFFB9BBC6), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (landscape) {
+                RatingButtons(rating, onRate, size = 44.dp)
+                Spacer(Modifier.weight(0.25f))
+            }
+            IconButton(onClick = onReport, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Outlined.Flag, "Reportar problema", tint = white, modifier = Modifier.size(24.dp))
+            }
             Box {
-                IconButton(
-                    enabled = hasMedia && qualities.isNotEmpty(),
-                    onClick = { onQualityMenu(true) },
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        Icons.Filled.Settings, "Qualidade do vídeo",
-                        tint = if (hasMedia && qualities.isNotEmpty()) white else inactive,
-                        modifier = Modifier.size(23.dp)
-                    )
+                IconButton(enabled = hasMedia && qualities.isNotEmpty(), onClick = { onQualityMenu(true) }, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Outlined.Settings, "Qualidade do vídeo",
+                        tint = if (hasMedia && qualities.isNotEmpty()) white else inactive, modifier = Modifier.size(23.dp))
                 }
                 DropdownMenu(expanded = qualityMenuOpen, onDismissRequest = { onQualityMenu(false) }) {
                     Text("Qualidade", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -610,71 +780,283 @@ private fun PlayerControls(
                     DropdownMenuItem(
                         text = { Text(if (selectedQuality == null && actualHeight > 0) "Auto (${actualHeight}p)" else "Auto") },
                         trailingIcon = { if (selectedQuality == null) Icon(Icons.Filled.Check, "Selecionado") },
-                        onClick = { onQualitySelected(null) }
-                    )
+                        onClick = { onQualitySelected(null) })
                     qualities.forEach { height ->
-                        DropdownMenuItem(
-                            text = { Text("${height}p") },
+                        DropdownMenuItem(text = { Text("${height}p") },
                             trailingIcon = { if (selectedQuality == height) Icon(Icons.Filled.Check, "Selecionado") },
-                            onClick = { onQualitySelected(height) }
-                        )
+                            onClick = { onQualitySelected(height) })
                     }
                 }
             }
-            // Transmissão ainda sem integração (ícone inativo). ">> INTRO" ativa quando o episódio tem marcador de abertura.
-            Icon(Icons.Filled.Cast, "Transmitir (indisponível)", tint = inactive, modifier = Modifier.size(26.dp))
-            Spacer(Modifier.width(10.dp))
-            val introColor = if (onSkipIntro != null) white else inactive
-            Box(Modifier.border(BorderStroke(1.dp, introColor))
-                .then(if (onSkipIntro != null) Modifier.clickable(onClick = onSkipIntro) else Modifier)
-                .padding(horizontal = 7.dp, vertical = 6.dp)) {
-                Text(">> INTRO", color = introColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            IconButton(onClick = onLock, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Outlined.LockOpen, "Travar tela", tint = white, modifier = Modifier.size(23.dp))
             }
         }
-        if (onPrev != null) {
-            IconButton(onClick = onPrev, modifier = Modifier.align(Alignment.CenterStart)
-                .padding(start = if (landscape) 30.dp else 4.dp).size(50.dp)) {
-                Icon(Icons.Filled.SkipPrevious, "Anterior", tint = white, modifier = Modifier.size((32 * k).dp))
-            }
-        }
-        if (onNext != null) {
-            IconButton(onClick = onNext, modifier = Modifier.align(Alignment.CenterEnd)
-                .padding(end = if (landscape) 30.dp else 4.dp).size(50.dp)) {
-                Icon(Icons.Filled.SkipNext, "Próximo", tint = white, modifier = Modifier.size((32 * k).dp))
-            }
-        }
+
+        // ---------- Brilho (esquerda) ----------
+        BrightnessBar(brightness, onBrightness, height = if (landscape) 120.dp else 70.dp,
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = if (landscape) 26.dp else 6.dp, top = if (landscape) 0.dp else 14.dp))
+
+        // ---------- Centro: -10 | play | +10 ----------
         Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy((if (landscape) 40 else 16).dp)) {
-            IconButton(onClick = onReplay, enabled = hasMedia && duration > 0, modifier = Modifier.size((45 * k).dp)) {
-                Icon(Icons.Filled.Replay10, "-10s", tint = mediaColor, modifier = Modifier.size((30 * k).dp))
+            horizontalArrangement = Arrangement.spacedBy((if (landscape) 96 else 30).dp)) {
+            IconButton(onClick = onReplay, enabled = hasMedia && duration > 0, modifier = Modifier.size((44 * k).dp)) {
+                Icon(Icons.Filled.Replay10, "Voltar 10 segundos", tint = mediaColor, modifier = Modifier.size((32 * k).dp))
             }
-            IconButton(onClick = onTogglePlay, enabled = hasMedia, modifier = Modifier.size((58 * k).dp)) {
+            IconButton(onClick = onTogglePlay, enabled = hasMedia, modifier = Modifier.size((60 * k).dp)) {
                 Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    if (playing) "Pausar" else "Reproduzir", tint = mediaColor, modifier = Modifier.size((58 * k).dp))
+                    if (playing) "Pausar" else "Reproduzir", tint = mediaColor, modifier = Modifier.size((56 * k).dp))
             }
-            IconButton(onClick = onForward, enabled = hasMedia && duration > 0, modifier = Modifier.size((45 * k).dp)) {
-                Icon(Icons.Filled.Forward10, "+10s", tint = mediaColor, modifier = Modifier.size((30 * k).dp))
+            IconButton(onClick = onForward, enabled = hasMedia && duration > 0, modifier = Modifier.size((44 * k).dp)) {
+                Icon(Icons.Filled.Forward10, "Avançar 10 segundos", tint = mediaColor, modifier = Modifier.size((32 * k).dp))
             }
         }
-        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 9.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(if (duration > 0) fmtShort(position) else "--:--", color = white, fontSize = 13.sp)
-            Slider(value = position.coerceIn(0L, duration.coerceAtLeast(1)).toFloat(),
-                onValueChange = { onSeekChange(it.toLong()) }, onValueChangeFinished = onSeekFinished,
-                enabled = hasMedia && duration > 0, valueRange = 0f..duration.coerceAtLeast(1).toFloat(),
-                colors = SliderDefaults.colors(thumbColor = Color(0xFF1E3AA8),
-                    activeTrackColor = Color(0xFF1E3AA8), inactiveTrackColor = Color.White),
-                modifier = Modifier.weight(1f).padding(horizontal = 7.dp))
-            Text(if (duration > 0) fmtShort(duration) else "--:--", color = white, fontSize = 13.sp)
-            IconButton(onClick = onZoom, enabled = hasMedia, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.Filled.CloseFullscreen, "Ajustar", tint = mediaColor, modifier = Modifier.size(23.dp))
+
+        // ---------- Base: barra azul + tempo restante; ações ----------
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            .padding(start = if (landscape) 22.dp else 8.dp, end = if (landscape) 22.dp else 4.dp, bottom = if (landscape) 8.dp else 0.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Slider(value = position.coerceIn(0L, duration.coerceAtLeast(1)).toFloat(),
+                    onValueChange = { onSeekChange(it.toLong()) }, onValueChangeFinished = onSeekFinished,
+                    enabled = hasMedia && duration > 0, valueRange = 0f..duration.coerceAtLeast(1).toFloat(),
+                    colors = SliderDefaults.colors(thumbColor = PlayerBlue, activeTrackColor = PlayerBlue,
+                        inactiveTrackColor = Color(0x66FFFFFF), disabledThumbColor = inactive, disabledInactiveTrackColor = Color(0x33FFFFFF)),
+                    modifier = Modifier.weight(1f).height(if (landscape) 36.dp else 30.dp))
+                Spacer(Modifier.width(10.dp))
+                // Tempo restante (ao arrastar, mostra o ponto escolhido).
+                Text(when {
+                    duration <= 0 -> "--:--"
+                    seeking -> fmtShort(position)
+                    else -> fmtShort(duration - position)
+                }, color = white, fontSize = if (landscape) 15.sp else 12.sp)
+                if (!landscape) {
+                    IconButton(onClick = onFullscreen, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Filled.Fullscreen, "Tela cheia", tint = white, modifier = Modifier.size(25.dp))
+                    }
+                }
             }
-            IconButton(onClick = onFullscreen, modifier = Modifier.size(30.dp)) {
-                Icon(if (landscape) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
-                    "Tela cheia", tint = white, modifier = Modifier.size(25.dp))
+            Row(Modifier.fillMaxWidth().padding(bottom = if (landscape) 2.dp else 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                PlayerAction(Icons.Outlined.Speed, "Velocidade (${speedLabel(speed)})", if (landscape) null else speedLabel(speed), landscape) { onPanel(PlayerPanel.Speed) }
+                PlayerAction(Icons.Outlined.VideoLibrary, "Episódios", null, landscape) { onPanel(PlayerPanel.Episodes) }
+                PlayerAction(Icons.Outlined.Subtitles, "Idioma e legendas", null, landscape) { onPanel(PlayerPanel.Language) }
+                PlayerAction(Icons.Outlined.AspectRatio, "Ajustar tela", null, landscape, enabled = hasMedia) { onZoom() }
+                PlayerAction(Icons.Filled.SkipNext, "Próx. ep.", null, landscape, enabled = onNext != null) { onNext?.invoke() }
             }
         }
     }
+}
+
+/** Botão da barra de baixo: ícone + texto (paisagem) ou só ícone (retrato). */
+@Composable
+private fun PlayerAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, shortLabel: String?,
+                         landscape: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    val tint = if (enabled) Color.White else Color(0xFF6A6A74)
+    Row(Modifier.clip(RoundedCornerShape(6.dp)).clickable(enabled = enabled, onClick = onClick)
+        .padding(horizontal = if (landscape) 10.dp else 8.dp, vertical = if (landscape) 8.dp else 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, label, tint = tint, modifier = Modifier.size(if (landscape) 22.dp else 20.dp))
+        if (landscape) { Spacer(Modifier.width(8.dp)); Text(label, color = tint, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+        else if (shortLabel != null) { Spacer(Modifier.width(4.dp)); Text(shortLabel, color = tint, fontSize = 12.sp) }
+    }
+}
+
+/** Não gostei / Gostei / Amei. Tocar de novo na mesma opção tira a avaliação. */
+@Composable
+private fun RatingButtons(rating: Int?, onRate: (Int) -> Unit, size: androidx.compose.ui.unit.Dp) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        listOf(
+            Triple(-1, if (rating == -1) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown, "Não gostei"),
+            Triple(1, if (rating == 1) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp, "Gostei"),
+            Triple(2, if (rating == 2) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, "Amei")
+        ).forEach { (value, icon, label) ->
+            val on = rating == value
+            Box(Modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape)
+                .background(if (on) PlayerBlue else Color(0x8C3A3A42)).clickable { onRate(value) },
+                contentAlignment = Alignment.Center) {
+                Icon(icon, label, tint = Color.White, modifier = Modifier.size(size * 0.48f))
+            }
+        }
+    }
+}
+
+/** Linha abaixo do vídeo (retrato): avaliar e reportar. */
+@Composable
+private fun RatingRow(rating: Int?, onRate: (Int) -> Unit, onReport: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        RatingButtons(rating, onRate, size = 38.dp)
+        Spacer(Modifier.width(10.dp))
+        Text(when (rating) { -1 -> "Não gostei"; 1 -> "Gostei"; 2 -> "Amei!"; else -> "Avalie o episódio" },
+            color = Color(0xFFB9BBC6), fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Row(Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onReport).padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Flag, null, tint = Color(0xFFB9BBC6), modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Reportar", color = Color(0xFFB9BBC6), fontSize = 13.sp)
+        }
+    }
+}
+
+/** Barra vertical de brilho: arraste para cima/baixo ou toque num ponto. */
+@Composable
+private fun BrightnessBar(value: Float, onChange: (Float) -> Unit, height: androidx.compose.ui.unit.Dp, modifier: Modifier) {
+    val latest by rememberUpdatedState(value)
+    val change by rememberUpdatedState(onChange)
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(Icons.Outlined.LightMode, "Brilho", tint = Color.White, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.width(36.dp).height(height)
+            .pointerInput(Unit) {
+                detectVerticalDragGestures { c, drag -> c.consume(); change((latest - drag / size.height).coerceIn(0f, 1f)) }
+            }
+            .pointerInput(Unit) { detectTapGestures { o -> change((1f - o.y / size.height).coerceIn(0f, 1f)) } },
+            contentAlignment = Alignment.Center) {
+            Box(Modifier.width(4.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(Color(0x55FFFFFF))) {
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(value.coerceIn(0f, 1f)).background(Color.White))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PanelSurface(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xF0121219))
+        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
+        .padding(14.dp), content = content)
+}
+
+@Composable
+private fun PanelHeader(title: String, onClose: (() -> Unit)?) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        if (onClose != null) IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
+            Icon(Icons.Filled.Close, "Fechar", tint = Color.White, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun SpeedPanel(current: Float, landscape: Boolean, modifier: Modifier, onPick: (Float) -> Unit) {
+    PanelSurface(modifier.padding(bottom = if (landscape) 24.dp else 6.dp).widthIn(max = 560.dp)) {
+        PanelHeader("Velocidade", null)
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(if (landscape) 10.dp else 4.dp)) {
+            SPEEDS.forEach { v ->
+                val on = v == current
+                Column(Modifier.clip(RoundedCornerShape(8.dp)).clickable { onPick(v) }
+                    .padding(horizontal = if (landscape) 12.dp else 6.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(12.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(if (on) PlayerBlue else Color(0x55FFFFFF)))
+                    Spacer(Modifier.height(6.dp))
+                    Text(if (v == 1f) "1x (Normal)" else speedLabel(v), color = if (on) Color.White else Color(0xFFB9BBC6),
+                        fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EpisodesPanel(episodes: List<CatalogEpisode>, current: CatalogEpisode, ref: CatalogRef, landscape: Boolean,
+                          modifier: Modifier, onClose: () -> Unit, onPick: (CatalogEpisode) -> Unit) {
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = episodes.indexOfFirst { it.number == current.number }.coerceAtLeast(0))
+    PanelSurface(modifier.fillMaxHeight().then(if (landscape) Modifier.width(360.dp).padding(vertical = 12.dp, horizontal = 12.dp)
+        else Modifier.fillMaxWidth().padding(4.dp))) {
+        PanelHeader("Episódios • Temporada ${current.season}", onClose)
+        Spacer(Modifier.height(6.dp))
+        LazyColumn(state = state, modifier = Modifier.fillMaxWidth().weight(1f)) {
+            items(episodes, key = { it.number }) { ep ->
+                val on = ep.number == current.number
+                val seen = AppState.isWatched(ref, ep.number, ep.season)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                    .background(if (on) Color(0x402F6BFF) else Color.Transparent)
+                    .clickable { onPick(ep) }.padding(horizontal = 10.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("%02d".format(ep.number), color = if (on) PlayerBlue else Color(0xFF9A9CA8), fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold, modifier = Modifier.width(36.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Episódio %02d".format(ep.number), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        if (ep.title.isNotBlank()) Text(ep.title, color = Color(0xFF9A9CA8), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (on) Icon(Icons.Filled.PlayArrow, "Tocando", tint = PlayerBlue, modifier = Modifier.size(20.dp))
+                    else if (seen) Icon(Icons.Filled.Check, "Assistido", tint = Color(0xFF6FCF7F), modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanguagePanel(languages: List<String>, current: String, modifier: Modifier, onClose: () -> Unit, onPick: (String) -> Unit) {
+    PanelSurface(modifier.widthIn(min = 260.dp, max = 380.dp)) {
+        PanelHeader("Idioma e legendas", onClose)
+        Spacer(Modifier.height(6.dp))
+        Text("ÁUDIO", color = Color(0xFF9A9CA8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        languages.forEach { lang ->
+            val on = lang.equals(current, true)
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { onPick(lang) }.padding(vertical = 10.dp, horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(18.dp).border(2.dp, if (on) PlayerBlue else Color(0x88FFFFFF), androidx.compose.foundation.shape.CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    if (on) Box(Modifier.size(9.dp).clip(androidx.compose.foundation.shape.CircleShape).background(PlayerBlue))
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(lang, color = Color.White, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text("Legendas: o modo Legendado já traz a legenda em português no vídeo.", color = Color(0xFF9A9CA8), fontSize = 12.sp)
+    }
+}
+
+private val REPORT_REASONS = listOf(
+    "nao_carrega" to "O vídeo não carrega",
+    "travando" to "Fica travando",
+    "audio_legenda" to "Áudio ou legenda com problema",
+    "episodio_errado" to "Episódio errado",
+    "qualidade" to "Qualidade ruim",
+    "outro" to "Outro problema"
+)
+
+/** Reportar problema do episódio (vai para o painel, aba Reportes). */
+@Composable
+private fun ReportDialog(label: String, onDismiss: () -> Unit, onSend: (reason: String, details: String) -> Unit) {
+    var reason by remember { mutableStateOf<String?>(null) }
+    var details by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF1A1A22),
+        title = { Column {
+            Text("Reportar problema", color = Color.White, fontWeight = FontWeight.Bold)
+            Text(label, color = Color(0xFF9A9CA8), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } },
+        text = {
+            Column {
+                REPORT_REASONS.forEach { (code, text) ->
+                    val on = reason == code
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { reason = code }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = on, onClick = { reason = code },
+                            colors = RadioButtonDefaults.colors(selectedColor = PlayerBlue, unselectedColor = Color(0x88FFFFFF)))
+                        Text(text, color = Color.White, fontSize = 14.sp)
+                    }
+                }
+                OutlinedTextField(value = details, onValueChange = { details = it.take(500) },
+                    placeholder = { Text("Detalhes (opcional)") }, maxLines = 3,
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                        focusedBorderColor = PlayerBlue, cursorColor = Color.White),
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = reason != null, onClick = { reason?.let { onSend(it, details) } }) {
+                Text("Enviar", color = if (reason != null) Color(0xFF8FB0FF) else Color(0xFF5A5A66), fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar", color = Color(0xFFB9BBC6)) } }
+    )
 }
 
 

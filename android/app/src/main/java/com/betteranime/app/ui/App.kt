@@ -76,9 +76,13 @@ private fun BetterAnimeContent(nav: AppNavigator) {
         BackHandler(enabled = nav.canGoBack) { nav.back(route) }
         // A cada N episódios assistidos, o anúncio aparece antes do próximo episódio começar.
         var adDone by remember(route) { mutableStateOf(!com.betteranime.app.data.Ads.dueBeforeEpisode()) }
-        LaunchedEffect(route) { if (!adDone) com.betteranime.app.data.Ads.showBeforeEpisode(activity) { adDone = true } }
+        // Intervalo com card + banner (padrão); sem banner disponível, anúncio de tela cheia.
+        var fullscreenAd by remember(route) { mutableStateOf(!com.betteranime.app.data.Ads.useBreak) }
+        LaunchedEffect(route, fullscreenAd) { if (!adDone && fullscreenAd) com.betteranime.app.data.Ads.showBeforeEpisode(activity) { adDone = true } }
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
             if (adDone) key(route) { CatalogPlayerScreen(route.ref, route.episode, route.language, onBack = { nav.back(route) }) }
+            else if (!fullscreenAd) com.betteranime.app.ui.components.AdBreakScreen(route.ref, route.episode, route.language,
+                onDone = { adDone = true }, onLeave = { nav.back(route) }, onFallback = { fullscreenAd = true })
             else androidx.compose.material3.CircularProgressIndicator(Modifier.align(androidx.compose.ui.Alignment.Center), color = androidx.compose.ui.graphics.Color.White)
         }
         return

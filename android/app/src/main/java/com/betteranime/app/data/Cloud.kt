@@ -25,7 +25,9 @@ object Cloud {
         val bgImageUrl: String = "", val bgDim: Int = 35, val stripeColor: String = "", val logoUrl: String = "",
         val unityBannerUnit: String = "", val adEveryEpisodes: Int = 5,
         val links: Map<String, String> = emptyMap(), val helpMoreEvery: Int = 3,
-        val seasonalTheme: String = "none", val snowAmount: Int = 40
+        val seasonalTheme: String = "none", val snowAmount: Int = 40,
+        /** "break": episódio em card ao lado de um banner grande; "interstitial": anúncio de tela cheia. */
+        val adFormat: String = "break", val adBreakSeconds: Int = 10
     )
     open class CloudError(msg: String, val status: Int = 0) : Exception(msg)
     /** Sessão realmente inválida (conta apagada, refresh recusado). Só isso encerra o login. */
@@ -137,7 +139,8 @@ object Cloud {
             listOf("discord", "facebook", "instagram", "twitter", "site").associateWith { k ->
                 o.optString("link_$k").trim().takeIf { it.startsWith("https://") }.orEmpty()
             }, o.optInt("help_more_every", 3),
-            o.optString("seasonal_theme", "none"), o.optInt("snow_amount", 40))
+            o.optString("seasonal_theme", "none"), o.optInt("snow_amount", 40),
+            o.optString("ad_format", "break").ifBlank { "break" }, o.optInt("ad_break_seconds", 10))
     }
 
     /** Troca a senha: confirma a senha atual entrando de novo e então grava a nova. */
@@ -265,6 +268,47 @@ object Cloud {
 
     suspend fun deleteComment(id: Long) = withContext(Dispatchers.IO) {
         ensureToken(); http("DELETE", "/rest/v1/episode_comments?id=eq.$id"); Unit
+    }
+
+    // ---------- Avaliação e reporte do episódio ----------
+    /** Nota da conta para o episódio: -1 não gostei, 1 gostei, 2 amei; null = sem nota. */
+    suspend fun myRating(episodeKey: String): Int? = withContext(Dispatchers.IO) {
+        ensureToken()
+        val key = java.net.URLEncoder.encode(episodeKey, "UTF-8")
+        val arr = JSONArray(http("GET", "/rest/v1/episode_ratings?select=rating&episode_key=eq.$key&user_id=eq.$userId"))
+        if (arr.length() == 0) null else arr.getJSONObject(0).optInt("rating")
+    }
+
+    /** Grava (ou apaga, com null) a nota da conta para o episódio. */
+    suspend fun rateEpisode(episodeKey: String, animePath: String, animeTitle: String, rating: Int?) = withContext(Dispatchers.IO) {
+        ensureToken()
+        if (rating == null) {
+            val key = java.net.URLEncoder.encode(episodeKey, "UTF-8")
+            http("DELETE", "/rest/v1/episode_ratings?episode_key=eq.$key&user_id=eq.$userId")
+        } else {
+            val c = URL("$URL_BASE/rest/v1/episode_ratings?on_conflict=user_id,episode_key").openConnection() as HttpURLConnection
+            c.requestMethod = "POST"; c.connectTimeout = 12_000; c.readTimeout = 15_000
+            c.setRequestProperty("apikey", KEY); c.setRequestProperty("Authorization", "Bearer $access")
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal")
+            c.doOutput = true
+            c.outputStream.use { it.write(JSONObject().put("user_id", userId).put("episode_key", episodeKey).put("anime_path", animePath.take(120))
+                .put("anime_title", animeTitle.take(160)).put("rating", rating).toString().toByteArray()) }
+            val code = c.responseCode
+            (if (code in 200..299) c.inputStream else c.errorStream)?.close()
+            if (code !in 200..299) throw CloudError("Não foi possível salvar a avaliação.", code)
+        }
+        Unit
+    }
+
+    /** Reporta um problema do episódio para o painel. */
+    suspend fun reportEpisode(episodeKey: String, animePath: String, animeTitle: String, episodeLabel: String,
+                              reason: String, details: String) = withContext(Dispatchers.IO) {
+        ensureToken()
+        http("POST", "/rest/v1/episode_reports", JSONObject().put("episode_key", episodeKey).put("anime_path", animePath.take(120))
+            .put("anime_title", animeTitle.take(160)).put("episode_label", episodeLabel.take(160)).put("reason", reason)
+            .put("details", details.trim().take(500)).put("app_version", com.betteranime.app.BuildConfig.VERSION_CODE).toString())
+        Unit
     }
 
     /** Envia eventos de anúncio em lote (JSON array). Retorna true se o servidor aceitou. */
