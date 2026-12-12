@@ -31,6 +31,7 @@ class NotifyWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val ctx = applicationContext
         Cloud.init(ctx)
         if (!Cloud.hasSession) return Result.success()
+        runCatching { checkFavoriteReleases(ctx) }
         val uid = Cloud.userId ?: return Result.success()
         val prefs = ctx.getSharedPreferences("cloud_notices", Context.MODE_PRIVATE)
         val pushedKey = "pushed_$uid"
@@ -43,6 +44,44 @@ class NotifyWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         prefs.edit().putLong(pushedKey, list.maxOf { it.id }).apply()
         return Result.success()
     }
+
+    /**
+     * Episódio novo de anime favorito: compara os lançamentos da página inicial com os favoritos
+     * (pelo nome). Cada episódio avisa uma vez só. Na primeira vez só memoriza o que já saiu.
+     */
+    private suspend fun checkFavoriteReleases(ctx: Context) {
+        val settings = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        if (!settings.getBoolean("notify_fav_releases", true)) return
+        val favs = runCatching {
+            org.json.JSONArray(ctx.getSharedPreferences("catalog_profile_v24", Context.MODE_PRIVATE).getString("favorites", "[]"))
+        }.getOrNull() ?: return
+        val favTitles = (0 until favs.length()).mapNotNull { favs.optJSONObject(it)?.optString("title")?.let(::norm) }
+            .filter { it.length >= 2 }.toSet()
+        if (favTitles.isEmpty()) return
+        val home = HomeApiSource.load(ctx, HomeCatalog.approvedRoutes(ctx)) ?: return
+        val releases = org.json.JSONArray(home.optString("releases", "[]"))
+        val store = ctx.getSharedPreferences("cloud_notices", Context.MODE_PRIVATE)
+        val firstRun = !store.contains("fav_seen")
+        val seen = store.getStringSet("fav_seen", emptySet()).orEmpty().toMutableSet()
+        val fresh = mutableListOf<Triple<String, Int, Int>>()
+        for (i in 0 until releases.length()) {
+            val r = releases.optJSONObject(i) ?: continue
+            val title = r.optString("title"); val season = r.optInt("season"); val ep = r.optInt("episode")
+            val key = "${norm(title)}|$season|$ep"
+            if (key in seen) continue
+            seen += key
+            if (norm(title) in favTitles || favTitles.any { f -> norm(title).startsWith(f) }) fresh += Triple(title, season, ep)
+        }
+        store.edit().putStringSet("fav_seen", seen.toList().takeLast(400).toSet()).apply()
+        if (firstRun) return
+        fresh.take(5).forEach { (title, season, ep) ->
+            showRaw(ctx, ("fav$title$season$ep").hashCode(), "Episódio novo: $title",
+                "Saiu o episódio $ep" + (if (season > 1) " da temporada $season" else "") + ". Toque para assistir.")
+        }
+    }
+
+    private fun norm(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "").replace(Regex("[^a-z0-9]+"), " ").trim()
 
     companion object {
         private const val CHANNEL = "avisos"
@@ -57,7 +96,10 @@ class NotifyWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
         fun cancel(context: Context) = WorkManager.getInstance(context).cancelUniqueWork(WORK)
 
-        private fun show(ctx: Context, n: Cloud.Notice) {
+        private fun show(ctx: Context, n: Cloud.Notice) =
+            showRaw(ctx, n.id.toInt(), if (n.kind == "vip") "👑 ${n.about}" else n.about, n.message)
+
+        fun showRaw(ctx: Context, id: Int, title: String, message: String) {
             if (Build.VERSION.SDK_INT >= 33 &&
                 ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
             val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -66,15 +108,14 @@ class NotifyWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             val open = PendingIntent.getActivity(ctx, 0,
                 Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            val title = if (n.kind == "vip") "👑 ${n.about}" else n.about
             val notif = NotificationCompat.Builder(ctx, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_ba)
                 .setContentTitle(title)
-                .setContentText(n.message)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(n.message))
+                .setContentText(message)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(message))
                 .setContentIntent(open).setAutoCancel(true)
                 .build()
-            runCatching { NotificationManagerCompat.from(ctx).notify(n.id.toInt(), notif) }
+            runCatching { NotificationManagerCompat.from(ctx).notify(id, notif) }
         }
     }
 }

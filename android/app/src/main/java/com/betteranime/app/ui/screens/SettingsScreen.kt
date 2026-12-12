@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -50,6 +51,7 @@ fun SettingsScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
     val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
     var folder by remember { mutableStateOf(prefs.getString("download_dir", null)?.let(Uri::parse)) }
     var syncing by remember { mutableStateOf(false) }
+    var notifyFav by remember { mutableStateOf(prefs.getBoolean("notify_fav_releases", true)) }
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
 
     // Escolha de pasta pelo seletor do Android; a permissão fica guardada para uso futuro.
@@ -93,6 +95,13 @@ fun SettingsScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                             toast(if (ok) "Favoritos sincronizados com a conta" else "Sem conexão. Tente de novo.")
                         }
                     }
+                    Spacer(Modifier.height(10.dp))
+                    SettingsItem(Icons.Filled.NotificationsActive, "Avisar episódios novos",
+                        "Notifica quando sair episódio novo de um anime favorito, mesmo com o app fechado.",
+                        trailing = {
+                            androidx.compose.material3.Switch(notifyFav, { v -> notifyFav = v; prefs.edit().putBoolean("notify_fav_releases", v).apply() },
+                                colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = BAColors.Underline))
+                        }) { notifyFav = !notifyFav; prefs.edit().putBoolean("notify_fav_releases", notifyFav).apply() }
                 }
                 Spacer(Modifier.height(24.dp))
             }
