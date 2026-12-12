@@ -17,6 +17,7 @@ sealed interface Route {
     data object Search : Route
     data object Account : Route
     data object Settings : Route
+    data object Downloads : Route
     data class OnlineDetail(val hero: CatalogRef) : Route
     data class CatalogPlayer(val ref: CatalogRef, val episode: CatalogEpisode, val language: String) : Route
 }

@@ -39,6 +39,7 @@ import java.util.concurrent.TimeUnit
  */
 @OptIn(UnstableApi::class)
 object PlayerFactory {
+    fun httpClient(): OkHttpClient = client
     private val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .connectionPool(ConnectionPool(6, 5, TimeUnit.MINUTES))
@@ -61,10 +62,15 @@ object PlayerFactory {
         val app = context.applicationContext
         val http = OkHttpDataSource.Factory(client).setUserAgent("BetterAnime/53 (Android)")
         val upstream = DefaultDataSource.Factory(app, http)
-        val cached = CacheDataSource.Factory()
+        val streaming = CacheDataSource.Factory()
             .setCache(cache(app))
             .setUpstreamDataSourceFactory(upstream)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        // Episódio baixado: lido do armazenamento do app (sem internet); o que faltar vem do streaming.
+        val cached = CacheDataSource.Factory()
+            .setCache(Downloads.cache(app))
+            .setUpstreamDataSourceFactory(streaming)
+            .setCacheWriteDataSinkFactory(null)
         val hls = HlsMediaSource.Factory(cached).setAllowChunklessPreparation(true)
         val other = DefaultMediaSourceFactory(cached)
         val sources = object : MediaSource.Factory by other {

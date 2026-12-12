@@ -45,26 +45,15 @@ private val ItemTitle = Color(0xFF26262A)
 private val ItemText = Color(0xFF55555B)
 
 @Composable
-fun SettingsScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
+fun SettingsScreen(onMenu: () -> Unit, onSearch: () -> Unit, onDownloads: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
-    var folder by remember { mutableStateOf(prefs.getString("download_dir", null)?.let(Uri::parse)) }
     var syncing by remember { mutableStateOf(false) }
     var notifyFav by remember { mutableStateOf(prefs.getBoolean("notify_fav_releases", true)) }
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
 
-    // Escolha de pasta pelo seletor do Android; a permissão fica guardada para uso futuro.
-    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        runCatching {
-            context.contentResolver.takePersistableUriPermission(uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        }
-        prefs.edit().putString("download_dir", uri.toString()).apply()
-        folder = uri
-        toast("Pasta de downloads definida")
-    }
+    LaunchedEffect(Unit) { com.betteranime.app.data.Downloads.manager(context.applicationContext) }
 
     StripedScreen {
         Column(Modifier.fillMaxSize()) {
@@ -75,9 +64,10 @@ fun SettingsScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
             ) {
                 Spacer(Modifier.height(14.dp))
                 SettingsCard("DOWNLOADS") {
-                    SettingsItem(Icons.Filled.Folder, "Diretório padrão",
-                        folder?.let { "Pasta: " + folderName(it) }) {
-                        pickFolder.launch(folder)
+                    // Os episódios ficam no armazenamento privado do app (protegidos), por isso não há pasta para escolher.
+                    SettingsItem(Icons.Filled.Folder, "Episódios baixados",
+                        "${com.betteranime.app.data.Downloads.items.count { it.done }} episódio(s) • ${formatBytes(com.betteranime.app.data.Downloads.usedBytes())}. Toque para ver e apagar.") {
+                        onDownloads()
                     }
                 }
                 Spacer(Modifier.height(19.dp))
@@ -151,6 +141,3 @@ private fun SettingsItem(
     }
 }
 
-/** Nome legível da pasta escolhida (ex.: "Download/BetterAnime"). */
-private fun folderName(uri: Uri): String =
-    Uri.decode(uri.lastPathSegment.orEmpty()).substringAfter(':').ifBlank { "Armazenamento interno" }

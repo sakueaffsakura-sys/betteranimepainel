@@ -17,7 +17,7 @@ for f in kotlin:
     for kind, name in re.findall(r"(?<!android\.)\bR\.(drawable|raw|mipmap)\.(\w+)", f.read_text()):
         assert name in resources.get(kind, set()), (f, kind, name)
 manifest = ET.parse(src / "AndroidManifest.xml")
-assert [e.get("{http://schemas.android.com/apk/res/android}name") for e in manifest.findall("uses-permission")] == ["android.permission.INTERNET", "android.permission.POST_NOTIFICATIONS"]
+assert [e.get("{http://schemas.android.com/apk/res/android}name") for e in manifest.findall("uses-permission")] == ["android.permission.INTERNET", "android.permission.POST_NOTIFICATIONS", "android.permission.FOREGROUND_SERVICE", "android.permission.FOREGROUND_SERVICE_DATA_SYNC"]
 assert manifest.find("application").get("{http://schemas.android.com/apk/res/android}usesCleartextTraffic") == "false"
 
 raw = src / "res/raw"

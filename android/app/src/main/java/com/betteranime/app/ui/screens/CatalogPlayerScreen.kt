@@ -175,7 +175,9 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
         if (!landscape) {
             Spacer(Modifier.height(18.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF55555C)))
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(20.dp))
+            DownloadRow(playbackRef, current, selectedLanguage)
+            Spacer(Modifier.height(12.dp))
             Box(
                 Modifier.padding(horizontal = 9.5.dp).fillMaxWidth().height(30.dp)
                     .background(BAColors.AccentDark, RoundedCornerShape(3.dp))
@@ -262,9 +264,11 @@ private fun EpisodeVideo(
             value = generation to availability
         }
     }
-    val loading = result.first != attempt
-    val availability = result.second.takeIf { !loading }
-    val asset = availability?.sources?.firstOrNull { it.language.equals(language, true) }
+    // Episódio baixado neste idioma: toca do aparelho, sem esperar a internet.
+    val offline = com.betteranime.app.data.Downloads.offlineMedia(ref.path, episode.season, episode.number, language)
+    val loading = offline == null && result.first != attempt
+    val availability = result.second.takeIf { result.first == attempt }
+    val asset = offline ?: availability?.sources?.firstOrNull { it.language.equals(language, true) }
     val unavailableReason = when (availability?.issue) {
         PlaybackIssue.CATALOG_UNAVAILABLE -> "Catálogo indisponível ou não verificado."
         PlaybackIssue.EPISODE_NOT_FOUND -> "Episódio não encontrado na temporada."
@@ -665,5 +669,48 @@ private fun PlayerControls(
                     "Tela cheia", tint = white, modifier = Modifier.size(25.dp))
             }
         }
+    }
+}
+
+
+/** Botão de download do episódio (idioma escolhido) com progresso, e apagar quando já baixado. */
+@Composable
+private fun DownloadRow(ref: CatalogRef, ep: CatalogEpisode, language: String) {
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val item = com.betteranime.app.data.Downloads.find(ref.path, ep.season, ep.number, language)
+    var preparing by remember(ref.path, ep.season, ep.number, language) { mutableStateOf(false) }
+    val label = when {
+        item?.done == true -> "Baixado ✓  ·  toque para apagar"
+        item?.failed == true -> "Falhou ao baixar  ·  tentar de novo"
+        item != null -> "Baixando… ${item.percent.toInt()}%"
+        preparing -> "Preparando download…"
+        else -> "BAIXAR EPISÓDIO"
+    }
+    Box(
+        Modifier.padding(horizontal = 9.5.dp).fillMaxWidth().height(30.dp)
+            .border(1.dp, Color(0xFF3B4A8A), RoundedCornerShape(3.dp))
+            .clickable(enabled = !preparing) {
+                when {
+                    item?.done == true -> { com.betteranime.app.data.Downloads.remove(context, item.id); android.widget.Toast.makeText(context, "Download apagado", android.widget.Toast.LENGTH_SHORT).show() }
+                    item != null && !item.failed -> com.betteranime.app.data.Downloads.remove(context, item.id)
+                    else -> {
+                        preparing = true
+                        scope.launch {
+                            val media = CatalogPlayback.inspect(context.applicationContext, ref, ep.number, ep.season, ep.episodeId)
+                                .sources.firstOrNull { it.language.equals(language, true) }
+                            preparing = false
+                            if (media == null) android.widget.Toast.makeText(context, "Este episódio não está disponível para download agora.", android.widget.Toast.LENGTH_LONG).show()
+                            else com.betteranime.app.data.Downloads.start(context.applicationContext, ref, ep, media)
+                        }
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        item?.takeIf { it.active }?.let { d ->
+            Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth((d.percent / 100f).coerceIn(0f, 1f)).background(Color(0x553B4A8A)))
+        }
+        Text(label, color = Color(0xFFC7CCE8), fontSize = 14.sp, fontWeight = FontWeight.Light)
     }
 }

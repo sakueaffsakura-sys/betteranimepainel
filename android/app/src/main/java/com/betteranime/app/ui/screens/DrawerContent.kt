@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.outlined.CalendarViewMonth
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Movie
@@ -124,6 +125,7 @@ fun DrawerContent(onNavigate: (Route) -> Unit, onLogout: () -> Unit) {
                     DrawerItem(Icons.Outlined.Movie, "Filmes") { onNavigate(Route.Films) }
                     DrawerItem(Icons.Outlined.Event, "Calendário") { onNavigate(Route.Calendar) }
                     DrawerItem(Icons.Outlined.History, "Histórico") { onNavigate(Route.History) }
+                    DrawerItem(Icons.Outlined.DownloadForOffline, "Downloads") { onNavigate(Route.Downloads) }
                     Spacer(Modifier.height(24.dp))
                 }
 

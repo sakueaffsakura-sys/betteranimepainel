@@ -121,7 +121,8 @@ private fun BetterAnimeContent(nav: AppNavigator) {
                 Route.History -> HistoryScreen(openMenu, openSearch, resume)
                 Route.Search -> SearchScreen(onBack = { nav.back(route) }, onOpenAnime = openAnime)
                 Route.Account -> AccountScreen(openMenu, openSearch)
-                Route.Settings -> SettingsScreen(openMenu, openSearch)
+                Route.Settings -> SettingsScreen(openMenu, openSearch, onDownloads = { nav.push(Route.Downloads) })
+                Route.Downloads -> DownloadsScreen(openMenu, openSearch) { ref, episode, language -> nav.push(Route.CatalogPlayer(ref, episode, language)) }
                 is Route.OnlineDetail -> OnlineDetailScreen(route.hero, onPlayer = { ep, language -> nav.push(Route.CatalogPlayer(route.hero, ep, language)) })
                 is Route.CatalogPlayer -> Unit // Tratado na raiz exclusiva acima.
             } } }
