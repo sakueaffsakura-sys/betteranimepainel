@@ -30,6 +30,7 @@ import com.betteranime.app.ui.screens.HomeScreen
 import com.betteranime.app.ui.screens.SearchScreen
 import com.betteranime.app.ui.screens.SeasonScreen
 import com.betteranime.app.ui.screens.SettingsScreen
+import com.betteranime.app.ui.screens.DownloadsScreen
 import com.betteranime.app.ui.theme.BAColors
 import kotlinx.coroutines.launch
 
