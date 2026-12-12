@@ -19,6 +19,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -123,7 +124,11 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
     // Comentários do próprio app, por episódio (carregados só quando a pessoa abre).
     val comments = remember(ref.path, current.season, current.number) { CommentsState("${ref.path}:${current.season}:${current.number}") }
     val commentScope = androidx.compose.runtime.rememberCoroutineScope()
-    LaunchedEffect(comments, showComments) { if (showComments) comments.loadIfNeeded() }
+    val episodeListState = rememberLazyListState()
+    LaunchedEffect(comments, showComments) {
+        // Os comentários entram acima dos episódios: volta ao topo para eles ficarem visíveis.
+        if (showComments) { episodeListState.scrollToItem(0); comments.loadIfNeeded() }
+    }
     val playbackRef = ref.copy(imageUrl = detail?.imageUrl?.ifBlank { ref.imageUrl } ?: ref.imageUrl)
 
     fun toggleFullscreen() {
@@ -189,7 +194,7 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
                     color = Color(0xFFD5D5DD), fontSize = 16.sp, fontWeight = FontWeight.Light)
             }
             Spacer(Modifier.height(28.dp))
-            LazyColumn(Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(),
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(), state = episodeListState,
                 contentPadding = PaddingValues(horizontal = 9.5.dp)) {
                 if (showComments) commentItems(comments,
                     onSend = { commentScope.launch { comments.post() } },
