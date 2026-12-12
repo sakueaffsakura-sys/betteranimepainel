@@ -18,11 +18,11 @@ import com.unity3d.services.banners.BannerView
 import com.unity3d.services.banners.UnityBannerSize
 
 /**
- * Banner Unity (320×50) fixo embaixo das telas. Não aparece para VIP, sem banner configurado
+ * Banner Unity (320×50): embaixo das telas (menos a Home) e abaixo do vídeo no player. Não aparece para VIP, sem banner configurado
  * no painel ou antes do SDK iniciar. Se falhar, a faixa some e não ocupa espaço.
  */
 @Composable
-fun BannerAd(modifier: Modifier = Modifier) {
+fun BannerAd(modifier: Modifier = Modifier, bottomInset: Boolean = true) {
     val activity = LocalContext.current as? Activity ?: return
     val unit = Ads.bannerUnit
     if (AppState.isVip || unit.isBlank() || !Ads.sdkReady) return
@@ -42,7 +42,8 @@ fun BannerAd(modifier: Modifier = Modifier) {
         }
     }
     DisposableEffect(view) { onDispose { view.destroy() } }
-    Box(modifier.fillMaxWidth().navigationBarsPadding().height(if (loaded) 50.dp else 0.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxWidth().then(if (bottomInset) Modifier.navigationBarsPadding() else Modifier)
+        .height(if (loaded) 50.dp else 0.dp), contentAlignment = Alignment.Center) {
         AndroidView(factory = { view })
     }
 }

@@ -63,22 +63,23 @@ fun AdBreakScreen(
     var left by remember { mutableIntStateOf(total) }
     var finished by remember { mutableStateOf(false) }
     var gaveUp by remember { mutableStateOf(false) }
-    // Tamanho grande (300×250); se a Unity recusar, tenta o banner comum (320×50) antes de desistir.
-    var big by remember { mutableStateOf(true) }
+    // A Unity entrega banners nos tamanhos padrão; pedir maior que 320×50 estica a arte.
+    // (big = false sempre; mantido para uma segunda tentativa no mesmo tamanho.)
+    var big by remember { mutableStateOf(false) }
     val latestFallback by rememberUpdatedState(onFallback)
 
     fun giveUp() { if (!gaveUp && !loaded) { gaveUp = true; latestFallback() } }
 
     val banner = remember(big) {
         activity?.let { act ->
-            BannerView(act, Ads.bannerUnit, if (big) UnityBannerSize(300, 250) else UnityBannerSize(320, 50)).apply {
+            BannerView(act, Ads.bannerUnit, if (big) UnityBannerSize(468, 60) else UnityBannerSize(320, 50)).apply {
                 listener = object : BannerView.Listener() {
                     override fun onBannerLoaded(bannerAdView: BannerView?) {
                         if (!loaded && !gaveUp) { loaded = true; Ads.track("load_ok", "BANNER BREAK"); Ads.breakStarted() }
                     }
                     override fun onBannerFailedToLoad(bannerAdView: BannerView?, errorInfo: BannerErrorInfo?) {
                         Ads.track("load_failed", "BANNER ${errorInfo?.errorCode?.name ?: ""} ${errorInfo?.errorMessage.orEmpty()}")
-                        if (big) big = false else giveUp()
+                        giveUp()
                     }
                 }
                 load()
@@ -143,7 +144,7 @@ fun AdBreakScreen(
         val ad: @Composable (Modifier) -> Unit = { m ->
             Box(m, contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(if (big) 300.dp else 320.dp, if (big) 250.dp else 50.dp)
+                    Box(Modifier.size(if (big) 468.dp else 320.dp, if (big) 60.dp else 50.dp)
                         .clip(RoundedCornerShape(6.dp)).background(Color(0x22FFFFFF)), contentAlignment = Alignment.Center) {
                         if (banner != null) AndroidView(factory = { banner })
                         if (!loaded) CircularProgressIndicator(Modifier.size(26.dp), color = Color.White, strokeWidth = 2.dp)

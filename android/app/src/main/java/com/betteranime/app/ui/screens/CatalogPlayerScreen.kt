@@ -253,7 +253,9 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
     Column(Modifier.fillMaxSize().clipToBounds().background(if (landscape || inPip) Color.Black else BAColors.Background)) {
         video(if (landscape || inPip) Modifier.fillMaxSize() else Modifier.statusBarsPadding().fillMaxWidth().aspectRatio(16f / 9f))
         if (!landscape && !inPip) {
-            Spacer(Modifier.height(18.dp))
+            // Banner da Unity logo abaixo do vídeo (só em pé; some na tela cheia e para VIP).
+            com.betteranime.app.ui.components.BannerAd(Modifier.padding(top = 8.dp), bottomInset = false)
+            Spacer(Modifier.height(12.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF55555C)))
             Spacer(Modifier.height(20.dp))
             RatingRow(rating, ::rate, onReport = { reporting = true })

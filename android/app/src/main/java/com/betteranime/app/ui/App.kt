@@ -134,8 +134,8 @@ private fun BetterAnimeContent(nav: AppNavigator) {
             // Tema natalino: neve por cima das telas (não no player), sem bloquear toques.
             com.betteranime.app.ui.components.SnowOverlay(Modifier.matchParentSize())
         }
-        // Banner Unity fixo embaixo (fora do player; nunca para VIP).
-        com.betteranime.app.ui.components.BannerAd()
+        // Banner Unity fixo embaixo (fora do player e da Home; nunca para VIP).
+        if (route != Route.Home) com.betteranime.app.ui.components.BannerAd()
         }
     }
 }
