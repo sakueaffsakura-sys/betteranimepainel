@@ -632,7 +632,7 @@ private fun EpisodeVideo(
                     }
                 })
         })
-        if (seekFlashSide != 0) {
+        if (seekFlashSide != 0 && !inPip) {
             LaunchedEffect(seekFlashKey) { delay(700); seekFlashSide = 0; seekFlashSeconds = 0 }
             Box(Modifier.align(if (seekFlashSide < 0) Alignment.CenterStart else Alignment.CenterEnd)
                 .fillMaxHeight().fillMaxWidth(0.32f)
@@ -695,7 +695,7 @@ private fun EpisodeVideo(
             PlayerPanel.None -> Unit
         }
         // Tela travada: só o cadeado aparece (por 2,5 s a cada toque) para destravar.
-        if (locked) {
+        if (locked && !inPip) {
             var showLock by remember { mutableStateOf(true) }
             LaunchedEffect(lockHint) { showLock = true; delay(2_500); showLock = false }
             androidx.compose.animation.AnimatedVisibility(showLock, Modifier.align(Alignment.Center),
@@ -713,7 +713,7 @@ private fun EpisodeVideo(
         }
         // Botão "Pular abertura": aparece sozinho durante a abertura (mesmo com os controles escondidos).
         androidx.compose.animation.AnimatedVisibility(
-            visible = inIntro && !seeking && error == null,
+            visible = inIntro && !seeking && error == null && !inPip,
             modifier = Modifier.align(Alignment.BottomEnd)
                 .padding(end = if (landscape) 40.dp else 12.dp, bottom = if (landscape) 70.dp else 46.dp),
             enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()
