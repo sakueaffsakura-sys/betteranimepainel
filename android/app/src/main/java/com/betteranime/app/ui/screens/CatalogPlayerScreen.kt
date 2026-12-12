@@ -122,6 +122,8 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
     val context = LocalContext.current
     val activity = context.findActivity()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    // Modo janela (picture-in-picture): só o vídeo, sem controles.
+    val inPip = PlayerPip.inPip
     var detail by remember(ref.path, episode.season) { mutableStateOf(DetailSource.snapshot(context, ref, episode.season)) }
     var selectedNumber by rememberSaveable(ref.path, episode.season, episode.number) { mutableIntStateOf(episode.number) }
     var selectedLanguage by rememberSaveable(ref.path, episode.season, episode.number) { mutableStateOf(language) }
@@ -182,6 +184,8 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
         }
     }
     var reporting by remember { mutableStateOf(false) }
+    // Reporte aberto pela caixa de erro: motivo e diagnóstico já preenchidos.
+    var reportPrefill by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     fun toggleFullscreen() {
         activity?.requestedOrientation =
@@ -222,6 +226,7 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
                 episodes = episodes, onPickEpisode = { ep -> playEpisode(ep, selectedLanguage) },
                 onLanguage = { lang, pos -> carryPosition = pos; selectedLanguage = lang },
                 startAt = carryPosition, rating = rating, onRate = ::rate, onReport = { reporting = true },
+                onReportError = { diag -> reportPrefill = "nao_carrega" to diag; reporting = true },
                 onFullscreen = { toggleFullscreen() },
                 onNearEnd = next?.let { ep -> {
                     prefetchScope.launch {
@@ -244,9 +249,9 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
     }
 
     // Uma única instância do player permanece na composição ao girar o dispositivo.
-    Column(Modifier.fillMaxSize().clipToBounds().background(if (landscape) Color.Black else BAColors.Background)) {
-        video(if (landscape) Modifier.fillMaxSize() else Modifier.statusBarsPadding().fillMaxWidth().aspectRatio(16f / 9f))
-        if (!landscape) {
+    Column(Modifier.fillMaxSize().clipToBounds().background(if (landscape || inPip) Color.Black else BAColors.Background)) {
+        video(if (landscape || inPip) Modifier.fillMaxSize() else Modifier.statusBarsPadding().fillMaxWidth().aspectRatio(16f / 9f))
+        if (!landscape && !inPip) {
             Spacer(Modifier.height(18.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF55555C)))
             Spacer(Modifier.height(20.dp))
@@ -288,7 +293,8 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
     if (reporting) {
         ReportDialog(
             label = "T${current.season}:E${current.number} • ${ref.title}",
-            onDismiss = { reporting = false },
+            initialReason = reportPrefill?.first, initialDetails = reportPrefill?.second.orEmpty(),
+            onDismiss = { reporting = false; reportPrefill = null },
             onSend = { reason, details ->
                 rateScope.launch {
                     val msg = runCatching {
@@ -297,7 +303,7 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
                     }.fold({ "Obrigado! O problema foi enviado." }, { it.message?.takeIf { m -> m.length < 90 } ?: "Não foi possível enviar." })
                     android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
                 }
-                reporting = false
+                reporting = false; reportPrefill = null
             })
     }
     pendingEpisode?.let { target ->
@@ -342,7 +348,8 @@ private fun EpisodeVideo(
     onFullscreen: () -> Unit, onNearEnd: (() -> Unit)? = null,
     episodes: List<CatalogEpisode> = emptyList(), onPickEpisode: (CatalogEpisode) -> Unit = {},
     onLanguage: (String, Long) -> Unit = { _, _ -> }, startAt: Long? = null,
-    rating: Int? = null, onRate: (Int) -> Unit = {}, onReport: () -> Unit = {}
+    rating: Int? = null, onRate: (Int) -> Unit = {}, onReport: () -> Unit = {},
+    onReportError: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val activity = context.findActivity()
@@ -375,6 +382,7 @@ private fun EpisodeVideo(
     val player = remember(asset) { asset?.let { com.betteranime.app.data.PlayerFactory.create(context.applicationContext) } }
     val latestRef by rememberUpdatedState(ref)
     val latestEpisode by rememberUpdatedState(episode)
+    val latestNext by rememberUpdatedState(onNext)
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var playing by remember { mutableStateOf(false) }
@@ -391,6 +399,18 @@ private fun EpisodeVideo(
     var qualityMenuOpen by remember { mutableStateOf(false) }
     var autoRecoveries by remember(player) { mutableIntStateOf(0) }
     var panel by remember { mutableStateOf(PlayerPanel.None) }
+    // Fim do episódio: contagem para o próximo (cancelável).
+    var ended by remember(player) { mutableStateOf(false) }
+    var autoNextCancelled by remember(player) { mutableStateOf(false) }
+    // Toque duplo: lado e segundos acumulados do salto (-1 esquerda, 1 direita).
+    var seekFlashSide by remember { mutableIntStateOf(0) }
+    var seekFlashSeconds by remember { mutableIntStateOf(0) }
+    var seekFlashKey by remember { mutableIntStateOf(0) }
+    val inPip = PlayerPip.inPip
+    // Tocando = pode virar janela ao sair do app.
+    LaunchedEffect(playing, locked) { PlayerPip.setEligible(activity, playing) }
+    DisposableEffect(Unit) { onDispose { PlayerPip.setEligible(activity, false) } }
+    LaunchedEffect(inPip) { if (inPip) { controls = false; panel = PlayerPanel.None } }
     var locked by remember { mutableStateOf(PlayerSession.locked) }
     var lockHint by remember { mutableIntStateOf(0) }
     LaunchedEffect(locked) { PlayerSession.locked = locked }
@@ -451,12 +471,14 @@ private fun EpisodeVideo(
                 }
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     buffering = playbackState == Player.STATE_BUFFERING
+                    ended = playbackState == Player.STATE_ENDED
                     if (playbackState == Player.STATE_READY) { error = null; autoRecoveries = 0 }
                     if (playbackState == Player.STATE_ENDED) {
                         save()
                         if (!AppState.isWatched(latestRef, latestEpisode.number, latestEpisode.season))
                             AppState.toggleWatched(latestRef, latestEpisode.number, latestEpisode.season)
-                        controls = true
+                        // Com próximo episódio, o card de contagem aparece no lugar dos controles.
+                        controls = latestNext == null
                     }
                 }
                 override fun onPlayerError(exception: PlaybackException) {
@@ -590,16 +612,42 @@ private fun EpisodeVideo(
                 // Tela ligada enquanto o vídeo toca (antes o celular podia apagar no meio do episódio).
                 update = { it.player = player; it.keepScreenOn = playing || buffering })
         }
-        Box(Modifier.fillMaxSize().clickable(
-            interactionSource = remember { MutableInteractionSource() }, indication = null
-        ) {
-            when {
-                locked -> lockHint++
-                panel != PlayerPanel.None -> panel = PlayerPanel.None
-                else -> { controls = !controls; touch++ }
-            }
+        // Toque: mostra/esconde controles. Toque duplo: volta (esquerda) ou avança (direita) 10 s.
+        Box(Modifier.fillMaxSize().pointerInput(locked, panel, player, duration) {
+            detectTapGestures(
+                onTap = {
+                    when {
+                        locked -> lockHint++
+                        panel != PlayerPanel.None -> panel = PlayerPanel.None
+                        else -> { controls = !controls; touch++ }
+                    }
+                },
+                onDoubleTap = { o ->
+                    if (!locked && panel == PlayerPanel.None && player != null && duration > 0) {
+                        val side = if (o.x < size.width / 2f) -1 else 1
+                        seekFlashSeconds = if (seekFlashSide == side) seekFlashSeconds + 10 else 10
+                        seekFlashSide = side; seekFlashKey++
+                        seekTo(player.currentPosition + side * 10_000L)
+                        touch++
+                    }
+                })
         })
-        if (controls && !locked && panel == PlayerPanel.None) {
+        if (seekFlashSide != 0) {
+            LaunchedEffect(seekFlashKey) { delay(700); seekFlashSide = 0; seekFlashSeconds = 0 }
+            Box(Modifier.align(if (seekFlashSide < 0) Alignment.CenterStart else Alignment.CenterEnd)
+                .fillMaxHeight().fillMaxWidth(0.32f)
+                .clip(if (seekFlashSide < 0) RoundedCornerShape(topEndPercent = 50, bottomEndPercent = 50)
+                      else RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50))
+                .background(Color(0x33FFFFFF)), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(if (seekFlashSide < 0) Icons.Filled.Replay10 else Icons.Filled.Forward10, null,
+                        tint = Color.White, modifier = Modifier.size(30.dp))
+                    Text((if (seekFlashSide < 0) "-" else "+") + "${seekFlashSeconds}s", color = Color.White,
+                        fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        if (controls && !locked && panel == PlayerPanel.None && !inPip) {
             PlayerControls(
                 modifier = if (landscape) Modifier.fillMaxSize().displayCutoutPadding() else Modifier.fillMaxSize(),
                 title = "T${episode.season}:E${episode.number} \"" + episode.title.ifBlank { "Episódio %02d".format(episode.number) } + "\"",
@@ -681,6 +729,18 @@ private fun EpisodeVideo(
                 Text("Pular abertura", color = Color(0xFF111118), fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
+        val nextAction = onNext
+        if (ended && nextAction != null && !autoNextCancelled && !locked) {
+            NextEpisodeCard(landscape = landscape && !inPip, compact = inPip,
+                modifier = Modifier.align(Alignment.BottomEnd)
+                    .padding(end = if (landscape) 36.dp else 10.dp, bottom = if (landscape) 40.dp else 12.dp),
+                onPlay = {
+                    // Em janela, com anúncio devido, não abre o intervalo sozinho.
+                    if (!(inPip && com.betteranime.app.data.Ads.dueBeforeEpisode())) nextAction()
+                    else autoNextCancelled = true
+                },
+                onCancel = { autoNextCancelled = true; controls = true })
+        }
         if (loading || buffering || player == null || error != null) {
             Column(
                 Modifier.align(Alignment.Center)
@@ -702,11 +762,81 @@ private fun EpisodeVideo(
                     }
                     Text("T${episode.season} • EP ${episode.number} • $language",
                         color = Color(0xFFB8B8C0), fontSize = 10.sp)
-                    TextButton(onClick = ::retry, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                        Text("Tentar novamente", color = Color(0xFF9AAAF0), fontSize = 12.sp)
+                    Row {
+                        TextButton(onClick = ::retry, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                            Text("Tentar novamente", color = Color(0xFF9AAAF0), fontSize = 12.sp)
+                        }
+                        TextButton(onClick = {
+                            onReportError(listOfNotNull(error ?: unavailableReason, availability?.diagnostic,
+                                "T${episode.season} EP ${episode.number} $language").joinToString(" | "))
+                        }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                            Text("Reportar", color = Color(0xFFFF9AA6), fontSize = 12.sp)
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Modo janela (picture-in-picture). O player avisa se está tocando; ao sair do app pelo Início,
+ * o vídeo continua numa janela pequena. Android 12+: entra sozinho; antes disso, pela MainActivity.
+ */
+object PlayerPip {
+    var inPip by mutableStateOf(false)
+    var eligible = false; private set
+
+    private fun supported(activity: Activity) =
+        activity.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+    private fun params(autoEnter: Boolean): android.app.PictureInPictureParams =
+        android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16, 9)).apply {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                setAutoEnterEnabled(autoEnter); setSeamlessResizeEnabled(true)
+            }
+        }.build()
+
+    fun setEligible(activity: Activity?, value: Boolean) {
+        eligible = value
+        if (activity == null || !supported(activity)) return
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S)
+            runCatching { activity.setPictureInPictureParams(params(value)) }
+    }
+
+    /** Android 8–11: chamado quando a pessoa aperta Início com o vídeo tocando. */
+    fun enter(activity: Activity) {
+        if (!eligible || inPip || !supported(activity)) return
+        runCatching { activity.enterPictureInPictureMode(params(true)) }
+    }
+}
+
+/** Fim do episódio: "Próximo episódio em 5s" com Assistir agora / Cancelar. */
+@Composable
+private fun NextEpisodeCard(landscape: Boolean, compact: Boolean, modifier: Modifier, onPlay: () -> Unit, onCancel: () -> Unit) {
+    var left by remember { mutableIntStateOf(5) }
+    val play by rememberUpdatedState(onPlay)
+    LaunchedEffect(Unit) { while (left > 0) { delay(1_000); left-- }; play() }
+    if (compact) {
+        Text("Próximo em ${left}s", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+            modifier = modifier.background(Color(0xCC000000), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 3.dp))
+        return
+    }
+    Column(modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xEE121219))
+        .padding(if (landscape) 16.dp else 10.dp)) {
+        Text("Próximo episódio em ${left}s", color = Color.White, fontSize = if (landscape) 16.sp else 13.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(if (landscape) 12.dp else 8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.clip(RoundedCornerShape(6.dp)).background(PlayerBlue).clickable { play() }
+                .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Assistir agora", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.width(8.dp))
+            Text("Cancelar", color = Color(0xFFD0D2DC), fontSize = 13.sp,
+                modifier = Modifier.clip(RoundedCornerShape(6.dp)).border(1.dp, Color(0x66FFFFFF), RoundedCornerShape(6.dp))
+                    .clickable(onClick = onCancel).padding(horizontal = 12.dp, vertical = 8.dp))
         }
     }
 }
@@ -1035,9 +1165,10 @@ private val REPORT_REASONS = listOf(
 
 /** Reportar problema do episódio (vai para o painel, aba Reportes). */
 @Composable
-private fun ReportDialog(label: String, onDismiss: () -> Unit, onSend: (reason: String, details: String) -> Unit) {
-    var reason by remember { mutableStateOf<String?>(null) }
-    var details by remember { mutableStateOf("") }
+private fun ReportDialog(label: String, onDismiss: () -> Unit, onSend: (reason: String, details: String) -> Unit,
+                         initialReason: String? = null, initialDetails: String = "") {
+    var reason by remember { mutableStateOf(initialReason) }
+    var details by remember { mutableStateOf(initialDetails.take(500)) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Color(0xFF1A1A22),

@@ -15,6 +15,18 @@ class MainActivity : ComponentActivity() {
         com.betteranime.app.data.AppState.flushLibrary()
     }
 
+    // Modo janela: Android 8–11 entra ao apertar Início com o vídeo tocando (12+ entra sozinho).
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S)
+            com.betteranime.app.ui.screens.PlayerPip.enter(this)
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        com.betteranime.app.ui.screens.PlayerPip.inPip = isInPictureInPictureMode
+    }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         com.betteranime.app.data.ArtCache.onTrimMemory(level)

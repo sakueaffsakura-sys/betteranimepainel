@@ -90,6 +90,16 @@ object PlayerFactory {
         return ExoPlayer.Builder(app)
             .setMediaSourceFactory(sources)
             .setLoadControl(load)
+            // Foco de áudio: pausa em ligação ou quando outro app toca som e volta depois.
+            .setAudioAttributes(
+                androidx.media3.common.AudioAttributes.Builder()
+                    .setUsage(androidx.media3.common.C.USAGE_MEDIA)
+                    .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE)
+                    .build(), /* handleAudioFocus = */ true)
+            // Tirou o fone / desconectou o Bluetooth: pausa em vez de tocar no alto-falante.
+            .setHandleAudioBecomingNoisy(true)
+            // Mantém o Wi-Fi/CPU acordados só enquanto o vídeo toca (evita travar com a tela em janela).
+            .setWakeMode(androidx.media3.common.C.WAKE_MODE_NETWORK)
             .build()
     }
 
