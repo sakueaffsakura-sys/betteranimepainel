@@ -69,6 +69,17 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);bor
 .pvBody{position:relative;padding:12px}.pvBanner{height:120px;border-radius:6px;background:rgba(255,255,255,.06)}
 .pvSec{color:#fff;font-size:12px;margin:14px 0 8px;border-bottom:2px solid #2f3ff7;width:max-content;padding-bottom:3px}
 .pvRow{display:flex;gap:8px}.pvRow i{flex:1;height:84px;border-radius:4px;background:rgba(255,255,255,.08)}
+.sitePv{position:relative;height:150px;border-radius:10px;overflow:hidden;background:#131219;border:1px solid var(--line2);margin-bottom:6px}
+.sPvBg{position:absolute;inset:0 0 35% 0;background-size:cover;background-position:center}
+.sPvFade{position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,#131219 66%)}
+.sPvSnow{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.sPvSnow i{position:absolute;top:-10px;color:#fff;font-style:normal;font-size:9px;animation:sPvFall linear infinite}
+@keyframes sPvFall{to{transform:translateY(170px)}}
+.sPvTop{position:relative;display:flex;align-items:center;gap:10px;padding:10px 12px;font-size:10px;color:rgba(255,255,255,.55)}
+.sPvTop img{height:26px;width:auto;margin-right:6px}
+.sPvBody{position:relative;display:flex;gap:8px;align-items:flex-end;padding:22px 12px 0}
+.sPvBody b{font-size:9px;letter-spacing:1px;color:#fff;padding:6px 10px;border-radius:20px}
+.sPvBody i{display:block;width:46px;height:30px;border-radius:3px;background:#2a2933}
 @media (max-width:900px){.look{grid-template-columns:1fr}.phone{position:static;max-width:280px;margin:auto}}
 /* ---------- Layout com menu lateral ---------- */
 body{background:radial-gradient(900px 500px at 85% -10%,rgba(124,92,255,.13),transparent 60%),radial-gradient(700px 420px at -10% 110%,rgba(255,77,109,.09),transparent 60%),var(--bg);background-attachment:fixed}
@@ -334,7 +345,7 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
 </section>
 
 <section id="t-look" class="hidden">
-  <div class="head"><div><h2>Aparência do app e do site</h2><p>Capa (fundo), logo, tema sazonal e redes sociais. O app aplica ao abrir (ou em até 10 minutos se já estiver aberto); o site aplica ao abrir a página (ou em até 5 minutos).</p></div></div>
+  <div class="head"><div><h2>Aparência do app e do site</h2><p>Capa (fundo), logo, tema sazonal e redes sociais do app; logo, fundo, cor e neve do site no cartão "Site". O app aplica ao abrir (ou em até 10 minutos se já estiver aberto); o site aplica ao abrir a página (ou em até 5 minutos).</p></div></div>
   <div class="look">
     <div>
       <div class="card"><h3>Fundo</h3>
@@ -352,6 +363,23 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
       <div class="card"><h3>Logo do topo</h3>
         <label>Logo (PNG com fundo transparente, de preferência 900×400 ou maior)</label><input id="lLogoFile" type="file" accept="image/png,image/webp">
         <button class="btn g" id="lLogoReset">Voltar ao logo original</button>
+      </div>
+      <div class="card"><h3>Site</h3>
+        <p class="note" style="margin-top:0">Só para o site. O app continua usando o Fundo, o Tema sazonal e o Logo acima.</p>
+        <div class="sitePv" id="sPv"><div class="sPvBg" id="sPvBg"></div><div class="sPvFade"></div><div class="sPvSnow" id="sPvSnow"></div>
+          <div class="sPvTop"><img id="sPvLogo" alt=""><span>Home</span><span>Lista</span><span>Aplicativo</span></div>
+          <div class="sPvBody"><b id="sPvBtn">ASSISTIR</b><i></i><i></i><i></i></div></div>
+        <label>Logo do site (PNG ou WEBP com fundo transparente)</label><input id="sLogoFile" type="file" accept="image/png,image/webp">
+        <button class="btn g" id="sLogoReset">Voltar ao logo padrão do site</button>
+        <label>Fundo do topo do site</label>
+        <select id="sBg"><option value="natal">Árvore de Natal azul</option><option value="listras">Listras (cor das listras do Fundo acima)</option><option value="img">Imagem enviada</option></select>
+        <div id="sBgImgBox"><label>Imagem de fundo do site (JPG, PNG ou WEBP, até 3 MB; larga, de preferência 1920×1080)</label><input id="sBgFile" type="file" accept="image/jpeg,image/png,image/webp"></div>
+        <label>Escurecimento do fundo do site: <b id="sDimV">80%</b></label><input id="sDim" type="range" min="0" max="85" step="5" style="padding:0">
+        <label>Cor do site</label>
+        <select id="sColor"><option value="padrao">Original (azul)</option><option value="natal">Natal (vermelho)</option></select>
+        <div class="chk"><input type="checkbox" id="sSnow"><label for="sSnow">Neve caindo no site</label></div>
+        <label>Quantidade de neve no site: <b id="sSnowV">40</b> flocos</label><input id="sSnowAmt" type="range" min="10" max="100" step="5" style="padding:0">
+        <p class="note">Clique em Salvar aparência. O site aplica ao abrir a página (ou em até 5 minutos).</p>
       </div>
       <div class="card"><h3>Redes sociais (menu do app, cabeçalho e rodapé do site)</h3>
         <div class="row">
@@ -847,16 +875,54 @@ function fillLook(c){
   $("lSeason").value = look.seasonal_theme; $("lSnow").value = look.snow_amount;
   $("lDim").value = look.bg_dim; $("lStripe").value = look.bg_stripe_color; previewLook(); brandLogo();
   ["discord","facebook","instagram","twitter","site"].forEach(k => $("lk"+k[0].toUpperCase()+k.slice(1)).value = c["link_"+k] || "");
+  fillSite(c);
 }
 function brandLogo(){ document.querySelectorAll(".brand i").forEach(i => { i.innerHTML = look.logo_url ? `<img src="${esc(look.logo_url)}" style="width:100%;height:100%;object-fit:contain">` : "BA"; i.style.background = look.logo_url ? "#101018" : ""; }); }
 $("lDim").oninput = e => { look.bg_dim = +e.target.value; previewLook(); };
 $("lSeason").onchange = e => { look.seasonal_theme = e.target.value; previewLook(); };
 $("lSnow").oninput = e => { look.snow_amount = +e.target.value; previewLook(); };
-$("lStripe").oninput = e => { look.bg_stripe_color = e.target.value.toUpperCase(); previewLook(); };
+$("lStripe").oninput = e => { look.bg_stripe_color = e.target.value.toUpperCase(); previewLook(); previewSite(); };
 $("lBgFile").onchange = e => { const f = e.target.files[0]; if (f && f.size > 3*1024*1024) { toast("Imagem acima de 3 MB"); e.target.value=""; return; } bgFile = f || null; previewLook(); };
 $("lLogoFile").onchange = e => { const f = e.target.files[0]; if (f && f.size > 3*1024*1024) { toast("Imagem acima de 3 MB"); e.target.value=""; return; } logoFile = f || null; previewLook(); };
 $("lBgReset").onclick = () => { bgFile = null; $("lBgFile").value = ""; look.bg_image_url = ""; previewLook(); toast("Clique em Salvar para aplicar"); };
 $("lLogoReset").onclick = () => { logoFile = null; $("lLogoFile").value = ""; look.logo_url = ""; previewLook(); toast("Clique em Salvar para aplicar"); };
+// ---------- Aparência do site ----------
+let site = { site_logo_url:"", site_bg:"natal", site_bg_dim:80, site_color:"natal", site_snow:true, site_snow_amount:40 }, sLogoFile = null, sBgFile = null, sBgMode = "natal";
+function previewSite(){
+  const bgUrl = sBgFile ? URL.createObjectURL(sBgFile) : (sBgMode === "img" && site.site_bg.startsWith("https://") ? site.site_bg : "");
+  const bg = $("sPvBg");
+  if (sBgMode === "natal") { bg.style.background = 'url("site-natal.jpg") center/cover'; bg.style.opacity = 1 - site.site_bg_dim/100; }
+  else if (sBgMode === "img" && bgUrl) { bg.style.background = `url("${bgUrl}") center/cover`; bg.style.opacity = 1 - site.site_bg_dim/100; }
+  else { bg.style.background = `repeating-linear-gradient(135deg,transparent 0 3.3px,${look.bg_stripe_color}61 3.3px 4.5px)`; bg.style.opacity = 1; }
+  $("sPvLogo").src = sLogoFile ? URL.createObjectURL(sLogoFile) : (site.site_logo_url || "site-logo.png");
+  const red = site.site_color === "natal";
+  $("sPvBtn").style.background = red ? "#b31b1b" : "#0d2fa7";
+  $("sPvBtn").style.boxShadow = `0 0 14px ${red ? "rgba(148,7,66,.8)" : "rgba(15,7,148,.8)"}`;
+  $("sDimV").textContent = site.site_bg_dim + "%";
+  $("sSnowV").textContent = site.site_snow_amount;
+  $("sBgImgBox").style.display = sBgMode === "img" ? "" : "none";
+  const snow = $("sPvSnow"), n = site.site_snow ? Math.round(site.site_snow_amount / 4) : 0;
+  if (snow.childElementCount !== n) snow.innerHTML = Array.from({length:n}, () => {
+    const dur = 4 + Math.random()*5;
+    return `<i style="left:${Math.random()*100}%;animation-duration:${dur}s;animation-delay:-${Math.random()*dur}s">❄</i>`;
+  }).join("");
+}
+function fillSite(c){
+  site = { site_logo_url:c.site_logo_url||"", site_bg:c.site_bg||"natal", site_bg_dim:c.site_bg_dim??80, site_color:c.site_color==="padrao"?"padrao":"natal",
+           site_snow:c.site_snow ?? true, site_snow_amount:c.site_snow_amount||40 };
+  sBgMode = site.site_bg.startsWith("https://") ? "img" : (site.site_bg === "listras" ? "listras" : "natal");
+  $("sBg").value = sBgMode; $("sDim").value = site.site_bg_dim; $("sColor").value = site.site_color;
+  $("sSnow").checked = site.site_snow; $("sSnowAmt").value = site.site_snow_amount; previewSite();
+}
+$("sBg").onchange = e => { sBgMode = e.target.value; previewSite(); };
+$("sDim").oninput = e => { site.site_bg_dim = +e.target.value; previewSite(); };
+$("sColor").onchange = e => { site.site_color = e.target.value; previewSite(); };
+$("sSnow").onchange = e => { site.site_snow = e.target.checked; previewSite(); };
+$("sSnowAmt").oninput = e => { site.site_snow_amount = +e.target.value; previewSite(); };
+$("sLogoFile").onchange = e => { const f = e.target.files[0]; if (f && f.size > 3*1024*1024) { toast("Imagem acima de 3 MB"); e.target.value=""; return; } sLogoFile = f || null; previewSite(); };
+$("sBgFile").onchange = e => { const f = e.target.files[0]; if (f && f.size > 3*1024*1024) { toast("Imagem acima de 3 MB"); e.target.value=""; return; } sBgFile = f || null; previewSite(); };
+$("sLogoReset").onclick = () => { sLogoFile = null; $("sLogoFile").value = ""; site.site_logo_url = ""; previewSite(); toast("Clique em Salvar para aplicar"); };
+
 async function upAppearance(file, prefix){
   const byName = { jpg:"image/jpeg", jpeg:"image/jpeg", png:"image/png", webp:"image/webp" };
   const nameExt = (file.name.split(".").pop() || "").toLowerCase();
@@ -874,15 +940,20 @@ $("lSave").onclick = async () => {
   try {
     if (bgFile) look.bg_image_url = await upAppearance(bgFile, "fundo");
     if (logoFile) look.logo_url = await upAppearance(logoFile, "logo");
-    bgFile = logoFile = null; $("lBgFile").value = $("lLogoFile").value = "";
+    if (sBgMode === "img" && !sBgFile && !site.site_bg.startsWith("https://")) throw new Error("Escolha a imagem de fundo do site (ou outro tipo de fundo)");
+    if (sLogoFile) site.site_logo_url = await upAppearance(sLogoFile, "site-logo");
+    if (sBgMode === "img" && sBgFile) site.site_bg = await upAppearance(sBgFile, "site-fundo");
+    else if (sBgMode !== "img") site.site_bg = sBgMode;
+    bgFile = logoFile = sLogoFile = sBgFile = null; $("lBgFile").value = $("lLogoFile").value = $("sLogoFile").value = $("sBgFile").value = "";
     const links = {};
     for (const k of ["discord","facebook","instagram","twitter","site"]) {
       const v = $("lk"+k[0].toUpperCase()+k.slice(1)).value.trim();
       if (v && !v.startsWith("https://")) throw new Error(`O link de ${k} precisa começar com https://`);
       links["link_"+k] = v;
     }
-    await saveCfg({ bg_image_url:look.bg_image_url, bg_dim:look.bg_dim, bg_stripe_color:look.bg_stripe_color, logo_url:look.logo_url, seasonal_theme:look.seasonal_theme, snow_amount:look.snow_amount, ...links }, "Aparência salva");
-    previewLook(); brandLogo();
+    await saveCfg({ bg_image_url:look.bg_image_url, bg_dim:look.bg_dim, bg_stripe_color:look.bg_stripe_color, logo_url:look.logo_url, seasonal_theme:look.seasonal_theme, snow_amount:look.snow_amount, ...links,
+                    site_logo_url:site.site_logo_url, site_bg:site.site_bg, site_bg_dim:site.site_bg_dim, site_color:site.site_color, site_snow:site.site_snow, site_snow_amount:site.site_snow_amount }, "Aparência salva");
+    previewLook(); previewSite(); brandLogo();
   } catch(e) { toast("Erro: " + e.message); }
   b.disabled = false; b.textContent = "Salvar aparência";
 };
