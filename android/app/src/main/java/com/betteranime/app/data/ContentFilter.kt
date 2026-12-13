@@ -13,11 +13,15 @@ import java.text.Normalizer
 import java.util.Locale
 
 /**
- * Classificação 12+ no Google Play: o app não mostra obras do gênero Ecchi.
+ * Filtro de Ecchi (DESLIGADO: ENABLED = false). Com ele desligado o app mostra todo o catálogo,
+ * e a classificação etária e o público-alvo no Google Play precisam refletir isso.
+ * Quando ligado: o app não mostra obras do gênero Ecchi.
  * A lista vem da própria API (?genre=Ecchi), fica guardada no aparelho e é renovada a cada 12 h.
  * Filtra listas, busca, Home, calendário, gêneros, detalhes e reprodução.
  */
 object ContentFilter {
+    /** false = nenhum conteúdo é bloqueado. */
+    const val ENABLED = false
     const val BLOCKED_GENRE = "Ecchi"
     private const val PREFS = "content_filter_v1"
     private const val TTL = 12 * 60 * 60 * 1000L
@@ -37,7 +41,7 @@ object ContentFilter {
 
     /** Lê a lista guardada (rápido, sem rede). Chamar no início do app. */
     fun init(context: Context) {
-        if (loadedAt > 0L) return
+        if (!ENABLED || loadedAt > 0L) return
         val p = context.applicationContext.getSharedPreferences(PREFS, 0)
         paths = p.getStringSet("paths", emptySet()).orEmpty().toSet()
         titles = p.getStringSet("titles", emptySet()).orEmpty().toSet()
@@ -46,14 +50,16 @@ object ContentFilter {
         if (System.currentTimeMillis() - loadedAt > TTL) refreshAsync(context)
     }
 
-    fun allowsPath(path: String?): Boolean = path == null || path !in paths
-    fun allowsTitle(title: String?): Boolean = title.isNullOrBlank() || fold(title) !in titles
+    fun allowsPath(path: String?): Boolean = !ENABLED || path == null || path !in paths
+    fun allowsTitle(title: String?): Boolean = !ENABLED || title.isNullOrBlank() || fold(title) !in titles
     fun allows(ref: CatalogRef): Boolean = allowsPath(ref.path) && allowsTitle(ref.title)
-    fun allowsGenres(genres: List<String>): Boolean = genres.none { it.trim().equals(BLOCKED_GENRE, true) }
-    fun visibleGenres(genres: List<String>): List<String> = genres.filterNot { it.trim().equals(BLOCKED_GENRE, true) }
+    fun allowsGenres(genres: List<String>): Boolean = !ENABLED || genres.none { it.trim().equals(BLOCKED_GENRE, true) }
+    fun visibleGenres(genres: List<String>): List<String> =
+        if (!ENABLED) genres else genres.filterNot { it.trim().equals(BLOCKED_GENRE, true) }
 
     /** Garante que a lista exista antes de mostrar o catálogo (primeira abertura espera até 8 s). */
     suspend fun ensure(context: Context) {
+        if (!ENABLED) return
         init(context)
         if (paths.isNotEmpty()) { if (System.currentTimeMillis() - loadedAt > TTL) refreshAsync(context); return }
         withTimeoutOrNull(8_000L) { job(context).await() }
