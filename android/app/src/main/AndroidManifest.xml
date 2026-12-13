@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Versão do Google Play: sem serviço em primeiro plano (downloads desligados).
+         Remove também o que as bibliotecas (WorkManager) acrescentariam sozinhas. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" tools:node="remove" />
     <!-- Usada pelo player só enquanto o vídeo toca (wake mode de rede). -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- ID de publicidade usado pelo Unity Ads (declarar em "ID de publicidade" e "Segurança dos dados" no Play Console). -->
@@ -33,11 +36,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- Downloads de episódios em segundo plano (progresso na notificação). -->
         <service
-            android:name=".data.EpisodeDownloadService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            tools:node="remove" />
     </application>
 
 </manifest>

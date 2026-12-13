@@ -11,7 +11,7 @@ android {
         applicationId = "com.betteranime.ofc.com"
         minSdk = 26
         targetSdk = 36
-        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 52
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 53
         versionName = "${versionCode}.0"
     }
 

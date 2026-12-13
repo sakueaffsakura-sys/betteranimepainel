@@ -125,7 +125,8 @@ fun DrawerContent(onNavigate: (Route) -> Unit, onLogout: () -> Unit) {
                     DrawerItem(Icons.Outlined.Movie, "Filmes") { onNavigate(Route.Films) }
                     DrawerItem(Icons.Outlined.Event, "Calendário") { onNavigate(Route.Calendar) }
                     DrawerItem(Icons.Outlined.History, "Histórico") { onNavigate(Route.History) }
-                    DrawerItem(Icons.Outlined.DownloadForOffline, "Downloads") { onNavigate(Route.Downloads) }
+                    if (com.betteranime.app.data.Downloads.ENABLED || com.betteranime.app.data.Downloads.items.isNotEmpty())
+                        DrawerItem(Icons.Outlined.DownloadForOffline, "Downloads") { onNavigate(Route.Downloads) }
                     Spacer(Modifier.height(24.dp))
                 }
 

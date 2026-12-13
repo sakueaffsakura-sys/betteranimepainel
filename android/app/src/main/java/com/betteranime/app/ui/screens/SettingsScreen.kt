@@ -64,7 +64,7 @@ fun SettingsScreen(onMenu: () -> Unit, onSearch: () -> Unit, onDownloads: () -> 
                     .navigationBarsPadding().padding(horizontal = 15.dp)
             ) {
                 Spacer(Modifier.height(14.dp))
-                SettingsCard("DOWNLOADS") {
+                if (com.betteranime.app.data.Downloads.ENABLED || com.betteranime.app.data.Downloads.items.isNotEmpty()) SettingsCard("DOWNLOADS") {
                     // Os episódios ficam no armazenamento privado do app (protegidos), por isso não há pasta para escolher.
                     SettingsItem(Icons.Filled.Folder, "Episódios baixados",
                         "${com.betteranime.app.data.Downloads.items.count { it.done }} episódio(s) • ${formatBytes(com.betteranime.app.data.Downloads.usedBytes())}. Toque para ver e apagar.") {

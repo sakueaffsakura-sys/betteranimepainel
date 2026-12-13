@@ -111,7 +111,14 @@ object Downloads {
     fun offlineMedia(path: String, season: Int, episode: Int, language: String): AuthorizedMedia? =
         find(path, season, episode, language)?.takeIf { it.done }?.let { AuthorizedMedia(it.uri, true, it.language) }
 
+    /**
+     * Versão do Google Play: download de episódios desligado (política de Propriedade Intelectual e
+     * sem serviço em primeiro plano). Episódios já baixados antes continuam tocando e podem ser apagados.
+     */
+    const val ENABLED = false
+
     fun start(context: Context, ref: CatalogRef, ep: CatalogEpisode, media: AuthorizedMedia) {
+        if (!ENABLED) return
         manager(context)
         val meta = JSONObject().put("title", ref.title).put("path", ref.path).put("image", ref.imageUrl)
             .put("season", ep.season).put("episode", ep.number).put("episodeTitle", ep.title)
@@ -120,14 +127,12 @@ object Downloads {
             .setMimeType(if (media.hls) MimeTypes.APPLICATION_M3U8 else null)
             .setData(meta.toString().toByteArray())
             .build()
-        DownloadService.sendAddDownload(context, EpisodeDownloadService::class.java, req, false)
+        manager(context).addDownload(req)
     }
 
-    fun remove(context: Context, id: String) =
-        DownloadService.sendRemoveDownload(context, EpisodeDownloadService::class.java, id, false)
+    fun remove(context: Context, id: String) = manager(context).removeDownload(id)
 
-    fun removeAll(context: Context) =
-        DownloadService.sendRemoveAllDownloads(context, EpisodeDownloadService::class.java, false)
+    fun removeAll(context: Context) = manager(context).removeAllDownloads()
 
     fun usedBytes(): Long = items.sumOf { it.bytes }
 }
