@@ -80,6 +80,7 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line2);bor
 .sPvBody{position:relative;display:flex;gap:8px;align-items:flex-end;padding:22px 12px 0}
 .sPvBody b{font-size:9px;letter-spacing:1px;color:#fff;padding:6px 10px;border-radius:20px}
 .sPvBody i{display:block;width:46px;height:30px;border-radius:3px;background:#2a2933}
+.mres{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:14px}.mres button{background:var(--card2);border:1px solid var(--line2);border-radius:10px;padding:0;overflow:hidden;cursor:pointer;color:var(--txt);text-align:left;font-family:inherit}.mres img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block;background:#000}.mres span{display:block;padding:7px 8px;font-size:12px;line-height:1.3}.mres .scan{grid-column:1/-1;display:flex;gap:10px;align-items:center;padding:8px;text-align:left}.mres .scan img{width:44px;aspect-ratio:2/3}
 @media (max-width:900px){.look{grid-template-columns:1fr}.phone{position:static;max-width:280px;margin:auto}}
 /* ---------- Layout com menu lateral ---------- */
 body{background:radial-gradient(900px 500px at 85% -10%,rgba(124,92,255,.13),transparent 60%),radial-gradient(700px 420px at -10% 110%,rgba(255,77,109,.09),transparent 60%),var(--bg);background-attachment:fixed}
@@ -243,7 +244,7 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
 <div class="shell">
 <aside class="side" id="side">
   <div class="brand"><i>BA</i><h1>Better<span>Anime</span><small>Painel administrativo</small></h1></div>
-  <nav><div class="ngroup">Painel</div><button data-t="home" class="on"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Visão geral</span></button><button data-t="stats"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Estatísticas</span></button><div class="ngroup">Gestão</div><button data-t="users"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Usuários</span></button><button data-t="alerts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg><span>Avisos</span><span id="aBadge" class="badge hidden">0</span></button><button data-t="notif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>Notificações</span></button><button data-t="cmts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Comentários</span></button><button data-t="reports"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg><span>Reportes</span><span id="rBadge" class="badge hidden">0</span></button><div class="ngroup">App</div><button data-t="look"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-2-2s1-2 2-2h2a3 3 0 0 0 3-3"/></svg><span>Aparência</span></button><button data-t="ads"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l2.5-6L12 15M8 13h3M15 9v6h1.5a2 2 0 0 0 0-6z"/></svg><span>Unity Ads</span></button><button data-t="intros"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg><span>Aberturas</span></button><div class="ngroup">Sistema</div><button data-t="keys"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg><span>Chaves</span></button><button data-t="upd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg><span>Atualização</span></button><button data-t="audit"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>Registro</span></button></nav>
+  <nav><div class="ngroup">Painel</div><button data-t="home" class="on"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Visão geral</span></button><button data-t="stats"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Estatísticas</span></button><div class="ngroup">Gestão</div><button data-t="users"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Usuários</span></button><button data-t="alerts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg><span>Avisos</span><span id="aBadge" class="badge hidden">0</span></button><button data-t="notif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>Notificações</span></button><button data-t="cmts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Comentários</span></button><button data-t="reports"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg><span>Reportes</span><span id="rBadge" class="badge hidden">0</span></button><div class="ngroup">App</div><button data-t="look"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-2-2s1-2 2-2h2a3 3 0 0 0 3-3"/></svg><span>Aparência</span></button><button data-t="ads"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l2.5-6L12 15M8 13h3M15 9v6h1.5a2 2 0 0 0 0-6z"/></svg><span>Unity Ads</span></button><button data-t="intros"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg><span>Aberturas</span></button><button data-t="media"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg><span>Mídias</span></button><div class="ngroup">Sistema</div><button data-t="keys"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg><span>Chaves</span></button><button data-t="upd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg><span>Atualização</span></button><button data-t="audit"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>Registro</span></button></nav>
   <div class="me"><span class="meav" id="meAv">A</span><div class="meinfo"><b id="meName">Administrador</b><span id="who" class="mono"></span></div>
     <button class="iconbtn" id="out" title="Sair"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></button></div>
 </aside>
@@ -415,6 +416,28 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
   <div class="card" style="padding:0"><div class="tbl" style="border:0"><table><thead><tr><th>Anime</th><th>Caminho</th><th>Abertura</th><th>Atualizado</th><th></th></tr></thead><tbody id="iBody"></tbody></table></div></div>
 </section>
 
+<section id="t-media" class="hidden">
+  <div class="head"><div><h2>Mídias (players próprios)</h2><p>Episódios que estão sem player na API. Cole o link de um vídeo seu e ele fica salvo no seu banco de dados: o site passa a tocar esse vídeo. Se a API tiver o mesmo idioma, o seu link tem prioridade.</p></div></div>
+  <div class="card"><h3>Procurar obra</h3>
+    <div class="row"><div><label>Nome do anime ou filme</label><input id="mQ" placeholder="Ex.: Naruto"></div></div>
+    <button class="btn" id="mSearch">Procurar</button> <button class="btn g" id="mScan">Verificar últimos lançamentos sem player</button>
+    <div id="mResults" class="mres"></div>
+  </div>
+  <div class="card hidden" id="mAnimeCard"><h3 id="mAnimeTitle">—</h3>
+    <div class="row" style="align-items:end">
+      <div><label>Temporada</label><select id="mSeason"></select></div>
+      <div class="chk" style="margin-top:0"><input type="checkbox" id="mOnlyMissing" checked><label for="mOnlyMissing">Mostrar só episódios sem player</label></div>
+    </div>
+    <p class="note" id="mCheckNote"></p>
+    <div class="tbl" style="margin-top:10px"><table><thead><tr><th>Episódio</th><th>Na API</th><th>Seu player</th><th></th></tr></thead><tbody id="mEpBody"></tbody></table></div>
+    <div id="mPager" style="margin-top:8px"></div>
+  </div>
+  <div class="card" style="padding:0">
+    <div style="display:flex;gap:10px;align-items:center;padding:14px 16px 0"><h3 style="margin:0;flex:1">Seus players salvos</h3><input id="mFilter" placeholder="Filtrar…" style="max-width:220px;margin:0"></div>
+    <div class="tbl" style="border:0;margin-top:10px"><table><thead><tr><th>Obra</th><th>Episódio</th><th>Idioma</th><th>Tipo</th><th>Link</th><th></th></tr></thead><tbody id="mBody"></tbody></table></div>
+  </div>
+</section>
+
 <section id="t-ads" class="hidden">
   <div class="head"><div><h2>Unity Ads</h2><p>Contas VIP nunca veem anúncios. O app lê estes dados ao abrir.</p></div></div>
   <div class="card"><h3>Projeto</h3>
@@ -486,6 +509,17 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
   <div class="chk"><input type="checkbox" id="dAdm"><label for="dAdm" style="margin:0">Administrador</label></div>
   <div><button class="btn" id="dSave">Salvar</button> <button class="btn g" id="d30">+30 dias VIP</button> <button class="btn g" id="dClose">Cancelar</button></div>
 </dialog>
+<dialog id="mDlg"><h2 style="margin-top:0">Player do episódio</h2>
+  <p class="note" id="mDlgInfo" style="margin-top:0"></p>
+  <div class="row">
+    <div><label>Idioma</label><select id="mAudio"><option value="legendado">Legendado</option><option value="dublado">Dublado</option></select></div>
+    <div><label>Tipo</label><select id="mKind"><option value="video">Vídeo direto (.mp4, .m3u8, .webm)</option><option value="embed">Player de outro site (embed)</option></select></div>
+  </div>
+  <label>Link (https://…)</label><input id="mUrl" placeholder="https://…/episodio.mp4">
+  <label>Observação (opcional)</label><input id="mNote" placeholder="Ex.: enviado por mim">
+  <p class="note">Vídeo direto toca no player do site (com velocidade, pular abertura etc.). Embed mostra o player do outro site dentro da página.</p>
+  <div><button class="btn" id="mSave">Salvar player</button> <button class="btn g" id="mTest">Testar link</button> <button class="btn g" id="mClose">Cancelar</button></div>
+</dialog>
 <div id="toast"></div>
 
 <script>
@@ -532,10 +566,10 @@ async function boot(){
   const h = new Date().getHours();
   $("hello").textContent = (h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite") + ", " + (p.name || "admin") + "!";
   const start = (location.hash || "").slice(1); if (TABS.includes(start)) go(start); $("login").classList.add("hidden"); $("app").classList.remove("hidden");
-  loadUsers(); loadCfg(); loadNotifs(); loadAlerts(); loadComments(); loadStats(); loadIntros(); loadAudit(); loadReports();
+  loadUsers(); loadCfg(); loadNotifs(); loadAlerts(); loadComments(); loadStats(); loadIntros(); loadAudit(); loadReports(); loadMedia();
 }
 
-const TABS = ["home","stats","users","alerts","notif","cmts","reports","look","intros","ads","keys","upd","audit"];
+const TABS = ["home","stats","users","alerts","notif","cmts","reports","look","intros","media","ads","keys","upd","audit"];
 function go(t){
   const b = document.querySelector(`nav button[data-t="${t}"]`); if (!b) return;
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x===b));
@@ -545,7 +579,7 @@ function go(t){
   $("pageTitle").textContent = label; $("crumb").textContent = label;
   $("side").classList.remove("open"); $("scrim").classList.remove("open");
   scrollTo({ top: 0 }); try { history.replaceState(null, "", "#" + t); } catch {}
-  if (me) ({ stats: loadStats, audit: loadAudit, intros: loadIntros, reports: loadReports })[t]?.();
+  if (me) ({ stats: loadStats, audit: loadAudit, intros: loadIntros, reports: loadReports, media: loadMedia })[t]?.();
 }
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.t));
 document.addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (g) { e.preventDefault(); go(g.dataset.go); } });
@@ -758,6 +792,148 @@ $("iSave").onclick = async () => {
   const { error } = await sb.from("anime_intros").upsert({ anime_path: path, title: $("iTitle").value.trim(), start_sec: a, end_sec: b, updated_at: new Date().toISOString() });
   if (error) return toast(error.message, "err");
   toast("Abertura salva", "ok"); ["iPath","iTitle","iStart","iEnd"].forEach(i => $(i).value = ""); loadIntros();
+};
+
+// ---------- Mídias (players próprios) ----------
+const API = SUPABASE_URL + "/functions/v1/anime-api";
+const api = async (path, params = {}) => {
+  const u = new URL(API); u.searchParams.set("path", path);
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") u.searchParams.set(k, v);
+  const r = await fetch(u); if (!r.ok) throw new Error(r.status === 404 ? "Não encontrado na API" : "API respondeu " + r.status);
+  return r.json();
+};
+const titleOf = t => (t && (t.BR || t.US || t.JP)) || "Sem título";
+const pad2 = n => String(n).padStart(2, "0");
+const AUD = { legendado: "Legendado", dublado: "Dublado" };
+let media = [], mAnime = null, mEps = [], mStatus = {}, mPage = 0, mEditing = null;
+const M_PAGE = 40;
+
+async function loadMedia(){
+  const { data, error } = await sb.from("episode_media").select("*").order("updated_at", { ascending: false }).limit(500);
+  if (error) return toast(error.message, "err");
+  media = data || []; renderMedia(); if (mAnime) renderEps();
+}
+function renderMedia(){
+  const q = $("mFilter").value.toLowerCase();
+  $("mBody").innerHTML = media.filter(m => !q || (m.anime_title + " " + m.url + " " + m.note).toLowerCase().includes(q)).map(m => `<tr>
+    <td>${esc(m.anime_title || m.anime_id)}<div class="mono">/anime/${esc(m.anime_id)}</div></td>
+    <td style="white-space:nowrap">T${m.season} · Ep ${pad2(m.number)}</td><td>${AUD[m.audio] || esc(m.audio)}</td>
+    <td><span class="tag ${m.kind === "embed" ? "adm" : "t-ok"}">${m.kind === "embed" ? "Embed" : "Vídeo"}</span></td>
+    <td class="mono" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(m.url)}">${esc(m.url)}</td>
+    <td style="white-space:nowrap;text-align:right"><button class="btn g s" onclick="editMedia(${m.id})">Editar</button><button class="btn r s" onclick="delMedia(${m.id})">Apagar</button></td></tr>`).join("")
+    || '<tr><td colspan="6" class="empty">Nenhum player salvo ainda.</td></tr>';
+}
+$("mFilter").oninput = renderMedia;
+
+$("mSearch").onclick = async () => {
+  const q = $("mQ").value.trim(); if (!q) return toast("Digite o nome da obra");
+  const box = $("mResults"); box.innerHTML = '<p class="note">Procurando…</p>';
+  try {
+    const r = await api("/animes/pesquisar", { q });
+    const list = r.data || [];
+    box.innerHTML = list.slice(0, 24).map(a => `<button onclick="openAnime('${esc(a.id)}')"><img src="${esc(a.poster_src || "")}" loading="lazy" alt=""><span>${esc(titleOf(a.titles))}${a.audio ? " · " + esc(a.audio) : ""}</span></button>`).join("") || '<p class="note">Nada encontrado.</p>';
+  } catch (e) { box.innerHTML = `<p class="note">${esc(e.message)}</p>`; }
+};
+$("mQ").onkeydown = e => { if (e.key === "Enter") $("mSearch").click(); };
+
+// Episódio sem player = a API não traz nenhum stream online com link https.
+async function streamsOf(epId){
+  try {
+    const r = await api("/episode/" + epId);
+    return (r.data?.streams || []).filter(s => !s.is_offline && String(s.url || "").startsWith("https://")).map(s => String(s.audio || "").toLowerCase());
+  } catch { return null; }
+}
+async function pool(items, n, fn){ let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const it = items[i++]; await fn(it); } })); }
+
+$("mScan").onclick = async () => {
+  const box = $("mResults"); box.innerHTML = '<p class="note">Verificando os últimos lançamentos…</p>';
+  try {
+    const h = await api("/home");
+    const items = ((h.data?.carousels || []).find(c => c.key === "new-episodes")?.items || []).slice(0, 30);
+    const missing = [];
+    await pool(items, 4, async it => { const st = await streamsOf(it.id); if (st && st.length === 0) missing.push(it); });
+    if (!missing.length) { box.innerHTML = '<p class="note">Todos os últimos lançamentos têm player na API.</p>'; return; }
+    const det = await Promise.all(missing.map(async it => { try { const e = await api("/episode/" + it.id); return { it, anime: e.data?.anime }; } catch { return { it, anime: null }; } }));
+    box.innerHTML = det.map(({ it, anime }) => `<div class="scan card" style="margin:0"><img src="${esc(it.poster_src || anime?.poster_src || "")}" alt=""><div style="flex:1"><b>${esc(titleOf(it.titles || anime?.titles))}</b><div class="mono">Episódio ${pad2(it.number || 0)} · sem player na API</div></div>${anime ? `<button class="btn g s" onclick="openAnime('${esc(anime.id)}')">Abrir obra</button>` : ""}</div>`).join("");
+  } catch (e) { box.innerHTML = `<p class="note">${esc(e.message)}</p>`; }
+};
+
+window.openAnime = async id => {
+  $("mAnimeCard").classList.remove("hidden"); $("mAnimeTitle").textContent = "Carregando…"; $("mEpBody").innerHTML = ""; $("mPager").innerHTML = "";
+  try {
+    const r = await api("/anime/" + id);
+    mAnime = { id, title: titleOf(r.data?.hero?.titles), format: r.data?.format };
+    mEps = (r.data?.episodes || []).slice().sort((a, b) => a.season - b.season || a.number - b.number);
+    mStatus = {}; mPage = 0;
+    const seasons = [...new Set(mEps.map(e => e.season))];
+    $("mSeason").innerHTML = seasons.map(s => `<option value="${s}">Temporada ${s}</option>`).join("");
+    $("mAnimeTitle").textContent = `${mAnime.title} · ${mEps.length} episódios`;
+    $("mAnimeCard").scrollIntoView({ behavior: "smooth", block: "start" });
+    renderEps(); checkPage();
+  } catch (e) { $("mAnimeTitle").textContent = e.message; }
+};
+$("mSeason").onchange = () => { mPage = 0; renderEps(); checkPage(); };
+$("mOnlyMissing").onchange = () => renderEps();
+
+const seasonEps = () => mEps.filter(e => String(e.season) === $("mSeason").value);
+const pageEps = () => seasonEps().slice(mPage * M_PAGE, (mPage + 1) * M_PAGE);
+const mineOf = e => media.filter(m => m.anime_id === mAnime.id && m.season === e.season && m.number === e.number);
+
+async function checkPage(){
+  const eps = pageEps().filter(e => !(e.id in mStatus));
+  $("mCheckNote").textContent = eps.length ? `Verificando ${eps.length} episódios na API…` : "";
+  await pool(eps, 4, async e => { mStatus[e.id] = await streamsOf(e.id); renderEps(); });
+  $("mCheckNote").textContent = "";
+}
+function renderEps(){
+  if (!mAnime) return;
+  const only = $("mOnlyMissing").checked;
+  const rows = pageEps().filter(e => !only || !(e.id in mStatus) || (mStatus[e.id] && mStatus[e.id].length === 0) || mStatus[e.id] === null);
+  $("mEpBody").innerHTML = rows.map(e => {
+    const st = mStatus[e.id];
+    const api = !(e.id in mStatus) ? '<span class="tag free">verificando…</span>' : st === null ? '<span class="tag exp">erro</span>' : st.length ? `<span class="tag t-ok">${st.map(a => AUD[a] || a).join(" + ")}</span>` : '<span class="tag exp">sem player</span>';
+    const mine = mineOf(e).map(m => `<span class="tag vip">${AUD[m.audio]} · ${m.kind === "embed" ? "embed" : "vídeo"}</span>`).join(" ") || '<span class="mono">—</span>';
+    return `<tr><td style="white-space:nowrap">Ep ${pad2(e.number)}${e.title && e.title !== "Episódio " + e.number ? `<div class="mono">${esc(e.title)}</div>` : ""}</td><td>${api}</td><td>${mine}</td>
+      <td style="text-align:right"><button class="btn s" onclick="addMedia('${esc(e.id)}')">Adicionar player</button></td></tr>`;
+  }).join("") || '<tr><td colspan="4" class="empty">Nenhum episódio sem player nesta página.</td></tr>';
+  const pages = Math.ceil(seasonEps().length / M_PAGE);
+  $("mPager").innerHTML = pages > 1 ? Array.from({ length: pages }, (_, i) => `<button class="btn ${i === mPage ? "" : "g"} s" onclick="mGo(${i})">${i * M_PAGE + 1}–${Math.min((i + 1) * M_PAGE, seasonEps().length)}</button>`).join("") : "";
+}
+window.mGo = i => { mPage = i; renderEps(); checkPage(); };
+
+function openDlg(info){ $("mDlgInfo").textContent = info; $("mDlg").showModal(); }
+window.addMedia = epId => {
+  const e = mEps.find(x => x.id === epId); if (!e) return;
+  const st = mStatus[e.id] || [];
+  mEditing = { id: null, anime_id: mAnime.id, anime_title: mAnime.title, season: e.season, number: e.number, episode_id: e.id };
+  $("mAudio").value = st.includes("legendado") && !st.includes("dublado") ? "dublado" : "legendado";
+  $("mKind").value = "video"; $("mUrl").value = ""; $("mNote").value = "";
+  openDlg(`${mAnime.title} · Temporada ${e.season} · Episódio ${pad2(e.number)}`);
+};
+window.editMedia = id => {
+  const m = media.find(x => x.id === id); if (!m) return;
+  mEditing = { ...m };
+  $("mAudio").value = m.audio; $("mKind").value = m.kind; $("mUrl").value = m.url; $("mNote").value = m.note || "";
+  openDlg(`${m.anime_title || m.anime_id} · Temporada ${m.season} · Episódio ${pad2(m.number)}`);
+};
+window.delMedia = async id => {
+  if (!confirm("Apagar este player? O episódio volta a usar só a API.")) return;
+  const { error } = await sb.from("episode_media").delete().eq("id", id);
+  if (error) return toast(error.message, "err");
+  toast("Player apagado", "ok"); loadMedia();
+};
+$("mUrl").oninput = () => { const v = $("mUrl").value.trim().toLowerCase(); if (/\.(mp4|m3u8|webm)(\?|$)/.test(v)) $("mKind").value = "video"; };
+$("mClose").onclick = () => $("mDlg").close();
+$("mTest").onclick = () => { const v = $("mUrl").value.trim(); if (!v.startsWith("https://")) return toast("O link precisa começar com https://", "err"); window.open(v, "_blank", "noopener"); };
+$("mSave").onclick = async () => {
+  const url = $("mUrl").value.trim();
+  if (!/^https:\/\/[^\s]{6,}$/.test(url) || url.length > 1000) return toast("Cole um link válido começando com https://", "err");
+  const row = { anime_id: mEditing.anime_id, anime_title: (mEditing.anime_title || "").slice(0, 200), season: mEditing.season, number: mEditing.number,
+    episode_id: mEditing.episode_id || null, audio: $("mAudio").value, kind: $("mKind").value, url, note: $("mNote").value.trim().slice(0, 300), updated_at: new Date().toISOString() };
+  const q = mEditing.id ? sb.from("episode_media").update(row).eq("id", mEditing.id) : sb.from("episode_media").upsert(row, { onConflict: "anime_id,season,number,audio" });
+  const { error } = await q;
+  if (error) return toast(error.message, "err");
+  $("mDlg").close(); toast("Player salvo. O site já usa este link.", "ok"); loadMedia();
 };
 
 // ---------- Registro ----------
