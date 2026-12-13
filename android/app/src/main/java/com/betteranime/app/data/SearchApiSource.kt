@@ -16,7 +16,9 @@ internal data class SearchHit(val ref: CatalogRef, val audio: String = "", val y
 internal data class SearchPage(
     val items: List<SearchHit>, val nextPage: Int?, val incomplete: Boolean = false,
     val failure: String? = null, val receivedCount: Int = items.size, val ignoredCount: Int = 0,
-    val restrictedCount: Int = 0
+    val restrictedCount: Int = 0,
+    /** Gêneros que a API aceita no filtro (meta.genres). */
+    val genres: List<String> = emptyList()
 )
 
 internal object SearchApiSource {
@@ -65,8 +67,12 @@ internal object SearchApiSource {
             SearchHit(CatalogRef(title, path, imageUrl = image), audio, year)
         }.distinctBy { it.ref.path }
         val last = meta.optInt("last_page", page)
+        val genreArray = meta.optJSONArray("genres")
+        val genres = (0 until minOf(genreArray?.length() ?: 0, 80)).mapNotNull { i ->
+            genreArray?.optString(i)?.trim()?.takeIf { it.isNotBlank() && it.length <= 40 }
+        }.distinct()
         SearchPage(items, (page + 1).takeIf { page < last && page < (if (query != null) 100 else 1000) },
-            receivedCount = data.length(), ignoredCount = (data.length() - items.size).coerceAtLeast(0))
+            receivedCount = data.length(), ignoredCount = (data.length() - items.size).coerceAtLeast(0), genres = genres)
     }.getOrNull()
 
     fun configured(context: Context): Boolean =

@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -51,7 +53,6 @@ import com.betteranime.app.data.CatalogListApiSource
 import com.betteranime.app.ui.components.ArtworkSkeleton
 import com.betteranime.app.data.HomeCatalog
 import com.betteranime.app.data.ScheduleSource
-import com.betteranime.app.data.DetailSource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
 import com.betteranime.app.ui.components.BATopBar
@@ -70,13 +71,16 @@ fun AnimeListScreen(onMenu: () -> Unit, onSearch: () -> Unit, onOpenAnime: (Cata
 
     val context = LocalContext.current
     var local by remember(films) { mutableStateOf(if (films) emptyList() else HomeCatalog.entries(context)) }
-    var remotePages by remember(films) { mutableStateOf<Map<Int, List<CatalogRef>>>(emptyMap()) }
-    var page by remember(films) { mutableStateOf(1) }
-    var nextPage by remember(films) { mutableStateOf<Int?>(null) }
-    var retry by remember(films) { mutableStateOf(0) }
-    var loading by remember(films) { mutableStateOf(true) }
-    var failure by remember(films) { mutableStateOf<String?>(null) }
-    var incomplete by remember(films) { mutableStateOf(false) }
+    // Paginação recomeça ao trocar o gênero: o filtro de gênero é feito pela API.
+    var remotePages by remember(films, genre) { mutableStateOf<Map<Int, List<CatalogRef>>>(emptyMap()) }
+    var page by remember(films, genre) { mutableStateOf(1) }
+    var nextPage by remember(films, genre) { mutableStateOf<Int?>(null) }
+    var retry by remember(films, genre) { mutableStateOf(0) }
+    var loading by remember(films, genre) { mutableStateOf(true) }
+    var failure by remember(films, genre) { mutableStateOf<String?>(null) }
+    var incomplete by remember(films, genre) { mutableStateOf(false) }
+    // Lista oficial de gêneros da API (vem junto de qualquer página).
+    var apiGenres by remember(films) { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(films) {
         if (!films) {
             HomeCatalog.refresh(context.applicationContext)
@@ -89,10 +93,11 @@ fun AnimeListScreen(onMenu: () -> Unit, onSearch: () -> Unit, onOpenAnime: (Cata
             local = HomeCatalog.entries(context)
         }
     }
-    LaunchedEffect(films, page, retry) {
+    LaunchedEffect(films, genre, page, retry) {
         loading = true
         failure = null
-        val result = CatalogListApiSource.load(context.applicationContext, films, page)
+        val result = CatalogListApiSource.load(context.applicationContext, films, page, genre)
+        if (result.genres.isNotEmpty() && result.genres != apiGenres) apiGenres = result.genres
         if (result.failure != null) {
             failure = result.failure
         } else {
@@ -104,8 +109,9 @@ fun AnimeListScreen(onMenu: () -> Unit, onSearch: () -> Unit, onOpenAnime: (Cata
     }
     // Ordem estável: páginas na ordem em que chegam (novas vão para o fim, nada "pula" de lugar
     // enquanto a pessoa rola); obras só do cache local entram depois das da API.
-    val entries = remember(remotePages, local) {
-        (remotePages.toSortedMap().values.flatten() + local).groupBy { it.path }.values.map { refs ->
+    // Com gênero escolhido, só entram obras que a API devolveu para ele (o cache local não sabe gênero).
+    val entries = remember(remotePages, local, genre) {
+        (remotePages.toSortedMap().values.flatten() + (if (genre == null) local else emptyList())).groupBy { it.path }.values.map { refs ->
             val first = refs.first()
             first.copy(imageUrl = refs.firstOrNull { it.title == first.title && it.imageUrl.isNotBlank() }?.imageUrl.orEmpty())
         }
@@ -115,21 +121,16 @@ fun AnimeListScreen(onMenu: () -> Unit, onSearch: () -> Unit, onOpenAnime: (Cata
     // quando a letra/gênero escolhido quase não tem obras.
     var emptyStreak by remember(films, letter, genre) { mutableStateOf(0) }
     var lastFilteredCount by remember(films, letter, genre) { mutableStateOf(0) }
-    // Gêneros lidos do cache fora da thread da tela (antes travava a rolagem a cada página nova).
-    val genresByPath by androidx.compose.runtime.produceState(emptyMap<String, List<String>>(), entries) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            entries.associate { it.path to DetailSource.snapshot(context, it)?.genres.orEmpty() }
-        }
-    }
-    val genres = genresByPath.values.flatten().distinct().sorted()
+    val genres = apiGenres
     val list = entries.filter { a ->
-        val okLetter = when (letter) {
+        when (letter) {
             null -> true
             "#" -> a.title.firstOrNull()?.isLetter() != true
             else -> a.title.firstOrNull()?.uppercase() == letter
         }
-        okLetter && (genre == null || genre in genresByPath[a.path].orEmpty())
     }
+    // Filmes são poucos (~17 páginas): com uma letra escolhida, carrega tudo para o resultado ficar completo.
+    val loadAllForLetter = films && letter != null
 
     StripedScreen {
         Column(Modifier.fillMaxSize()) {
@@ -137,12 +138,13 @@ fun AnimeListScreen(onMenu: () -> Unit, onSearch: () -> Unit, onOpenAnime: (Cata
             if (films) Text("FILMES", color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
             // Carregamento infinito: ao chegar a ~3 fileiras do fim, busca a próxima página sozinho.
             val currentList = rememberUpdatedState(list)
-            LaunchedEffect(gridState, films) {
+            LaunchedEffect(gridState, films, genre, loadAllForLetter) {
                 // Reemite após cada página: se a tela continua perto do fim, carrega a seguinte.
                 snapshotFlow {
                     val info = gridState.layoutInfo
                     val last = info.visibleItemsInfo.lastOrNull()?.index ?: 0
-                    last >= info.totalItemsCount - 7 && !loading && failure == null && nextPage != null && emptyStreak < 6
+                    (loadAllForLetter || last >= info.totalItemsCount - 7) && !loading && failure == null && nextPage != null &&
+                        (loadAllForLetter || emptyStreak < 6)
                 }.collect { shouldLoad -> if (shouldLoad) nextPage?.let { page = it; loading = true } }
             }
             LaunchedEffect(remotePages.size) {
@@ -232,7 +234,9 @@ fun AnimeListScreen(onMenu: () -> Unit, onSearch: () -> Unit, onOpenAnime: (Cata
             confirmButton = { TextButton(onClick = { genre = null; showGenres = false }) { Text("Limpar") } },
             title = { Text("Gênero") },
             text = {
-                Column {
+                // Rolável: são 24 gêneros.
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                    if (genres.isEmpty()) Text("Carregando gêneros…", color = BAColors.TextDim)
                     genres.forEach { g ->
                         Text(
                             g, color = Color.White, fontSize = 18.sp,
