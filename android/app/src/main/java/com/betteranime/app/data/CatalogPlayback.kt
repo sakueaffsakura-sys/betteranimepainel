@@ -9,7 +9,9 @@ import org.json.JSONObject
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
-data class AuthorizedMedia(val uri: Uri, val hls: Boolean, val language: String, val qualities: List<String> = emptyList(), val intro: LongRange? = null)
+data class AuthorizedMedia(val uri: Uri, val hls: Boolean, val language: String, val qualities: List<String> = emptyList(), val intro: LongRange? = null,
+                           /** Player de outro site (painel > Mídias, tipo embed): abre numa WebView, não no ExoPlayer. */
+                           val embed: Boolean = false)
 enum class PlaybackIssue { CATALOG_UNAVAILABLE, EPISODE_NOT_FOUND, EPISODE_MISMATCH, API_UNAVAILABLE, NO_ONLINE_STREAM, SOURCE_NOT_ALLOWED, NOT_CONFIGURED }
 data class PlaybackAvailability(val sources: List<AuthorizedMedia>, val verified: Boolean = false, val issue: PlaybackIssue? = null, val diagnostic: String? = null)
 
@@ -54,13 +56,27 @@ object CatalogPlayback {
         if (!ContentFilter.allows(ref)) return PlaybackAvailability(emptyList(), issue = PlaybackIssue.SOURCE_NOT_ALLOWED, diagnostic = "Este título não está disponível no app.")
         val memoKey = "${ref.path}:$season:$episode:$episodeId"
         if (!forceRefresh) recent.get(memoKey)?.takeIf { System.currentTimeMillis() - it.first < INSPECT_TTL }?.let { return it.second }
-        return inspectUncached(context, ref, episode, season, episodeId, forceRefresh).also {
+        return withCustom(inspectUncached(context, ref, episode, season, episodeId, forceRefresh), ref, episode, season).also {
             if (it.sources.isNotEmpty()) {
                 recent.put(memoKey, System.currentTimeMillis() to it)
                 // Abre a conexão com o servidor do vídeo enquanto a pessoa ainda escolhe o idioma.
-                it.sources.map { s -> s.uri }.distinctBy { u -> u.host }.forEach(PlayerFactory::warmUp)
+                it.sources.filterNot { s -> s.embed }.map { s -> s.uri }.distinctBy { u -> u.host }.forEach(PlayerFactory::warmUp)
             } else recent.remove(memoKey)
         }
+    }
+
+    /** Players cadastrados no painel (aba Mídias): entram no lugar do mesmo idioma da API ou suprem a falta dele. */
+    private suspend fun withCustom(base: PlaybackAvailability, ref: CatalogRef, episode: Int, season: Int): PlaybackAvailability {
+        if (!ContentFilter.allows(ref)) return base
+        val custom = Cloud.customMedia(ref.path, season, episode).mapNotNull { m ->
+            val language = when (m.audio) { "dublado" -> "Dublado"; "legendado" -> "Legendado"; else -> return@mapNotNull null }
+            val uri = Uri.parse(m.url)
+            if (uri.scheme != "https" || uri.host.isNullOrBlank() || uri.userInfo != null) return@mapNotNull null
+            val path = uri.path.orEmpty().lowercase()
+            AuthorizedMedia(uri, hls = !m.embed && path.endsWith(".m3u8"), language = language, embed = m.embed)
+        }
+        if (custom.isEmpty()) return base
+        return base.copy(sources = (custom + base.sources).distinctBy { it.language.lowercase() }, issue = null)
     }
 
     private suspend fun inspectUncached(context: Context, ref: CatalogRef, episode: Int, season: Int, episodeId: String?, forceRefresh: Boolean): PlaybackAvailability {

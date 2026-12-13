@@ -86,6 +86,7 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     // Atualizações dentro do app pelo Google Play (obrigatória = imediata, opcional = flexível).
     implementation("com.google.android.play:app-update-ktx:2.1.0")
+    implementation("com.google.android.play:review:2.0.2")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

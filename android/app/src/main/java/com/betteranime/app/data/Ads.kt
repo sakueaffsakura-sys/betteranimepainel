@@ -119,6 +119,7 @@ object Ads {
         val n = prefs.getInt("since_ad", 0) + 1
         prefs.edit().putStringSet("counted", next).putInt("since_ad", n).apply()
         track("episode_watched", "$n/$effectiveEvery")
+        appContext?.let { ReviewPrompt.episodeWatched(it) }
     }
 
     /** Há anúncio pendente antes deste episódio? (nunca para VIP ou sem anúncio configurado) */

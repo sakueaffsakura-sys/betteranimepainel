@@ -68,6 +68,8 @@ object EpisodeActions {
                     .sources.firstOrNull { it.language.equals(language, true) }
             }.getOrNull()
             if (media == null) { toast(context, "Este episódio não está disponível agora."); return@launch }
+            // Player de outro site (embed) só abre dentro do app.
+            if (media.embed) { toast(context, "Este episódio toca só dentro do app."); return@launch }
             val title = "${ref.title} - Episódio %02d".format(ep.number)
             val launch = {
                 Ads.onProgress("${ref.path}:${ep.season}:${ep.number}", 1, 1)

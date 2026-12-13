@@ -259,6 +259,28 @@ object Cloud {
         }.getOrNull().also { if (it != null) introCache[animePath] = it else introMissing[animePath] = System.currentTimeMillis() }
     }
 
+    // ---------- Players próprios (painel > Mídias) ----------
+    data class CustomMedia(val audio: String, val embed: Boolean, val url: String)
+    private val mediaCache = android.util.LruCache<String, Pair<Long, List<CustomMedia>>>(32)
+
+    /** Players cadastrados no painel para o episódio (vídeo direto ou embed). Cache de 60 s. */
+    suspend fun customMedia(animePath: String, season: Int, number: Int): List<CustomMedia> = withContext(Dispatchers.IO) {
+        val animeId = animePath.removePrefix("/anime/").takeIf { Regex("^[A-Za-z0-9_-]{1,80}$").matches(it) } ?: return@withContext emptyList()
+        val key = "$animeId:$season:$number"
+        mediaCache.get(key)?.takeIf { System.currentTimeMillis() - it.first < 60_000L }?.let { return@withContext it.second }
+        val list = runCatching {
+            val arr = JSONArray(http("GET", "/rest/v1/episode_media?select=audio,kind,url&anime_id=eq.$animeId&season=eq.$season&number=eq.$number", auth = false))
+            (0 until minOf(arr.length(), 10)).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val url = o.optString("url")
+                if (!url.startsWith("https://") || url.length > 1000) return@mapNotNull null
+                CustomMedia(o.optString("audio").lowercase(), o.optString("kind") == "embed", url)
+            }
+        }.getOrDefault(emptyList())
+        mediaCache.put(key, System.currentTimeMillis() to list)
+        list
+    }
+
     // ---------- Comentários dos episódios (do próprio app) ----------
     data class Comment(val id: Long, val userId: String, val author: String, val avatar: String, val body: String, val createdAt: Long)
 

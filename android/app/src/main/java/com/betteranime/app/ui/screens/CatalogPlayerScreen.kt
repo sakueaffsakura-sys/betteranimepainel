@@ -206,6 +206,8 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
     DisposableEffect(activity) {
         val previousOrientation = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         onDispose {
+            // Saindo do player depois de alguns episódios: pede a avaliação na Play Store (uma vez).
+            com.betteranime.app.data.ReviewPrompt.maybeAsk(activity)
             activity?.window?.let { window ->
                 WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
             }
@@ -384,6 +386,12 @@ private fun EpisodeVideo(
         PlaybackIssue.NOT_CONFIGURED -> "Fonte de mídia não configurada."
         null -> if (availability?.sources?.isNotEmpty() == true && asset == null) "Idioma selecionado indisponível." else "Mídia indisponível"
     }
+    // Player de outro site (painel > Mídias, tipo embed): WebView no lugar do vídeo.
+    if (asset?.embed == true) {
+        EmbedVideo(asset.uri, availability?.sources?.map { it.language }.orEmpty().distinctBy { it.lowercase() }, language, landscape, modifier,
+            onBack = onBack, onFullscreen = onFullscreen, onLanguage = { onLanguage(it, 0L) })
+        return
+    }
     // Abertura marcada no painel para este anime (usada quando a API não informa).
     val manualIntro by produceState<LongRange?>(null, ref.path) { value = com.betteranime.app.data.Cloud.manualIntro(ref.path) }
     val player = remember(asset) { asset?.let { com.betteranime.app.data.PlayerFactory.create(context.applicationContext) } }
@@ -540,7 +548,11 @@ private fun EpisodeVideo(
                     && it.positionMs < it.durationMs
             }?.positionMs ?: 0L
             player.setMediaItem(MediaItem.Builder().setUri(asset.uri)
-                .setMimeType(if (asset.hls) MimeTypes.APPLICATION_M3U8 else MimeTypes.VIDEO_MP4).build(), resume)
+                .setMimeType(when {
+                    asset.hls -> MimeTypes.APPLICATION_M3U8
+                    asset.uri.path.orEmpty().lowercase().endsWith(".webm") -> MimeTypes.VIDEO_WEBM
+                    else -> MimeTypes.VIDEO_MP4
+                }).build(), resume)
             player.prepare()
             player.playWhenReady = true
             onDispose {
