@@ -372,7 +372,7 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
         <label>Logo do site (PNG ou WEBP com fundo transparente)</label><input id="sLogoFile" type="file" accept="image/png,image/webp">
         <button class="btn g" id="sLogoReset">Voltar ao logo padrão do site</button>
         <label>Fundo do topo do site</label>
-        <select id="sBg"><option value="natal">Árvore de Natal azul</option><option value="listras">Listras (cor das listras do Fundo acima)</option><option value="img">Imagem enviada</option></select>
+        <select id="sBg"><option value="natal">Árvore de Natal azul</option><option value="listras">Azul original do Better Anime</option><option value="img">Imagem enviada</option></select>
         <div id="sBgImgBox"><label>Imagem de fundo do site (JPG, PNG ou WEBP, até 3 MB; larga, de preferência 1920×1080)</label><input id="sBgFile" type="file" accept="image/jpeg,image/png,image/webp"></div>
         <label>Escurecimento do fundo do site: <b id="sDimV">80%</b></label><input id="sDim" type="range" min="0" max="85" step="5" style="padding:0">
         <label>Cor do site</label>
@@ -881,7 +881,7 @@ function brandLogo(){ document.querySelectorAll(".brand i").forEach(i => { i.inn
 $("lDim").oninput = e => { look.bg_dim = +e.target.value; previewLook(); };
 $("lSeason").onchange = e => { look.seasonal_theme = e.target.value; previewLook(); };
 $("lSnow").oninput = e => { look.snow_amount = +e.target.value; previewLook(); };
-$("lStripe").oninput = e => { look.bg_stripe_color = e.target.value.toUpperCase(); previewLook(); previewSite(); };
+$("lStripe").oninput = e => { look.bg_stripe_color = e.target.value.toUpperCase(); previewLook(); };
 $("lBgFile").onchange = e => { const f = e.target.files[0]; if (f && f.size > 3*1024*1024) { toast("Imagem acima de 3 MB"); e.target.value=""; return; } bgFile = f || null; previewLook(); };
 $("lLogoFile").onchange = e => { const f = e.target.files[0]; if (f && f.size > 3*1024*1024) { toast("Imagem acima de 3 MB"); e.target.value=""; return; } logoFile = f || null; previewLook(); };
 $("lBgReset").onclick = () => { bgFile = null; $("lBgFile").value = ""; look.bg_image_url = ""; previewLook(); toast("Clique em Salvar para aplicar"); };
@@ -893,7 +893,7 @@ function previewSite(){
   const bg = $("sPvBg");
   if (sBgMode === "natal") { bg.style.background = 'url("site-natal.jpg") center/cover'; bg.style.opacity = 1 - site.site_bg_dim/100; }
   else if (sBgMode === "img" && bgUrl) { bg.style.background = `url("${bgUrl}") center/cover`; bg.style.opacity = 1 - site.site_bg_dim/100; }
-  else { bg.style.background = `repeating-linear-gradient(135deg,transparent 0 3.3px,${look.bg_stripe_color}61 3.3px 4.5px)`; bg.style.opacity = 1; }
+  else { bg.style.background = 'url("site-xfundo2.webp") center/cover'; bg.style.opacity = 1 - site.site_bg_dim/100; }
   $("sPvLogo").src = sLogoFile ? URL.createObjectURL(sLogoFile) : (site.site_logo_url || "site-logo.png");
   const red = site.site_color === "natal";
   $("sPvBtn").style.background = red ? "#b31b1b" : "#0d2fa7";
