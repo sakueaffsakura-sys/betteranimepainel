@@ -334,11 +334,11 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
 </section>
 
 <section id="t-look" class="hidden">
-  <div class="head"><div><h2>Aparência do app</h2><p>Fundo das telas e logo do topo. O app aplica ao abrir (ou em até 10 minutos se já estiver aberto).</p></div></div>
+  <div class="head"><div><h2>Aparência do app e do site</h2><p>Capa (fundo), logo, tema sazonal e redes sociais. O app aplica ao abrir (ou em até 10 minutos se já estiver aberto); o site aplica ao abrir a página (ou em até 5 minutos).</p></div></div>
   <div class="look">
     <div>
       <div class="card"><h3>Fundo</h3>
-        <label>Imagem de fundo (JPG, PNG ou WEBP, até 3 MB — vertical fica melhor)</label><input id="lBgFile" type="file" accept="image/jpeg,image/png,image/webp">
+        <label>Imagem de fundo / capa (JPG, PNG ou WEBP, até 3 MB). No app vertical fica melhor; no site ela aparece no topo, atrás do menu, e vai sumindo para o fundo.</label><input id="lBgFile" type="file" accept="image/jpeg,image/png,image/webp">
         <label>Escurecimento da imagem: <b id="lDimV">35%</b></label><input id="lDim" type="range" min="0" max="85" step="5" style="padding:0">
         <label>Cor das listras (fundo padrão, sem imagem)</label><input id="lStripe" type="color" style="height:42px;padding:4px">
         <button class="btn g" id="lBgReset">Voltar ao fundo listrado</button>
@@ -347,13 +347,13 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
         <label>Tema</label>
         <select id="lSeason"><option value="none">Nenhum</option><option value="natal">Natal — neve caindo</option></select>
         <label>Quantidade de neve: <b id="lSnowV">40</b> flocos</label><input id="lSnow" type="range" min="10" max="100" step="5" style="padding:0">
-        <p class="note">Liga para todos ao abrir o app (ou em até 10 min). Cada pessoa pode desligar a neve em Definições.</p>
+        <p class="note">Liga para todos no app e no site. No app, cada pessoa pode desligar a neve em Definições.</p>
       </div>
       <div class="card"><h3>Logo do topo</h3>
         <label>Logo (PNG com fundo transparente, de preferência 900×400 ou maior)</label><input id="lLogoFile" type="file" accept="image/png,image/webp">
         <button class="btn g" id="lLogoReset">Voltar ao logo original</button>
       </div>
-      <div class="card"><h3>Redes sociais do menu lateral</h3>
+      <div class="card"><h3>Redes sociais (menu do app, cabeçalho e rodapé do site)</h3>
         <div class="row">
           <div><label>Discord</label><input id="lkDiscord" placeholder="https://discord.gg/..."></div>
           <div><label>Facebook</label><input id="lkFacebook" placeholder="https://facebook.com/..."></div>
