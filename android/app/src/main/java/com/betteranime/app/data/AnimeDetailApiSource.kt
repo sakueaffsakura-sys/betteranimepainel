@@ -39,22 +39,27 @@ internal object AnimeDetailApiSource {
         val age = age(hero) ?: 0
         val episodes = rows(data.optJSONArray("episodes"), 10000)
         val seasons = (rows(data.optJSONArray("seasons"), 100).map { it.optInt("number") } +
-            episodes.map { it.optInt("season") }).filter { it in 1..100 }.distinct().sorted().ifEmpty { listOf(1) }
+            episodes.map { it.seasonOrOne() }).filter { it in 1..100 }.distinct().sorted().ifEmpty { listOf(1) }
         val poster = PosterUrls.preferred(hero)
+        // Filme: um "episódio" só, sem temporada; o app mostra "Filme" e a duração.
+        val movie = hero.text("format").equals("movie", true)
+        val runtime = hero.text("runtime").take(20)
         val year = hero.optString("published_at").take(4).takeIf { it.matches(Regex("[0-9]{4}")) }.orEmpty()
         seasons.mapNotNull { season ->
-            val items = episodes.filter { it.optInt("season") == season }.mapNotNull epLoop@ { ep ->
+            val items = episodes.filter { it.seasonOrOne() == season }.mapNotNull epLoop@ { ep ->
                 val number = ep.optInt("number")
                 val episodeId = ep.optString("id")
                 if (number !in 1..10000 || !idPattern.matches(episodeId)) return@epLoop null
                 val still = ep.optString("still_src").takeIf { HeroSource.imageAllowed(it) }.orEmpty()
-                JSONObject().put("number", number).put("title", ep.optString("title"))
-                    .put("language", ep.optString("audio")).put("episodeId", episodeId)
+                val epTitle = ep.text("title").ifBlank { if (movie && episodes.size == 1) "Filme completo" else "" }
+                JSONObject().put("number", number).put("title", epTitle)
+                    .put("language", ep.text("audio")).put("episodeId", episodeId)
                     .put("image", still)
             }.distinctBy { it.optInt("number") }
             JSONObject().put("title", ref.title).put("age", age.toString()).put("season", season)
                 .put("seasons", JSONArray(seasons)).put("year", year).put("day", "")
-                .put("description", hero.optString("synopsis")).put("image", poster)
+                .put("description", hero.text("synopsis")).put("image", poster)
+                .put("format", if (movie) "movie" else "series").put("runtime", runtime)
                 .put("genres", hero.optJSONArray("genres") ?: JSONArray())
                 .put("episodes", JSONArray(items)).put("source", "api")
         }

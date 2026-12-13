@@ -19,7 +19,9 @@ data class CatalogEpisode(val number: Int, val title: String, val language: Stri
 data class CatalogDetail(
     val title: String, val year: String, val day: String, val genres: List<String>,
     val description: String, val imageUrl: String, val episodes: List<CatalogEpisode>,
-    val age: Int, val season: Int = 1, val seasons: List<Int> = listOf(season)
+    val age: Int, val season: Int = 1, val seasons: List<Int> = listOf(season),
+    /** Filme (formato "movie" na API) e duração, ex.: "49min". */
+    val isMovie: Boolean = false, val runtime: String = ""
 )
 
 object DetailSource {
@@ -99,13 +101,14 @@ object DetailSource {
             val id = ep.optString("episodeId").takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,80}")) }
             val still = ep.optString("image").replace("/t/p/original/", "/t/p/w780/")
                 .takeIf { HeroSource.imageAllowed(it) }.orEmpty()
-            if (number !in 1..10000) null else CatalogEpisode(number, ep.optString("title").take(180), ep.optString("language").take(60), season, id, still)
+            if (number !in 1..10000) null else CatalogEpisode(number, ep.text("title").take(180), ep.text("language").take(60), season, id, still)
         }.distinctBy { it.number }
         val genres = obj.optJSONArray("genres")
         val image = obj.optString("image").replace("/t/p/original/", "/t/p/w780/")
         CatalogDetail(title, obj.optString("year").take(10), obj.optString("day").replaceFirstChar { it.uppercase() }.take(30),
             (0 until minOf(genres?.length() ?: 0, 10)).mapNotNull { i -> genres?.optString(i)?.take(30) },
-            obj.optString("description").take(1800), if (HeroSource.imageAllowed(image)) image else "", episodes, age, season, seasons)
+            obj.optString("description").take(1800), if (HeroSource.imageAllowed(image)) image else "", episodes, age, season, seasons,
+            obj.optString("format") == "movie", obj.optString("runtime").take(20))
     }.getOrNull()
 
     private fun cacheKey(hero: CatalogRef, season: Int) = "${hero.path}:$season"

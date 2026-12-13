@@ -123,7 +123,9 @@ fun OnlineDetailScreen(hero: CatalogRef, onPlayer: (CatalogEpisode, String) -> U
     }
     DetailContent(
         title = item.title, year = item.year.ifBlank { "—" }, quality = "—",
-        releaseDay = item.day.ifBlank { "—" }, genre = item.genres.joinToString(" • ").ifBlank { "—" },
+        // Filme: mostra "Filme • 49min" no lugar do dia de lançamento.
+        releaseDay = if (item.isMovie) listOf("Filme", item.runtime).filter { it.isNotBlank() }.joinToString(" • ")
+                     else item.day.ifBlank { "—" }, genre = item.genres.joinToString(" • ").ifBlank { "—" },
         views = "—", description = item.description,
         episodeList = if (item.season == season) item.episodes else emptyList(),
         seasons = availableSeasons.ifEmpty { item.seasons }, selectedSeason = season,
@@ -208,7 +210,7 @@ private fun DetailContent(
                                     color = Color(0xFFC8CDD8), fontSize = 11.sp, lineHeight = 15.sp
                                 )
                                 Text(
-                                    "Dia de Lançamento- $releaseDay",
+                                    if (releaseDay.startsWith("Filme")) "Tipo - $releaseDay" else "Dia de Lançamento- $releaseDay",
                                     color = Color(0xFFE2E6EE), fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold
                                 )
                                 Spacer(Modifier.height(18.dp))

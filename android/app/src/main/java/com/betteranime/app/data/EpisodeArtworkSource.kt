@@ -52,11 +52,11 @@ object EpisodeArtworkSource {
             val data = JSONObject(raw).optJSONObject("data") ?: return ""
             val anime = data.optJSONObject("anime") ?: return ""
             val title = anime.optJSONObject("titles")?.optString("BR").orEmpty()
-            if (data.optString("id") != previousId || data.optInt("season") != season ||
+            if (data.optString("id") != previousId || data.seasonOrOne() != season ||
                 data.optInt("number") != previous.number || "/anime/" + anime.optString("id") != ref.path ||
                 !title.equals(ref.title, true)) return ""
             val next = data.optJSONObject("nextEpisode") ?: return ""
-            if (next.optString("id") != id || next.optInt("season") != season || next.optInt("number") != number) return ""
+            if (next.optString("id") != id || next.seasonOrOne() != season || next.optInt("number") != number) return ""
             next.optString("still_src").replace("/t/p/original/", "/t/p/w780/")
                 .takeIf { HeroSource.imageAllowed(it) }.orEmpty()
         }.getOrDefault("")

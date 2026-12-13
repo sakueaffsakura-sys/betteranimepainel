@@ -48,7 +48,7 @@ object HomeApiSource {
             val name = title(item)
             val id = item.optString("id")
             val image = PosterUrls.preferred(item)
-            val season = item.optInt("season")
+            val season = item.seasonOrOne()
             val episode = item.optInt("number")
             if (!idPattern.matches(id) ||
                 season !in 1..100 || episode !in 1..10000) return@mapNotNull null

@@ -42,7 +42,7 @@ internal object EpisodeApiSource {
             value.isNotBlank() && AnimeDetailApiSource.sameTitle(value, ref.title)
         }
         if (item.optString("id") != id || "/anime/" + anime.optString("id") != ref.path ||
-            !titleMatches || item.optInt("season") != season || item.optInt("number") != number)
+            !titleMatches || item.seasonOrOne() != season || item.optInt("number") != number)
             return null
         val list = item.optJSONArray("streams") ?: return null
         val streams = (0 until minOf(list.length(), 30)).mapNotNull { i ->
@@ -74,13 +74,13 @@ internal object EpisodeApiSource {
         }
         val next = item.optJSONObject("nextEpisode")?.let { ep ->
             val nextId = ep.optString("id")
-            val nextSeason = ep.optInt("season")
+            val nextSeason = ep.seasonOrOne()
             val nextNumber = ep.optInt("number")
             if (!idPattern.matches(nextId) || nextSeason !in 1..100 || nextNumber !in 1..10000) null
-            else CatalogEpisode(nextNumber, ep.optString("title").take(180), ep.optString("audio").take(60),
+            else CatalogEpisode(nextNumber, ep.text("title").take(180), ep.text("audio").take(60),
                 nextSeason, nextId, ep.optString("still_src").takeIf { HeroSource.imageAllowed(it) }.orEmpty())
         }
-        EpisodeMetadata(item.optString("title").take(180), streams, next)
+        EpisodeMetadata(item.text("title").take(180), streams, next)
     }.getOrNull()
 
     suspend fun load(ref: CatalogRef, id: String, season: Int, number: Int, force: Boolean = false): EpisodeLookup {
