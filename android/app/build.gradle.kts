@@ -5,12 +5,12 @@ plugins {
 
 android {
     namespace = "com.betteranime.app"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.betteranime.app"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 36
         versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 52
         versionName = "${versionCode}.0"
     }
@@ -84,6 +84,8 @@ dependencies {
 
     implementation("com.unity3d.ads:unity-ads:4.12.5")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
+    // Atualizações dentro do app pelo Google Play (obrigatória = imediata, opcional = flexível).
+    implementation("com.google.android.play:app-update-ktx:2.1.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

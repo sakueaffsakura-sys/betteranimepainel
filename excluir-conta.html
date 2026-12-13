@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Excluir conta — Better Anime</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,Segoe UI,Roboto,sans-serif;
+  background:radial-gradient(circle at 20% 10%,#3b2f6b 0,#1a1726 45%,#0d0f14 100%);color:#e7e9ee;padding:24px}
+.card{width:100%;max-width:440px;background:#161a22e6;border:1px solid #2a3040;border-radius:18px;padding:30px 24px}
+h1{margin:0 0 8px;font-size:24px;color:#fff}
+p,li{font-size:14px;line-height:1.55;color:#c7cbd6}
+ul{padding-left:20px;margin:6px 0 18px}
+label{display:block;font-size:13px;color:#9fb2ff;margin:12px 0 6px}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid #2f3646;background:#0f1218;color:#fff;font-size:15px}
+.chk{display:flex;gap:8px;align-items:flex-start;margin:16px 0 4px;font-size:13px;color:#c7cbd6}
+.chk input{width:auto;margin-top:3px}
+button{width:100%;margin-top:18px;padding:14px;border:0;border-radius:10px;background:#d33a4a;color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+.msg{margin-top:14px;font-size:14px;min-height:20px}
+.ok{color:#5fd38a}.err{color:#ff7b8a}
+a{color:#8fa6ff}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Excluir conta do Better Anime</h1>
+  <p>Entre com o e-mail e a senha da conta. A exclusão é imediata e <b>não pode ser desfeita</b>. Serão apagados:</p>
+  <ul>
+    <li>conta, nome, e-mail e foto de perfil;</li>
+    <li>favoritos, histórico e episódios assistidos;</li>
+    <li>comentários, avaliações e reportes;</li>
+    <li>notificações e registros de anúncios ligados à conta.</li>
+  </ul>
+  <p>Também é possível excluir pelo app: <i>Minha conta → Excluir minha conta</i>. Mais detalhes na <a href="privacidade.html">Política de privacidade</a>.</p>
+  <form id="f" autocomplete="on">
+    <label for="em">E-mail</label>
+    <input id="em" type="email" autocomplete="username" required>
+    <label for="pw">Senha</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <div class="chk"><input id="ck" type="checkbox"><label for="ck" style="margin:0;color:#c7cbd6">Entendo que a exclusão é permanente.</label></div>
+    <button id="bt" type="submit" disabled>Excluir minha conta</button>
+  </form>
+  <div class="msg" id="msg"></div>
+</div>
+<script>
+const URL_BASE = "https://rexhwwqjmblsmwfyfnwo.supabase.co";
+const KEY = "sb_publishable_cSHuHcGW0-zy9Wl4rA-15A_Nq4pNTkG";
+const $ = (id) => document.getElementById(id);
+const say = (t, cls) => { $("msg").textContent = t; $("msg").className = "msg " + (cls || ""); };
+$("ck").addEventListener("change", () => { $("bt").disabled = !$("ck").checked; });
+$("f").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!$("ck").checked) return;
+  $("bt").disabled = true; say("Confirmando…");
+  try {
+    const r = await fetch(URL_BASE + "/auth/v1/token?grant_type=password", {
+      method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ email: $("em").value.trim(), password: $("pw").value })
+    });
+    const s = await r.json();
+    if (!r.ok || !s.access_token) { say("E-mail ou senha incorretos.", "err"); $("bt").disabled = false; return; }
+    const d = await fetch(URL_BASE + "/functions/v1/delete-account", {
+      method: "POST",
+      headers: { apikey: KEY, Authorization: "Bearer " + s.access_token, "Content-Type": "application/json" },
+      body: JSON.stringify({ confirm: "EXCLUIR" })
+    });
+    const out = await d.json().catch(() => ({}));
+    if (d.ok && out.ok) { $("f").remove(); say("Conta excluída. Seus dados foram apagados.", "ok"); }
+    else { say(out.error || "Não foi possível excluir agora. Tente de novo.", "err"); $("bt").disabled = false; }
+  } catch (_) { say("Sem conexão. Tente de novo.", "err"); $("bt").disabled = false; }
+  $("pw").value = "";
+});
+</script>
+</body>
+</html>

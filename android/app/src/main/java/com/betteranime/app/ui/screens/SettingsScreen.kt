@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -92,6 +93,14 @@ fun SettingsScreen(onMenu: () -> Unit, onSearch: () -> Unit, onDownloads: () -> 
                             androidx.compose.material3.Switch(notifyFav, { v -> notifyFav = v; prefs.edit().putBoolean("notify_fav_releases", v).apply() },
                                 colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = BAColors.Underline))
                         }) { notifyFav = !notifyFav; prefs.edit().putBoolean("notify_fav_releases", notifyFav).apply() }
+                }
+                Spacer(Modifier.height(19.dp))
+                SettingsCard("SOBRE") {
+                    SettingsItem(Icons.Filled.Info, "Política de privacidade",
+                        "O que o app coleta, para que usa e como excluir seus dados.") { Legal.open(context, Legal.PRIVACY) }
+                    Spacer(Modifier.height(10.dp))
+                    SettingsItem(Icons.Filled.Info, "Versão",
+                        "Better Anime ${com.betteranime.app.BuildConfig.VERSION_NAME} (${com.betteranime.app.BuildConfig.VERSION_CODE})") {}
                 }
                 Spacer(Modifier.height(24.dp))
             }

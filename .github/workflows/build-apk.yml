@@ -1,4 +1,4 @@
-name: Compilar e publicar APK
+name: Compilar app (AAB para o Google Play + APK de teste)
 
 on:
   push:
@@ -6,18 +6,6 @@ on:
     paths: ["android/**", ".github/workflows/build-apk.yml"]
   workflow_dispatch:
     inputs:
-      aviso:
-        description: "Aviso da atualização (aparece no app)"
-        required: false
-        default: ""
-      obrigatoria:
-        description: "Atualização obrigatória?"
-        type: boolean
-        default: false
-      publicar:
-        description: "Publicar no painel depois de compilar?"
-        type: boolean
-        default: true
       lint:
         description: "Rodar a análise Android Lint (relatório em Artifacts)"
         type: boolean
@@ -53,7 +41,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.7"
+          gradle-version: "8.13"
 
       - name: Token do GitHub para o Supabase
         id: oidc
@@ -81,9 +69,23 @@ jobs:
           echo "BA_KEYSTORE=$RUNNER_TEMP/ba.jks" >> "$GITHUB_ENV"
           echo "BA_KEYSTORE_PASS=$P" >> "$GITHUB_ENV"
 
-      - name: Compilar APK
+      - name: Compilar AAB (Play) e APK (teste)
         working-directory: android
-        run: gradle assembleRelease -PversionCode=${{ steps.ver.outputs.code }} --no-daemon --stacktrace
+        run: gradle bundleRelease assembleRelease -PversionCode=${{ steps.ver.outputs.code }} --no-daemon --stacktrace
+
+      - name: Conferir páginas de 16 KB (exigência do Play para Android 15+)
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          ZA=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)zipalign
+          "$ZA" -c -P 16 4 "$APK" && echo "zip alinhado para 16 KB" || echo "::warning::APK não está alinhado para 16 KB"
+          mkdir -p so && unzip -q -o "$APK" 'lib/*' -d so 2>/dev/null || true
+          BAD=0
+          for f in $(find so -name '*.so'); do
+            A=$(readelf -lW "$f" | awk '/LOAD/ {print $NF}' | sort -u | head -1)
+            case "$A" in 0x4000|0x10000) echo "ok  $A  $f" ;; *) echo "::warning::$f alinhado em $A (precisa 0x4000)"; BAD=1 ;; esac
+          done
+          [ -z "$(find so -name '*.so')" ] && echo "Sem bibliotecas nativas"
+          exit 0
 
       - name: Android Lint
         if: inputs.lint
@@ -102,28 +104,16 @@ jobs:
         run: |
           mkdir -p out
           cp android/app/build/outputs/apk/release/app-release.apk "out/BetterAnime-v${{ steps.ver.outputs.code }}.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "out/BetterAnime-v${{ steps.ver.outputs.code }}.aab"
           rm -f "$RUNNER_TEMP/ba.jks"
+
+      # Este é o arquivo para enviar no Play Console (Produção / Teste fechado → Criar versão).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BetterAnime-v${{ steps.ver.outputs.code }}-PlayStore-aab
+          path: out/*.aab
 
       - uses: actions/upload-artifact@v4
         with:
-          name: BetterAnime-v${{ steps.ver.outputs.code }}
+          name: BetterAnime-v${{ steps.ver.outputs.code }}-teste-apk
           path: out/*.apk
-
-      - name: Enviar ao Supabase e publicar no painel
-        if: github.event_name == 'push' || inputs.publicar
-        env:
-          AVISO_RAW: ${{ github.event_name == 'push' && github.event.head_commit.message || inputs.aviso }}
-          OBRIG: ${{ inputs.obrigatoria == true }}
-        run: |
-          AVISO=$(printf '%s' "$AVISO_RAW" | head -n1)
-          V=${{ steps.ver.outputs.code }}
-          H="x-github-oidc: ${{ steps.oidc.outputs.token }}"
-          U=$(curl -sS -X POST "$CI_URL" -H "$H" -H "Content-Type: application/json" -d "{\"action\":\"upload-url\",\"versionCode\":$V}")
-          SIGNED=$(echo "$U" | jq -r .signedUrl); PUB=$(echo "$U" | jq -r .publicUrl)
-          case "$SIGNED" in https://*) ;; *) SIGNED="https://rexhwwqjmblsmwfyfnwo.supabase.co/storage/v1$SIGNED";; esac
-          curl -sS --fail -X PUT "$SIGNED" -H "Content-Type: application/vnd.android.package-archive" \
-            --data-binary "@out/BetterAnime-v$V.apk"
-          jq -n --argjson v "$V" --arg url "$PUB" --arg notice "$AVISO" --argjson req "$OBRIG" \
-            '{action:"publish",versionCode:$v,apkUrl:$url,notice:$notice,required:$req}' > pub.json
-          curl -sS --fail -X POST "$CI_URL" -H "$H" -H "Content-Type: application/json" -d @pub.json
-          echo "Publicado: $PUB"

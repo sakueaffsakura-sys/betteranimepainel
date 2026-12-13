@@ -1,8 +1,6 @@
 package com.betteranime.app.ui.screens
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -28,6 +26,7 @@ import com.betteranime.app.R
 import com.betteranime.app.data.Ads
 import com.betteranime.app.data.AppState
 import com.betteranime.app.data.Cloud
+import com.betteranime.app.data.PlayUpdate
 import kotlinx.coroutines.delay
 import androidx.lifecycle.repeatOnLifecycle
 
@@ -58,19 +57,59 @@ fun CloudGate(content: @Composable () -> Unit) {
         }
     }
 
+    // Situação da atualização no Google Play, relida toda vez que o app volta para a frente.
+    var playInfo by remember { mutableStateOf<com.google.android.play.core.appupdate.AppUpdateInfo?>(null) }
+    var playChecked by remember { mutableStateOf(false) }
+    val updateLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) { }
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            playInfo = PlayUpdate.info(context); playChecked = true
+            PlayUpdate.onResume(playInfo)
+        }
+    }
+
     val cfg = config
     val outdated = cfg != null && cfg.latestVersion > BuildConfig.VERSION_CODE
-    if (outdated && cfg!!.updateRequired) { UpdateScreen(cfg, context); return }
+    val playAvailable = PlayUpdate.available(playInfo)
+    val resuming = playInfo?.updateAvailability() ==
+        com.google.android.play.core.install.model.UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS
+    val required = (outdated && cfg!!.updateRequired) || (playAvailable && PlayUpdate.highPriority(playInfo)) || resuming
+    if (required) {
+        // Abre a tela do Play sozinho uma vez a cada volta ao app; se a pessoa cancelar, fica a tela de bloqueio.
+        LaunchedEffect(playInfo) { PlayUpdate.startImmediate(context, playInfo, updateLauncher) }
+        UpdateScreen(
+            notice = cfg?.updateNotice.orEmpty(),
+            newVersion = maxOf(cfg?.latestVersion ?: 0, playInfo?.availableVersionCode() ?: 0),
+            checking = !playChecked,
+            onUpdate = { if (!PlayUpdate.startImmediate(context, playInfo, updateLauncher)) PlayUpdate.openStore(context) }
+        )
+        return
+    }
 
     content()
 
-    if (outdated && !dismissedOptional) {
+    if ((outdated || playAvailable) && !dismissedOptional && !PlayUpdate.downloaded && PlayUpdate.progress == null) {
         AlertDialog(
             onDismissRequest = { dismissedOptional = true },
             title = { Text("Nova versão disponível") },
-            text = { Text(cfg!!.updateNotice.ifBlank { "Há uma atualização do Better Anime." }) },
-            confirmButton = { TextButton(onClick = { openApk(context, cfg!!.apkUrl) }) { Text("Baixar") } },
+            text = { Text(cfg?.updateNotice?.ifBlank { null } ?: "Há uma atualização do Better Anime na Play Store.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    dismissedOptional = true
+                    if (!PlayUpdate.startFlexible(context, playInfo, updateLauncher)) PlayUpdate.openStore(context)
+                }) { Text("Atualizar") }
+            },
             dismissButton = { TextButton(onClick = { dismissedOptional = true }) { Text("Depois") } }
+        )
+    }
+    if (PlayUpdate.downloaded) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Atualização baixada") },
+            text = { Text("Reinicie o Better Anime para terminar de instalar a nova versão.") },
+            confirmButton = { TextButton(onClick = { PlayUpdate.completeFlexible(context) }) { Text("Reiniciar agora") } },
+            properties = DialogProperties(dismissOnClickOutside = false)
         )
     }
     if (AppState.signedIn) {
@@ -128,7 +167,7 @@ private fun NotificationsDialog(context: Context) {
 }
 
 @Composable
-private fun UpdateScreen(cfg: Cloud.Config, context: Context) {
+private fun UpdateScreen(notice: String, newVersion: Int, checking: Boolean, onUpdate: () -> Unit) {
     Box(
         Modifier.fillMaxSize().background(Color(0xFF302C47)).systemBarsPadding().padding(28.dp),
         contentAlignment = Alignment.Center
@@ -138,7 +177,7 @@ private fun UpdateScreen(cfg: Cloud.Config, context: Context) {
             Spacer(Modifier.height(32.dp))
             Text("Atualização obrigatória", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
-            Text(cfg.updateNotice.ifBlank { "Instale a nova versão para continuar usando o app." },
+            Text(notice.ifBlank { "Instale a nova versão para continuar usando o app." },
                 color = Color(0xFFD0D0DA), fontSize = 14.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(28.dp))
             Box(
@@ -147,17 +186,16 @@ private fun UpdateScreen(cfg: Cloud.Config, context: Context) {
                 ),
                 contentAlignment = Alignment.Center
             ) {
-                TextButton(onClick = { openApk(context, cfg.apkUrl) }, modifier = Modifier.fillMaxSize()) {
-                    Text("Baixar atualização", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                TextButton(onClick = onUpdate, enabled = !checking, modifier = Modifier.fillMaxSize()) {
+                    Text(if (checking) "Verificando…" else "Atualizar pela Play Store", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Text("Versão instalada: ${BuildConfig.VERSION_CODE} • nova: ${cfg.latestVersion}", color = Color(0xFF8A8AA0), fontSize = 12.sp)
+            Text("Versão instalada: ${BuildConfig.VERSION_CODE}" + (if (newVersion > 0) " • nova: $newVersion" else ""),
+                color = Color(0xFF8A8AA0), fontSize = 12.sp)
+            Spacer(Modifier.height(6.dp))
+            Text("Se a Play Store ainda não mostrar a atualização, aguarde alguns minutos e tente de novo.",
+                color = Color(0xFF8A8AA0), fontSize = 11.sp, textAlign = TextAlign.Center)
         }
     }
-}
-
-private fun openApk(context: Context, url: String) {
-    if (!url.startsWith("https://")) return
-    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

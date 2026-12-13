@@ -77,6 +77,7 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
     var confirm by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     var uploading by remember { mutableStateOf(false) }
+    var askDelete by remember { mutableStateOf(false) }
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
 
     // Atualiza nome/VIP/foto ao abrir a tela.
@@ -176,9 +177,47 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                     if (saving) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
                     else Text("Salvar", color = Color.White, fontSize = 15.sp)
                 }
+                Spacer(Modifier.height(36.dp))
+                Box(Modifier.fillMaxWidth(0.79f).height(1.dp).background(Divider))
+                Spacer(Modifier.height(16.dp))
+                Text("Política de privacidade", color = LabelBlue, fontSize = 13.sp,
+                    modifier = Modifier.clickable { Legal.open(context, Legal.PRIVACY) }.padding(6.dp))
+                Spacer(Modifier.height(6.dp))
+                Text("Excluir minha conta", color = Color(0xFFE5484D), fontSize = 13.sp,
+                    modifier = Modifier.clickable { focus.clearFocus(); askDelete = true }.padding(6.dp))
                 Spacer(Modifier.height(40.dp))
             }
         }
+    }
+
+    if (askDelete) {
+        var pass by remember { mutableStateOf("") }
+        var deleting by remember { mutableStateOf(false) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { if (!deleting) askDelete = false },
+            title = { Text("Excluir conta?") },
+            text = {
+                Column {
+                    Text("Isso apaga para sempre sua conta, perfil, foto, biblioteca, histórico, comentários e avaliações. " +
+                        "Não dá para desfazer. Os episódios baixados continuam no aparelho até você apagá-los.", fontSize = 13.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Field(pass, { pass = it.take(64) }, "Digite sua senha para confirmar", PasswordBg, password = true)
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(enabled = !deleting && pass.isNotEmpty(), onClick = {
+                    deleting = true
+                    scope.launch {
+                        val error = AppState.deleteAccount(pass)
+                        deleting = false
+                        if (error == null) { askDelete = false; toast("Conta excluída") } else toast(error)
+                    }
+                }) { Text(if (deleting) "Excluindo…" else "Excluir", color = Color(0xFFE5484D)) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(enabled = !deleting, onClick = { askDelete = false }) { Text("Cancelar") }
+            }
+        )
     }
 }
 

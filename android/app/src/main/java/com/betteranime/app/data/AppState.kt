@@ -242,6 +242,13 @@ object AppState {
         val n = displayName
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { Cloud.updateName(n) } }
     }
+    /** Exclui a conta no servidor e limpa o aparelho. Retorna a mensagem de erro, ou null se deu certo. */
+    suspend fun deleteAccount(password: String): String? {
+        if (password.isEmpty()) return "Informe sua senha."
+        return runCatching { Cloud.deleteAccount(email, password) }.fold(
+            onSuccess = { logout(); null },
+            onFailure = { it.message ?: "Não foi possível excluir a conta." })
+    }
     fun logout() {
         pushJob?.cancel()
         // A biblioteca fica na conta: sai do aparelho junto com o login (a próxima conta não herda).

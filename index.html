@@ -436,16 +436,17 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
 </section>
 
 <section id="t-upd" class="hidden">
-  <div class="card"><h2>Atualização do app</h2>
-    <div class="row"><div><label>versionCode mais recente</label><input id="pVer" type="number" min="0"></div></div>
+  <div class="card"><h2>Atualização do app (Google Play)</h2>
+    <p class="note">Ordem certa: 1) envie o .aab no Play Console e espere a versão ficar disponível; 2) só então informe aqui o versionCode dela.
+    Se marcar obrigatória antes do Play liberar, quem abrir o app fica preso na tela de atualização sem conseguir atualizar.</p>
+    <div class="row"><div><label>versionCode publicado no Play</label><input id="pVer" type="number" min="0"></div></div>
     <label>Aviso</label><textarea id="pNotice" placeholder="O que mudou nesta versão"></textarea>
-    <div class="chk"><input type="checkbox" id="pReq"><label for="pReq" style="margin:0">Atualização obrigatória (bloqueia o app até atualizar)</label></div>
-    <label>APK</label><input id="pFile" type="file" accept=".apk">
-    <label>Link do APK</label><input id="pUrl" placeholder="preenchido ao enviar o arquivo, ou cole um link">
-    <p class="note">Apps com versionCode menor que o informado recebem o aviso.</p>
-    <p class="note">Compilação automática: cada mudança em <code>android/</code> gera e publica um APK novo. Para escolher aviso e obrigatoriedade, use
-    <a style="color:#a995ff" target="_blank" href="https://github.com/sakueaffsakura-sys/betteranimepainel/actions/workflows/build-apk.yml">Actions → Compilar e publicar APK → Run workflow</a>.
-    Página pública de download: <a style="color:#a995ff" target="_blank" href="download.html">download.html</a></p>
+    <div class="chk"><input type="checkbox" id="pReq"><label for="pReq" style="margin:0">Atualização obrigatória (bloqueia o app até atualizar pela Play Store)</label></div>
+    <p class="note">Apps com versionCode menor recebem o aviso. Obrigatória: abre a tela de atualização do Google Play e bloqueia o uso até instalar.
+    Opcional: baixa em segundo plano e pede para reiniciar. Prioridade 4 ou 5 definida no envio ao Play também força a atualização.</p>
+    <p class="note">O .aab de cada versão sai em
+    <a style="color:#a995ff" target="_blank" href="https://github.com/sakueaffsakura-sys/betteranimepainel/actions/workflows/build-apk.yml">Actions → Compilar app</a>
+    (artefato "PlayStore-aab").</p>
     <button class="btn" id="pBtn">Salvar atualização</button></div>
 </section>
 </main></div></div></div>
@@ -922,7 +923,7 @@ async function loadCfg(){
   $("vipMsg").value = c.vip_message; $("uGame").value = c.unity_game_id; $("uUnit").value = c.unity_ad_unit; $("uTest").checked = c.unity_test_mode;
   $("uBanner").value = c.unity_banner_unit || ""; $("uEvery").value = c.ad_every_episodes || 5; $("uHelp").value = c.help_more_every || 3;
   $("uFormat").value = c.ad_format || "break"; $("uBreakSec").value = c.ad_break_seconds || 10;
-  $("pVer").value = c.latest_version_code; $("pNotice").value = c.update_notice; $("pReq").checked = c.update_required; $("pUrl").value = c.apk_url;
+  $("pVer").value = c.latest_version_code; $("pNotice").value = c.update_notice; $("pReq").checked = c.update_required;
 }
 async function saveCfg(patch, msg){ const { error } = await sb.from("app_config").update({ ...patch, updated_at:new Date().toISOString() }).eq("id",1); toast(error ? error.message : msg); }
 $("vipBtn").onclick = () => saveCfg({ vip_message:$("vipMsg").value.trim() }, "Aviso VIP salvo");
@@ -934,15 +935,9 @@ $("uBtn").onclick = () => {
             unity_test_mode:$("uTest").checked }, "Unity Ads salvo");
 };
 $("pBtn").onclick = async () => {
-  const f = $("pFile").files[0];
-  if (f) {
-    toast("Enviando APK…");
-    const path = `betteranime-v${$("pVer").value || Date.now()}.apk`;
-    const { error } = await sb.storage.from("apk").upload(path, f, { upsert:true, contentType:"application/vnd.android.package-archive" });
-    if (error) return toast(error.message);
-    $("pUrl").value = sb.storage.from("apk").getPublicUrl(path).data.publicUrl;
-  }
-  saveCfg({ latest_version_code: parseInt($("pVer").value)||0, update_notice:$("pNotice").value.trim(), update_required:$("pReq").checked, apk_url:$("pUrl").value.trim() }, "Atualização salva");
+  const v = parseInt($("pVer").value) || 0;
+  if ($("pReq").checked && !confirm("Marcar a versão " + v + " como obrigatória?\n\nConfirme que ela já está disponível na Play Store; senão ninguém consegue usar o app.")) return;
+  saveCfg({ latest_version_code: v, update_notice:$("pNotice").value.trim(), update_required:$("pReq").checked }, "Atualização salva");
 };
 boot();
 </script>

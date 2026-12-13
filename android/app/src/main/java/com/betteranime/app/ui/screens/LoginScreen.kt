@@ -170,6 +170,10 @@ private fun WelcomeScreen(onLogin: () -> Unit) {
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color.White, modifier = Modifier.size(20.dp))
                     }
                 }
+                Spacer(Modifier.height(18.dp))
+                val ctx = LocalContext.current
+                Text("Política de privacidade", color = MutedGray, fontSize = 12.sp,
+                    modifier = Modifier.clickable { Legal.open(ctx, Legal.PRIVACY) }.padding(vertical = 4.dp))
             }
         }
     }

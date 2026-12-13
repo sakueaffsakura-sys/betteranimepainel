@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Baixar Better Anime</title>
+<title>Better Anime na Google Play</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,Segoe UI,Roboto,sans-serif;
@@ -22,22 +22,9 @@ a.btn.off{opacity:.4;pointer-events:none}
 <body>
 <div class="card">
   <h1>Better Anime</h1>
-  <div class="ver" id="ver">Carregando…</div>
-  <div id="req" class="req" hidden>Atualização obrigatória</div>
-  <div class="notice" id="notice" hidden><b>Novidades</b><span id="nt"></span></div>
-  <a class="btn off" id="dl" href="#">Baixar APK</a>
-  <p class="help">Depois de baixar, abra o arquivo e permita "instalar apps desconhecidos" se o Android pedir.</p>
+  <div class="ver" id="ver">Disponível na Google Play</div>
+  <a class="btn" href="https://play.google.com/store/apps/details?id=com.betteranime.app">Baixar na Google Play</a>
+  <p class="help">As atualizações chegam pela própria Play Store. <a style="color:#a995ff" href="privacidade.html">Política de privacidade</a></p>
 </div>
-<script>
-fetch("https://rexhwwqjmblsmwfyfnwo.supabase.co/rest/v1/app_config?select=latest_version_code,update_notice,update_required,apk_url&id=eq.1",
-  { headers: { apikey: "sb_publishable_cSHuHcGW0-zy9Wl4rA-15A_Nq4pNTkG" } })
-  .then(r => r.json()).then(([c]) => {
-    if (!c || !c.apk_url) { document.getElementById("ver").textContent = "Nenhuma versão publicada ainda."; return; }
-    document.getElementById("ver").textContent = "Versão " + c.latest_version_code;
-    const dl = document.getElementById("dl"); dl.href = c.apk_url; dl.classList.remove("off");
-    if (c.update_notice) { document.getElementById("nt").textContent = c.update_notice; document.getElementById("notice").hidden = false; }
-    document.getElementById("req").hidden = !c.update_required;
-  }).catch(() => document.getElementById("ver").textContent = "Não foi possível carregar.");
-</script>
 </body>
 </html>

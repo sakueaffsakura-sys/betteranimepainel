@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Usada pelo player só enquanto o vídeo toca (wake mode de rede). -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- ID de publicidade usado pelo Unity Ads (declarar em "ID de publicidade" e "Segurança dos dados" no Play Console). -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
 
     <application
         android:usesCleartextTraffic="false"

@@ -22,4 +22,11 @@ class EpisodeDownloadService : DownloadService(
     override fun getForegroundNotification(downloads: MutableList<Download>, notMetRequirements: Int): Notification =
         helper.buildProgressNotification(this, R.drawable.ic_stat_ba, null,
             if (downloads.size == 1) "Baixando episódio" else "Baixando ${downloads.size} episódios", downloads, notMetRequirements)
+
+    // Android 15+: serviço do tipo dataSync tem limite de 6 h por dia; ao estourar, precisa parar
+    // na hora, senão o sistema fecha o app com erro. Os downloads continuam da próxima vez que o app abrir.
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        stopSelf()
+    }
 }

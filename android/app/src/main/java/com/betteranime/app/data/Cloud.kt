@@ -154,6 +154,19 @@ object Cloud {
     }
 
     /**
+     * Exclui a conta (exigência do Google Play). Confirma a senha entrando de novo e chama a função
+     * delete-account, que apaga a foto e o usuário; o resto dos dados sai junto (cascade no banco).
+     */
+    suspend fun deleteAccount(email: String, password: String) = withContext(Dispatchers.IO) {
+        try {
+            saveSession(JSONObject(http("POST", "/auth/v1/token?grant_type=password",
+                JSONObject().put("email", email).put("password", password).toString(), auth = false)))
+        } catch (e: CloudError) { throw CloudError(if (e.status == 400) "Senha incorreta." else e.message ?: "Erro", e.status) }
+        http("POST", "/functions/v1/delete-account", JSONObject().put("confirm", "EXCLUIR").toString())
+        Unit
+    }
+
+    /**
      * Foto de perfil no Cloudinary: pede assinatura à função avatar-sign (o API secret fica no servidor),
      * envia direto ao Cloudinary e grava no perfil o link otimizado (256×256, recorte no rosto, formato/qualidade automáticos).
      */
