@@ -45,7 +45,7 @@ internal object SearchApiSource {
     }
 
     /** Analisa o envelope sem apresentar candidatos não verificados na interface. */
-    internal fun normalize(raw: String, query: String?, page: Int, expectedPath: String? = null): SearchPage? = runCatching {
+    internal fun normalize(raw: String, query: String?, page: Int, expectedPath: String? = null, applyFilter: Boolean = true): SearchPage? = runCatching {
         val root = JSONObject(raw)
         val data = root.optJSONArray("data") ?: return null
         val meta = root.optJSONObject("meta") ?: return null
@@ -64,13 +64,15 @@ internal object SearchApiSource {
             val image = PosterUrls.preferred(item)
             val audio = item.optString("audio").takeIf { it in setOf("Dublado", "Legendado", "Dublado & Legendado") }.orEmpty()
             val year = item.optString("published_at").take(4).takeIf { it.matches(Regex("[0-9]{4}")) }.orEmpty()
-            SearchHit(CatalogRef(title, path, imageUrl = image), audio, year)
+            val ref = CatalogRef(title, path, imageUrl = image)
+            if (applyFilter && !ContentFilter.allows(ref)) return@mapNotNull null
+            SearchHit(ref, audio, year)
         }.distinctBy { it.ref.path }
         val last = meta.optInt("last_page", page)
         val genreArray = meta.optJSONArray("genres")
         val genres = (0 until minOf(genreArray?.length() ?: 0, 80)).mapNotNull { i ->
             genreArray?.optString(i)?.trim()?.takeIf { it.isNotBlank() && it.length <= 40 }
-        }.distinct()
+        }.distinct().let { if (applyFilter) ContentFilter.visibleGenres(it) else it }
         SearchPage(items, (page + 1).takeIf { page < last && page < (if (query != null) 100 else 1000) },
             receivedCount = data.length(), ignoredCount = (data.length() - items.size).coerceAtLeast(0), genres = genres)
     }.getOrNull()
@@ -103,6 +105,11 @@ internal object SearchApiSource {
         return verify(context, result)
     }
 
-    /** Sem filtro de classificação: todos os resultados retornados pela API são exibidos. */
-    internal suspend fun verify(context: Context, result: SearchPage): SearchPage = result
+    /** Classificação 12+: tira as obras do gênero bloqueado (lista garantida antes de exibir). */
+    internal suspend fun verify(context: Context, result: SearchPage): SearchPage {
+        ContentFilter.ensure(context)
+        val kept = result.items.filter { ContentFilter.allows(it.ref) }
+        return result.copy(items = kept, restrictedCount = result.restrictedCount + (result.items.size - kept.size),
+            genres = ContentFilter.visibleGenres(result.genres))
+    }
 }

@@ -98,11 +98,13 @@ object HomeCatalog {
     }
 
     private fun decode(context: Context, json: JSONObject, status: String): HomeCatalogState {
-        val banners = HeroSource.banners(json.optString("hero"))
-        val popular = PopularSource.banners(json.optString("popular"))
+        ContentFilter.init(context)
+        val banners = HeroSource.banners(json.optString("hero")).filter { ContentFilter.allowsPath(it.path) && ContentFilter.allowsTitle(it.title) }
+        val popular = PopularSource.banners(json.optString("popular")).filter { ContentFilter.allowsPath(it.path) && ContentFilter.allowsTitle(it.title) }
         val paths = approvedRoutes(context) +
             (popular + banners).associate { it.title to it.path }
         val releases = ReleaseSource.releases(json.optString("releases"), paths)
+            .filter { ContentFilter.allowsPath(it.detailPath) && ContentFilter.allowsTitle(it.title) }
         return HomeCatalogState(banners, releases, popular, status)
     }
 
@@ -120,10 +122,11 @@ object HomeCatalog {
     fun initial(context: Context): HomeCatalogState {
         val prefs = context.getSharedPreferences("home_catalog_v24", 0)
         val raw = prefs.getString("json", null)
-        initialCache?.takeIf { it.first == raw }?.let { return it.second }
+        val key = (raw ?: "") + "#" + ContentFilter.version
+        initialCache?.takeIf { it.first == key }?.let { return it.second }
         val saved = runCatching { JSONObject(raw ?: "") }.getOrNull()
         return decode(context, saved ?: JSONObject(), if (saved != null) "Catálogo em cache" else "Aguardando catálogo")
-            .also { initialCache = raw to it }
+            .also { initialCache = key to it }
     }
 
     /** Chamadas simultâneas (abertura do app, Home, lista) compartilham uma única leitura do site. */
@@ -140,6 +143,7 @@ object HomeCatalog {
     }
 
     private suspend fun fetch(context: Context): HomeCatalogState {
+        ContentFilter.ensure(context)
         val prefs = context.getSharedPreferences("home_catalog_v24", 0)
         val current = initial(context)
         val merged = runCatching { JSONObject(prefs.getString("json", null) ?: "") }.getOrNull() ?: JSONObject()

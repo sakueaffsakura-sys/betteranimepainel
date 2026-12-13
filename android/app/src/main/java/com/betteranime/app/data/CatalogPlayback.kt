@@ -51,6 +51,7 @@ object CatalogPlayback {
         inspect(context, ref, episode, season, episodeId, forceRefresh).sources
 
     suspend fun inspect(context: Context, ref: CatalogRef, episode: Int, season: Int = 1, episodeId: String? = null, forceRefresh: Boolean = false): PlaybackAvailability {
+        if (!ContentFilter.allows(ref)) return PlaybackAvailability(emptyList(), diagnostic = "Este título não está disponível no app.")
         val memoKey = "${ref.path}:$season:$episode:$episodeId"
         if (!forceRefresh) recent.get(memoKey)?.takeIf { System.currentTimeMillis() - it.first < INSPECT_TTL }?.let { return it.second }
         return inspectUncached(context, ref, episode, season, episodeId, forceRefresh).also {

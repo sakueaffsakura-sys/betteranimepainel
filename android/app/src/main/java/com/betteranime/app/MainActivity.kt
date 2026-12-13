@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.betteranime.app.data.ContentFilter.init(this)
         com.betteranime.app.data.AppState.initialize(this)
         com.betteranime.app.data.HomeCatalog.warmUp(this)
         com.betteranime.app.data.Ads.init(this)

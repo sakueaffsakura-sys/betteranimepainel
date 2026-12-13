@@ -100,6 +100,11 @@ internal object AnimeDetailApiSource {
         val hero = runCatching { JSONObject(raw).optJSONObject("data")?.optJSONObject("hero") }.getOrNull()
             ?: return DetailApiResult(error = "Resposta sem dados da obra")
         if (!matchesIdentity(hero, ref)) return DetailApiResult(error = "Identificação da obra divergente", restricted = true)
+        // Classificação 12+: obras do gênero bloqueado não abrem (nem por histórico ou favoritos antigos).
+        val genres = hero.optJSONArray("genres")
+        val genreList = (0 until (genres?.length() ?: 0)).map { genres!!.optString(it) }
+        if (!ContentFilter.allowsGenres(genreList) || !ContentFilter.allowsPath(ref.path))
+            return DetailApiResult(error = "Este título não está disponível no app.", restricted = true)
         val rows = normalize(raw, ref)
         return DetailApiResult(rows, if (rows.isEmpty()) "Formato dos detalhes inesperado" else null)
     }

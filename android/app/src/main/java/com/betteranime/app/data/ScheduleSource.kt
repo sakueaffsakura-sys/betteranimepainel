@@ -44,7 +44,7 @@ object ScheduleSource {
                 val title = item.optString("title").trim().take(180)
                 val path = item.optString("path")
                 if (title.isBlank() || (approvedPaths != null && approvedPaths[title] != path) ||
-                    !HeroSource.validDetailPath(path)) null
+                    !HeroSource.validDetailPath(path) || !ContentFilter.allowsPath(path) || !ContentFilter.allowsTitle(title)) null
                 else ScheduleEntry(title, path, item.optString("poster").takeIf { HeroSource.imageAllowed(it) }.orEmpty())
             }.distinctBy { it.path }
             day to entries
@@ -60,6 +60,7 @@ object ScheduleSource {
     }
 
     suspend fun load(context: Context): Map<Int, List<ScheduleEntry>> {
+        ContentFilter.ensure(context)
         if (cache.isNotEmpty() && System.currentTimeMillis() - cachedAt < 15 * 60 * 1000L) return cache
         val backup = approvedEntries(context)
         // A lista de títulos revisados fica na reserva: a página não informa a faixa etária.
