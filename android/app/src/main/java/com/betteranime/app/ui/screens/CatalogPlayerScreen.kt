@@ -161,9 +161,10 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
     fun startEpisode(ep: CatalogEpisode, lang: String) { selectedNumber = ep.number; selectedLanguage = lang }
     fun playEpisode(ep: CatalogEpisode, lang: String) {
         carryPosition = null
-        if (com.betteranime.app.data.Ads.dueBeforeEpisode()) {
+        if (com.betteranime.app.data.Ads.dueBeforeEpisode()) adScope.launch {
+            com.betteranime.app.data.Ads.awaitReady()
             if (com.betteranime.app.data.Ads.useBreak) breakTarget = ep to lang
-            else adScope.launch { com.betteranime.app.data.Ads.showBeforeEpisode(activity) { startEpisode(ep, lang) } }
+            else com.betteranime.app.data.Ads.showBeforeEpisode(activity) { startEpisode(ep, lang) }
         } else startEpisode(ep, lang)
     }
 

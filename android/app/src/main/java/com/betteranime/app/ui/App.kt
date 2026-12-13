@@ -77,12 +77,19 @@ private fun BetterAnimeContent(nav: AppNavigator) {
         // A cada N episódios assistidos, o anúncio aparece antes do próximo episódio começar.
         var adDone by remember(route) { mutableStateOf(!com.betteranime.app.data.Ads.dueBeforeEpisode()) }
         // Intervalo com card + banner (padrão); sem banner disponível, anúncio de tela cheia.
-        var fullscreenAd by remember(route) { mutableStateOf(!com.betteranime.app.data.Ads.useBreak) }
-        LaunchedEffect(route, fullscreenAd) { if (!adDone && fullscreenAd) com.betteranime.app.data.Ads.showBeforeEpisode(activity) { adDone = true } }
+        // Logo após abrir o app a Unity ainda está iniciando: espera ficar pronta antes de escolher o formato.
+        var adMode by remember(route) { mutableStateOf<String?>(null) }
+        LaunchedEffect(route) {
+            if (!adDone) {
+                com.betteranime.app.data.Ads.awaitReady()
+                adMode = if (com.betteranime.app.data.Ads.useBreak) "break" else "full"
+            }
+        }
+        LaunchedEffect(route, adMode) { if (!adDone && adMode == "full") com.betteranime.app.data.Ads.showBeforeEpisode(activity) { adDone = true } }
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
             if (adDone) key(route) { CatalogPlayerScreen(route.ref, route.episode, route.language, onBack = { nav.back(route) }) }
-            else if (!fullscreenAd) com.betteranime.app.ui.components.AdBreakScreen(route.ref, route.episode, route.language,
-                onDone = { adDone = true }, onLeave = { nav.back(route) }, onFallback = { fullscreenAd = true })
+            else if (adMode == "break") com.betteranime.app.ui.components.AdBreakScreen(route.ref, route.episode, route.language,
+                onDone = { adDone = true }, onLeave = { nav.back(route) }, onFallback = { adMode = "full" })
             else androidx.compose.material3.CircularProgressIndicator(Modifier.align(androidx.compose.ui.Alignment.Center), color = androidx.compose.ui.graphics.Color.White)
         }
         return

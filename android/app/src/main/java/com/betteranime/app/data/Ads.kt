@@ -128,6 +128,12 @@ object Ads {
     fun dueBeforeEpisode(): Boolean =
         appContext != null && !AppState.isVip && (placement.isNotBlank() || useBreak) && prefs.getInt("since_ad", 0) >= effectiveEvery
 
+    /** Espera o SDK da Unity terminar de iniciar (logo após abrir o app), até [maxMs]. */
+    suspend fun awaitReady(maxMs: Long = 4_000) {
+        var waited = 0L
+        while (!sdkReady && waited < maxMs) { delay(200); waited += 200 }
+    }
+
     /** Usar o intervalo com card + banner (painel em "break", banner configurado e SDK pronto). */
     val useBreak get() = adFormat == "break" && bannerUnit.isNotBlank() && sdkReady
 
