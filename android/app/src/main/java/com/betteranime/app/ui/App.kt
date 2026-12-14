@@ -145,4 +145,6 @@ private fun BetterAnimeContent(nav: AppNavigator) {
         if (route != Route.Home) com.betteranime.app.ui.components.BannerAd()
         }
     }
+    // Pedido de avaliação para quem ainda não avaliou (5 dias depois de instalar; só na tela inicial).
+    com.betteranime.app.ui.components.RateRequest(active = route == Route.Home && !drawerState.isOpen)
 }

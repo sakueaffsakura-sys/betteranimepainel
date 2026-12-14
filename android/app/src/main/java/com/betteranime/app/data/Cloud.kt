@@ -119,6 +119,30 @@ object Cloud {
             o.optString("avatar_url").takeIf { it.startsWith("https://") }.orEmpty())
     }
 
+    // ---------- Pedido de avaliação (RatePrompt) ----------
+    data class RateState(val rated: Boolean, val count: Int, val lastPromptMillis: Long?)
+
+    /** Resposta guardada na conta; null se não deu para ler agora. */
+    suspend fun rateState(): RateState? = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureToken()
+            val arr = JSONArray(http("GET", "/rest/v1/profiles?select=rated_app_at,rate_prompt_count,rate_prompted_at&id=eq.$userId"))
+            val o = arr.optJSONObject(0) ?: return@runCatching null
+            RateState(!o.isNull("rated_app_at"), o.optInt("rate_prompt_count", 0),
+                o.optString("rate_prompted_at").takeIf { !o.isNull("rate_prompted_at") && it.isNotBlank() }?.let { parseTime(it) })
+        }.getOrNull()
+    }
+
+    suspend fun saveRateAnswer(rated: Boolean, count: Int) = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureToken()
+            val now = java.time.Instant.now().toString()
+            val body = JSONObject().put("rate_prompt_count", count.coerceIn(0, 100)).put("rate_prompted_at", now)
+            if (rated) body.put("rated_app_at", now)
+            http("PATCH", "/rest/v1/profiles?id=eq.$userId", body.toString())
+        }
+    }
+
     suspend fun updateName(name: String) = withContext(Dispatchers.IO) {
         ensureToken(); http("PATCH", "/rest/v1/profiles?id=eq.$userId", JSONObject().put("name", name).toString())
     }
