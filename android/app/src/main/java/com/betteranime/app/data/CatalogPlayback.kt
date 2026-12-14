@@ -106,6 +106,9 @@ object CatalogPlayback {
         val configured = loadConfigured(cfg, ref, episode, season)
         if (!apiEnabled || id == null)
             return PlaybackAvailability(configured, issue = if (configured.isEmpty()) PlaybackIssue.NOT_CONFIGURED else null)
+        // Obra própria: não existe na API; os players vêm do painel (withCustom).
+        if (CustomCatalog.isCustom(ref.path))
+            return PlaybackAvailability(configured, issue = if (configured.isEmpty()) PlaybackIssue.NO_ONLINE_STREAM else null)
         val lookup = EpisodeApiSource.load(ref, id, season, episode, forceRefresh)
         val metadata = lookup.data
             ?: return PlaybackAvailability(configured, issue = if (configured.isEmpty()) PlaybackIssue.API_UNAVAILABLE else null,

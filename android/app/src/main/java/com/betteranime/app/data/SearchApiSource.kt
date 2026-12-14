@@ -100,9 +100,12 @@ internal object SearchApiSource {
     suspend fun load(context: Context, query: String, page: Int = 1): SearchPage? {
         if (!configured(context) || query.trim().length !in 1..300 || page !in 1..100) return null
         val response = MetadataHttp.request(requestUrl(query, page))
+        // Obras próprias do painel entram no começo da primeira página.
+        val custom = if (page == 1) runCatching { CustomCatalog.search(query) }.getOrDefault(emptyList()) else emptyList()
         val result = response.body?.let { normalize(it, query, page, ENDPOINT) }
-            ?: return SearchPage(emptyList(), null, failure = response.error ?: "Formato da pesquisa inesperado")
-        return verify(context, result)
+            ?: return if (custom.isNotEmpty()) verify(context, SearchPage(custom, null))
+                else SearchPage(emptyList(), null, failure = response.error ?: "Formato da pesquisa inesperado")
+        return verify(context, if (custom.isEmpty()) result else result.copy(items = (custom + result.items).distinctBy { it.ref.path }))
     }
 
     /** Classificação 12+: tira as obras do gênero bloqueado (lista garantida antes de exibir). */

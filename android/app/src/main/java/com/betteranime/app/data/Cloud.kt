@@ -281,6 +281,32 @@ object Cloud {
         list
     }
 
+    // ---------- Catálogo (painel > Catálogo) ----------
+    data class Blocked(val id: String, val titles: List<String>)
+
+    /** Obras bloqueadas manualmente no painel; null se não deu para ler (mantém a lista anterior). */
+    suspend fun blockedAnimes(): List<Blocked>? = withContext(Dispatchers.IO) {
+        runCatching {
+            val arr = JSONArray(http("GET", "/rest/v1/blocked_animes?select=anime_id,title,titles&limit=5000", auth = false))
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val id = o.optString("anime_id").takeIf { Regex("^[A-Za-z0-9_-]{1,80}$").matches(it) } ?: return@mapNotNull null
+                val t = o.optJSONArray("titles")
+                val titles = (listOf(o.optString("title")) + (0 until minOf(t?.length() ?: 0, 6)).map { t!!.optString(it) })
+                    .map { it.trim() }.filter { it.isNotBlank() && it.length <= 300 }.distinct()
+                Blocked(id, titles)
+            }
+        }.getOrNull()
+    }
+
+    /** Obras próprias visíveis (sem episódios: esses vêm de episode_media). */
+    suspend fun customAnimes(): JSONArray? = withContext(Dispatchers.IO) {
+        runCatching {
+            JSONArray(http("GET", "/rest/v1/custom_animes?select=id,title,title_alt,format,audio,year,genres,poster_url" +
+                "&visible=eq.true&order=created_at.desc&limit=300", auth = false))
+        }.getOrNull()
+    }
+
     // ---------- Comentários dos episódios (do próprio app) ----------
     data class Comment(val id: Long, val userId: String, val author: String, val avatar: String, val body: String, val createdAt: Long)
 

@@ -71,7 +71,7 @@ internal object AnimeDetailApiSource {
         // Uma nova tentativa cobre falhas transitórias (timeout, rede, resposta momentaneamente vazia).
         var raw: String? = null
         for (attempt in 0..1) {
-            raw = MetadataHttp.get(BASE + ref.path + "?v=3")
+            raw = MetadataHttp.get(CustomCatalog.detailUrl(ref.path, BASE))
             if (raw != null) break
             if (attempt == 0) kotlinx.coroutines.delay(1500)
         }
@@ -85,7 +85,7 @@ internal object AnimeDetailApiSource {
 
     internal suspend fun poster(ref: CatalogRef): String? {
         if (!HeroSource.validDetailPath(ref.path)) return null
-        val raw = MetadataHttp.get(BASE + ref.path + "?v=3") ?: return null
+        val raw = MetadataHttp.get(CustomCatalog.detailUrl(ref.path, BASE)) ?: return null
         return runCatching {
             val hero = JSONObject(raw).optJSONObject("data")?.optJSONObject("hero") ?: return null
             if (!matchesIdentity(hero, ref)) return null
@@ -95,7 +95,7 @@ internal object AnimeDetailApiSource {
 
     suspend fun load(ref: CatalogRef, fresh: Boolean = false): DetailApiResult {
         if (!HeroSource.validDetailPath(ref.path)) return DetailApiResult(error = "Rota inválida")
-        val response = MetadataHttp.request(BASE + ref.path + "?v=3", fresh = fresh)
+        val response = MetadataHttp.request(CustomCatalog.detailUrl(ref.path, BASE), fresh = fresh)
         val raw = response.body ?: return DetailApiResult(error = response.error ?: "API indisponível")
         val hero = runCatching { JSONObject(raw).optJSONObject("data")?.optJSONObject("hero") }.getOrNull()
             ?: return DetailApiResult(error = "Resposta sem dados da obra")
@@ -103,7 +103,7 @@ internal object AnimeDetailApiSource {
         // Classificação 12+: obras do gênero bloqueado não abrem (nem por histórico ou favoritos antigos).
         val genres = hero.optJSONArray("genres")
         val genreList = (0 until (genres?.length() ?: 0)).map { genres!!.optString(it) }
-        if (!ContentFilter.allowsGenres(genreList) || !ContentFilter.allowsPath(ref.path))
+        if (!ContentFilter.allowsGenres(genreList) || !ContentFilter.allows(ref))
             return DetailApiResult(error = "Este título não está disponível no app.", restricted = true)
         val rows = normalize(raw, ref)
         return DetailApiResult(rows, if (rows.isEmpty()) "Formato dos detalhes inesperado" else null)

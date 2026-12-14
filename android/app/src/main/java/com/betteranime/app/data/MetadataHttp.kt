@@ -53,7 +53,9 @@ internal object MetadataHttp {
     private suspend fun execute(endpoint: String): Response = withContext(Dispatchers.IO) {
         try {
             val url = URL(endpoint)
-            if (url.protocol != "https" || url.host != "api.animefire.one" ||
+            // Só a API pública e a função do Supabase que serve as obras próprias do painel.
+            val edge = url.host == "rexhwwqjmblsmwfyfnwo.supabase.co" && url.path == "/functions/v1/anime-api"
+            if (url.protocol != "https" || (url.host != "api.animefire.one" && !edge) ||
                 url.userInfo != null || url.port !in setOf(-1,443)) return@withContext Response(error = "Endereço inválido")
             val conn = url.openConnection() as HttpsURLConnection
             var ok = false

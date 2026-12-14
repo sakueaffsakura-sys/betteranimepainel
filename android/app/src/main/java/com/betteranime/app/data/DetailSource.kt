@@ -209,6 +209,8 @@ object DetailSource {
             return null
 
         }
+        // Obra própria não tem página no site da API: fica com a cópia guardada.
+        if (CustomCatalog.isCustom(hero.path)) return saved?.let { parse(it, hero.title, season) }
         // Leitura pela página só se a API falhou, e no máximo uma vez a cada 30 min por obra.
         val now = System.currentTimeMillis()
         if (now - (webTried[key] ?: 0L) < 30 * 60_000L) return saved?.let { parse(it, hero.title, season) }
