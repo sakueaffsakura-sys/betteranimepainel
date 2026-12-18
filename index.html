@@ -1225,14 +1225,15 @@ function pcRef(url){
     return { code, fileid };
   } catch { return null; }
 }
-const PC_ERR = { 7001: "link inválido", 7002: "link apagado", 7003: "link bloqueado pelo pCloud", 7004: "link sem tráfego (cota do mês acabou)", 7005: "link sem tráfego (cota do mês acabou)", 7010: "arquivo não está mais no link" };
+const PC_ERR = { 7001: "link inválido", 7002: "link apagado", 7003: "link bloqueado pelo pCloud", 7004: "link sem tráfego (cota do mês acabou)", 7005: "link sem tráfego (cota do mês acabou)", 7010: "o link recusou o pedido (referer)" };
 async function pcCall(method, params){
   let last = null;
   for (const host of PC_API) {
     const u = new URL(host + "/" + method);
     for (const [k, v] of Object.entries(params)) if (v != null && v !== "") u.searchParams.set(k, v);
     try {
-      const j = await (await fetch(u, { cache: "no-store" })).json();
+      // Sem referer: links do pCloud recusam pedido vindo de outro site (erro 7010).
+      const j = await (await fetch(u, { cache: "no-store", referrerPolicy: "no-referrer" })).json();
       if (j.result === 0) return j;
       last = j;
       if (j.result !== 7001 && j.result !== 7002) break; // link de outra região dá 7001/7002: tenta a outra

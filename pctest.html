@@ -1,8 +1,0 @@
-<!doctype html><meta charset="utf-8"><title>pc test 3</title><pre id="o">rodando…</pre><video id="v" controls muted width="320"></video>
-<script>
-(async()=>{const o=document.getElementById("o");const log=s=>o.textContent+="\n"+s;
-try{const r=await fetch("https://api.pcloud.com/getpublinkdownload?code=XZwSv1JZxUY0rve68b0QOeoxTe5kYz9bHxymgbwjFdmdNcPMhTMb",{cache:"no-store",referrerPolicy:"no-referrer"});
-log("status "+r.status);const j=await r.json();log("result "+j.result+" host "+(j.hosts||[])[0]);
-const v=document.getElementById("v");v.src="https://"+j.hosts[0]+j.path;v.onloadedmetadata=()=>log("VIDEO OK duracao "+v.duration);v.onerror=()=>log("VIDEO ERRO "+(v.error&&v.error.code));
-}catch(e){log("ERRO "+e.message)}})();
-</script>
