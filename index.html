@@ -594,12 +594,12 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
   <p class="note" id="pcInfo" style="margin-top:0"></p>
   <label>Link compartilhado da pasta</label><input id="pcUrl" placeholder="https://u.pcloud.link/publink/show?code=…">
   <div class="row">
-    <div><label>Temporada</label><input id="pcSeason" type="number" min="1" max="99" value="1"></div>
+    <div><label>Temporada (se a pasta não disser)</label><input id="pcSeason" type="number" min="1" max="99" value="1"></div>
     <div><label>Idioma</label><select id="pcAudio"><option value="legendado">Legendado</option><option value="dublado">Dublado</option></select></div>
   </div>
   <button class="btn g" id="pcRead">Ler pasta</button> <span class="note" id="pcNote"></span>
-  <p class="note">O número do episódio é lido do nome do arquivo (ex.: "Ep 05.mp4", "S01E05.mkv", "05.mp4"). Confira e corrija antes de salvar. Episódio já salvo no mesmo idioma é substituído.</p>
-  <div class="tbl" style="margin-top:10px;max-height:46vh;overflow:auto"><table><thead><tr><th><input type="checkbox" id="pcAll" checked></th><th>Arquivo</th><th>Tamanho</th><th>Episódio</th></tr></thead><tbody id="pcBody"><tr><td colspan="4" class="empty">Cole o link e clique em Ler pasta.</td></tr></tbody></table></div>
+  <p class="note">Compartilhe a pasta da obra (ex.: /animesdub/nome-da-obra). Temporada e episódio são lidos das pastas (temporada1/episódio1/ap.mp4) ou do nome do arquivo (ex.: "Ep 05.mp4", "S01E05.mp4"); o idioma pela pasta animesdub/animesleg. Confira e corrija antes de salvar. Episódio já salvo no mesmo idioma é substituído.</p>
+  <div class="tbl" style="margin-top:10px;max-height:46vh;overflow:auto"><table><thead><tr><th><input type="checkbox" id="pcAll" checked></th><th>Arquivo</th><th>Tamanho</th><th>Temp.</th><th>Episódio</th></tr></thead><tbody id="pcBody"><tr><td colspan="5" class="empty">Cole o link e clique em Ler pasta.</td></tr></tbody></table></div>
   <div><button class="btn" id="pcSave" disabled>Salvar episódios</button> <button class="btn g" id="pcClose">Fechar</button></div>
 </dialog>
 <dialog id="cDlg" style="width:min(560px,94vw)"><h2 id="cDlgT" style="margin-top:0">Adicionar obra</h2>
@@ -1265,7 +1265,7 @@ window.openPcImport = () => {
   $("pcInfo").textContent = mAnime.title;
   $("pcSeason").value = $("mSeason").value || 1;
   $("pcNote").textContent = ""; $("pcSave").disabled = true; pcFiles = [];
-  $("pcBody").innerHTML = '<tr><td colspan="4" class="empty">Cole o link e clique em Ler pasta.</td></tr>';
+  $("pcBody").innerHTML = '<tr><td colspan="5" class="empty">Cole o link e clique em Ler pasta.</td></tr>';
   $("pcDlg").showModal();
 };
 $("pcClose").onclick = () => $("pcDlg").close();
@@ -1284,8 +1284,20 @@ $("pcRead").onclick = async () => {
     if (!j.metadata?.isfolder) out.push({ fileid: j.metadata?.fileid, name: j.metadata?.name || "vídeo", size: j.metadata?.size || 0, single: true });
     else walk(j.metadata.contents, "");
     { const u = new URL(link); pcBase = `https://${u.hostname}${u.pathname}?code=${ref.code}`; }
-    pcFiles = out.filter(f => f.fileid).sort((a, b) => a.name.localeCompare(b.name, "pt", { numeric: true }))
-      .map((f, i) => ({ ...f, ep: pcEpNumber(f.name.split("/").pop()) ?? i + 1, on: true }));
+    // Idioma pelo nome da pasta (ex.: /animesdub/… ou /animesleg/…), quando der para saber.
+    const rootName = String(j.metadata?.name || "") + " " + out.map(f => f.name).join(" ");
+    const isDub = /animes\s*dub|\bdub(lado)?\b/i.test(rootName), isLeg = /animes\s*leg|\bleg(endado)?\b/i.test(rootName);
+    if (isDub && !isLeg) $("pcAudio").value = "dublado"; else if (isLeg && !isDub) $("pcAudio").value = "legendado";
+    const defSeason = Math.round(+$("pcSeason").value) || 1;
+    const sorted = out.filter(f => f.fileid).sort((a, b) => a.name.localeCompare(b.name, "pt", { numeric: true }));
+    pcFiles = sorted.map((f, i) => {
+      // Temporada e episódio pelas pastas (…/temporada1/episódio1/ap.mp4) ou pelo nome do arquivo.
+      const parts = f.name.split("/"), file = parts.pop(), dirs = parts.join("/").normalize("NFC").replace(/[_.]+/g, " ");
+      const sm = /(?:temporada|season|temp)\s*[-#]?\s*(\d{1,2})/i.exec(dirs) || /\bs(\d{1,2})\b/i.exec(dirs);
+      const em = /(?:epis[oó]dio|episode|ep|cap[ií]tulo)\s*[-#]?\s*(\d{1,5})/i.exec(dirs);
+      const ep = em ? +em[1] : (pcEpNumber(file) ?? (parts.length ? pcEpNumber(parts[parts.length - 1]) : null) ?? i + 1);
+      return { ...f, season: sm ? +sm[1] : defSeason, ep, on: true };
+    });
     renderPc();
     $("pcNote").textContent = pcFiles.length ? `${pcFiles.length} vídeos encontrados` : "Nenhum vídeo nesta pasta.";
   } catch (e) { $("pcNote").textContent = e.message; }
@@ -1293,12 +1305,14 @@ $("pcRead").onclick = async () => {
 const mb = b => b >= 1e9 ? (b / 1e9).toFixed(2) + " GB" : Math.round(b / 1e6) + " MB";
 function renderPc(){
   const dup = new Set(), seen = new Set();
-  for (const f of pcFiles) if (f.on) { if (seen.has(f.ep)) dup.add(f.ep); seen.add(f.ep); }
+  const key = f => f.season + ":" + f.ep;
+  for (const f of pcFiles) if (f.on) { if (seen.has(key(f))) dup.add(key(f)); seen.add(key(f)); }
   $("pcBody").innerHTML = pcFiles.map((f, i) => `<tr><td><input type="checkbox" ${f.on ? "checked" : ""} onchange="pcFiles[${i}].on=this.checked;renderPc()"></td>
     <td style="word-break:break-all">${esc(f.name)}${/\.mkv$/i.test(f.name) ? '<div class="mono" style="color:#f5b74a">MKV pode não tocar no navegador; prefira MP4</div>' : ""}</td>
     <td style="white-space:nowrap">${mb(f.size)}</td>
-    <td><input type="number" min="0" max="99999" value="${f.ep}" style="width:80px;margin:0;${dup.has(f.ep) && f.on ? "border-color:#ff7b8a" : ""}" onchange="pcFiles[${i}].ep=Math.round(+this.value);renderPc()"></td></tr>`).join("")
-    || '<tr><td colspan="4" class="empty">Nenhum vídeo.</td></tr>';
+    <td><input type="number" min="1" max="99" value="${f.season}" style="width:64px;margin:0" onchange="pcFiles[${i}].season=Math.round(+this.value);renderPc()"></td>
+    <td><input type="number" min="0" max="99999" value="${f.ep}" style="width:80px;margin:0;${dup.has(key(f)) && f.on ? "border-color:#ff7b8a" : ""}" onchange="pcFiles[${i}].ep=Math.round(+this.value);renderPc()"></td></tr>`).join("")
+    || '<tr><td colspan="5" class="empty">Nenhum vídeo.</td></tr>';
   const n = pcFiles.filter(f => f.on).length;
   $("pcSave").disabled = !n || dup.size > 0;
   $("pcSave").textContent = dup.size ? "Há episódios repetidos" : `Salvar ${n} episódio${n === 1 ? "" : "s"}`;
@@ -1306,12 +1320,13 @@ function renderPc(){
 window.renderPc = renderPc;
 $("pcAll").onchange = () => { for (const f of pcFiles) f.on = $("pcAll").checked; renderPc(); };
 $("pcSave").onclick = async () => {
-  const season = Math.round(+$("pcSeason").value), audio = $("pcAudio").value;
-  if (!(season >= 1 && season <= 99)) return toast("Temporada inválida", "err");
+  const audio = $("pcAudio").value;
   const sel = pcFiles.filter(f => f.on);
+  if (sel.some(f => !(f.season >= 1 && f.season <= 99))) return toast("Temporada inválida", "err");
   if (sel.some(f => !(f.ep >= 0 && f.ep <= 99999))) return toast("Número de episódio inválido", "err");
   const now = new Date().toISOString();
   const rows = sel.map(f => {
+    const season = f.season;
     const ep = mEps.find(e => e.season === season && e.number === f.ep);
     return { anime_id: mAnime.id, anime_title: mAnime.title.slice(0, 200), season, number: f.ep, audio, kind: "pcloud",
       episode_id: mAnime.own ? `${mAnime.id}_${season}_${f.ep}` : (ep?.id || null),
