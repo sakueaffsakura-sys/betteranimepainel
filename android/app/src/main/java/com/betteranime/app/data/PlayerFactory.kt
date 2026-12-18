@@ -42,6 +42,14 @@ object PlayerFactory {
     fun httpClient(): OkHttpClient = client
     private val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            // SushiAnimes (parceiro) só entrega o vídeo com o Referer do site deles.
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val host = req.url.host
+                if (host.endsWith("pixel-sus-4k-image.com") || host.endsWith("sushianimes.com.br"))
+                    chain.proceed(req.newBuilder().header("Referer", "https://sushianimes.com.br/").build())
+                else chain.proceed(req)
+            }
             .connectionPool(ConnectionPool(6, 5, TimeUnit.MINUTES))
             .retryOnConnectionFailure(true)
             .followRedirects(false)

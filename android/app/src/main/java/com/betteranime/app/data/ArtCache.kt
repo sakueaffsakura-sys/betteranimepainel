@@ -70,7 +70,9 @@ object ArtCache {
             memory.put(url, fromDisk)
             return@withPermit fromDisk
         }
-        val bytes = HeroSource.getBytes(url) ?: return@withPermit null
+        // Baixa a versão redimensionada do TMDB (bem mais leve); se falhar, tenta a original.
+        val bytes = PosterUrls.sized(url).takeIf { it != url }?.let { HeroSource.getBytes(it) }
+            ?: HeroSource.getBytes(url) ?: return@withPermit null
         val bitmap = HeroSource.decodeBytes(bytes) ?: return@withPermit null
         // Grava os bytes originais, sem recomprimir o JPEG.
         runCatching {

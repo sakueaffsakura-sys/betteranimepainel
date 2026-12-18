@@ -53,8 +53,9 @@ object HeroSource {
 
     internal fun imageAllowed(url: String): Boolean {
         val uri = Uri.parse(url)
-        return uri.scheme == "https" && uri.host == "image.tmdb.org" &&
-            uri.path?.startsWith("/t/p/") == true
+        // TMDB e as capas que o admin envia no painel (obras próprias, bucket público "appearance").
+        return uri.scheme == "https" && ((uri.host == "image.tmdb.org" && uri.path?.startsWith("/t/p/") == true) ||
+            (uri.host == "rexhwwqjmblsmwfyfnwo.supabase.co" && uri.path?.startsWith("/storage/v1/object/public/appearance/") == true))
     }
 
     private fun parse(json: String): List<HeroEntry> = runCatching {

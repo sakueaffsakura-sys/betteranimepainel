@@ -76,7 +76,7 @@ object Cloud {
     private fun translate(m: String) = when {
         m.contains("Invalid login", true) -> "Email ou senha incorretos."
         m.contains("already registered", true) -> "Este email já está cadastrado."
-        m.contains("Email not confirmed", true) -> "Confirme seu email antes de entrar."
+        m.contains("Email not confirmed", true) -> "Não foi possível entrar agora. Tente de novo em instantes."
         m.contains("Password should", true) -> "A senha deve ter pelo menos 6 caracteres."
         m.contains("valid email", true) || m.contains("invalid format", true) -> "Email inválido."
         else -> m
@@ -106,7 +106,10 @@ object Cloud {
     suspend fun signUp(name: String, email: String, password: String) = withContext(Dispatchers.IO) {
         val o = JSONObject(http("POST", "/auth/v1/signup", JSONObject().put("email", email.trim()).put("password", password)
             .put("data", JSONObject().put("name", name.trim())).toString(), auth = false))
-        if (o.has("access_token")) saveSession(o) else throw CloudError("Conta criada! Confirme seu email e depois entre.")
+        // Sem verificação de e-mail: a conta já nasce confirmada, então entra direto.
+        if (o.has("access_token")) saveSession(o)
+        else saveSession(JSONObject(http("POST", "/auth/v1/token?grant_type=password",
+            JSONObject().put("email", email.trim()).put("password", password).toString(), auth = false)))
     }
 
     suspend fun profile(): Profile = withContext(Dispatchers.IO) {
@@ -284,7 +287,8 @@ object Cloud {
     }
 
     // ---------- Players próprios (painel > Mídias) ----------
-    data class CustomMedia(val audio: String, val embed: Boolean, val url: String)
+    /** partnerId: player de parceiro (CineVS/SushiAnimes) — o link é pedido na hora do play (partnerLink). */
+    data class CustomMedia(val audio: String, val embed: Boolean, val url: String, val partnerId: Long? = null)
     private val mediaCache = android.util.LruCache<String, Pair<Long, List<CustomMedia>>>(32)
 
     /** Players cadastrados no painel para o episódio (vídeo direto ou embed). Cache de 60 s. */
@@ -293,9 +297,11 @@ object Cloud {
         val key = "$animeId:$season:$number"
         mediaCache.get(key)?.takeIf { System.currentTimeMillis() - it.first < 60_000L }?.let { return@withContext it.second }
         val list = runCatching {
-            val arr = JSONArray(http("GET", "/rest/v1/episode_media?select=audio,kind,url&anime_id=eq.$animeId&season=eq.$season&number=eq.$number", auth = false))
+            val arr = JSONArray(http("GET", "/rest/v1/episode_media?select=id,audio,kind,url&anime_id=eq.$animeId&season=eq.$season&number=eq.$number", auth = false))
             (0 until minOf(arr.length(), 10)).mapNotNull { i ->
                 val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                if (o.optString("kind") == "partner")
+                    return@mapNotNull CustomMedia(o.optString("audio").lowercase(), false, "", o.optLong("id").takeIf { it > 0 } ?: return@mapNotNull null)
                 val url = o.optString("url")
                 if (!url.startsWith("https://") || url.length > 1000) return@mapNotNull null
                 CustomMedia(o.optString("audio").lowercase(), o.optString("kind") == "embed", url)
@@ -303,6 +309,17 @@ object Cloud {
         }.getOrDefault(emptyList())
         mediaCache.put(key, System.currentTimeMillis() to list)
         list
+    }
+
+    /** Link novo do player do parceiro, pedido agora (o da CineVS é temporário). null se falhar. */
+    data class PartnerLink(val url: String, val hls: Boolean)
+    suspend fun partnerLink(id: Long): PartnerLink? = withContext(Dispatchers.IO) {
+        runCatching {
+            val o = JSONObject(http("GET", "/functions/v1/partner-resolve?id=$id", auth = false))
+            val url = o.optString("url")
+            if (!url.startsWith("https://") || url.length > 2000) return@runCatching null
+            PartnerLink(url, o.optString("kind") == "hls" || ".m3u8" in url)
+        }.getOrNull()
     }
 
     // ---------- Catálogo (painel > Catálogo) ----------

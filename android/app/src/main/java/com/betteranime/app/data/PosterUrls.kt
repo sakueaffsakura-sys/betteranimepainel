@@ -8,6 +8,9 @@ internal object PosterUrls {
 
     private fun file(url: String): String? = pattern.matchEntire(url.trim())?.groupValues?.get(1)
 
+    /** Mesma imagem do TMDB em tamanho de tela de celular (w780): a "original" chega a vários MB. */
+    fun sized(url: String): String = url.trim().replace("https://image.tmdb.org/t/p/original/", "https://image.tmdb.org/t/p/w780/")
+
     fun candidates(url: String): List<String> {
         val name = file(url) ?: return emptyList()
         return (listOf("w500", "w342", "w185", "original").map {

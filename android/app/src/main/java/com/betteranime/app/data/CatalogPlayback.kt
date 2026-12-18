@@ -70,6 +70,11 @@ object CatalogPlayback {
         if (!ContentFilter.allows(ref)) return base
         val custom = Cloud.customMedia(ref.path, season, episode).mapNotNull { m ->
             val language = when (m.audio) { "dublado" -> "Dublado"; "legendado" -> "Legendado"; else -> return@mapNotNull null }
+            if (m.partnerId != null) {
+                // Parceiro: link pedido agora, nunca guardado (o da CineVS expira).
+                val link = Cloud.partnerLink(m.partnerId) ?: return@mapNotNull null
+                return@mapNotNull AuthorizedMedia(Uri.parse(link.url), hls = link.hls, language = language)
+            }
             val uri = Uri.parse(m.url)
             if (uri.scheme != "https" || uri.host.isNullOrBlank() || uri.userInfo != null) return@mapNotNull null
             val path = uri.path.orEmpty().lowercase()
