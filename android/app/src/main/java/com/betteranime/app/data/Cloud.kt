@@ -287,7 +287,8 @@ object Cloud {
     }
 
     // ---------- Players próprios (painel > Mídias) ----------
-    data class CustomMedia(val audio: String, val embed: Boolean, val url: String)
+    /** kind: "video" (link direto), "embed" (player de outro site) ou "pcloud" (link compartilhado do pCloud). */
+    data class CustomMedia(val audio: String, val kind: String, val url: String) { val embed get() = kind == "embed" }
     private val mediaCache = android.util.LruCache<String, Pair<Long, List<CustomMedia>>>(32)
 
     /** Players cadastrados no painel para o episódio (vídeo direto ou embed). Cache de 60 s. */
@@ -301,10 +302,36 @@ object Cloud {
                 val o = arr.optJSONObject(i) ?: return@mapNotNull null
                 val url = o.optString("url")
                 if (!url.startsWith("https://") || url.length > 1000) return@mapNotNull null
-                CustomMedia(o.optString("audio").lowercase(), o.optString("kind") == "embed", url)
+                val kind = o.optString("kind").ifBlank { "video" }
+                if (kind == "partner") return@mapNotNull null // players de parceiros saíram do app
+                CustomMedia(o.optString("audio").lowercase(), kind, url)
             }
         }.getOrDefault(emptyList())
         mediaCache.put(key, System.currentTimeMillis() to list)
+        list
+    }
+
+    // ---------- Lançamentos manuais (episódios cadastrados no painel) ----------
+    data class ManualRelease(val animeId: String, val title: String, val season: Int, val number: Int,
+                             val audio: String, val episodeId: String?, val createdAt: String)
+    @Volatile private var releasesCache: Pair<Long, List<ManualRelease>>? = null
+
+    /** Episódios cadastrados no painel, o mais novo primeiro (data em que foi cadastrado). Cache de 60 s. */
+    suspend fun recentReleases(): List<ManualRelease> = withContext(Dispatchers.IO) {
+        releasesCache?.takeIf { System.currentTimeMillis() - it.first < 60_000L }?.let { return@withContext it.second }
+        val id = Regex("^[A-Za-z0-9_-]{1,80}$")
+        val list = runCatching {
+            val arr = JSONArray(http("GET", "/rest/v1/episode_media?select=anime_id,anime_title,season,number,audio,episode_id,kind,created_at" +
+                "&order=created_at.desc&limit=200", auth = false))
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                if (o.optString("kind") == "partner") return@mapNotNull null
+                val animeId = o.optString("anime_id").takeIf { id.matches(it) } ?: return@mapNotNull null
+                ManualRelease(animeId, o.optString("anime_title").take(200), o.optInt("season", 1), o.optInt("number"),
+                    o.optString("audio").lowercase(), o.optString("episode_id").takeIf { id.matches(it) }, o.optString("created_at"))
+            }
+        }.getOrNull() ?: return@withContext releasesCache?.second ?: emptyList()
+        releasesCache = System.currentTimeMillis() to list
         list
     }
 

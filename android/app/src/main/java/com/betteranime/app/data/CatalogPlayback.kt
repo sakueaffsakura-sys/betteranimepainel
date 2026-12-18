@@ -70,7 +70,9 @@ object CatalogPlayback {
         if (!ContentFilter.allows(ref)) return base
         val custom = Cloud.customMedia(ref.path, season, episode).mapNotNull { m ->
             val language = when (m.audio) { "dublado" -> "Dublado"; "legendado" -> "Legendado"; else -> return@mapNotNull null }
-            val uri = Uri.parse(m.url)
+            // pCloud: pede agora o endereço do MP4 (vale só para este aparelho). Sem ele, fica o player da API.
+            val link = if (m.kind == "pcloud") PCloud.resolve(m.url) ?: return@mapNotNull null else m.url
+            val uri = Uri.parse(link)
             if (uri.scheme != "https" || uri.host.isNullOrBlank() || uri.userInfo != null) return@mapNotNull null
             val path = uri.path.orEmpty().lowercase()
             AuthorizedMedia(uri, hls = !m.embed && path.endsWith(".m3u8"), language = language, embed = m.embed)

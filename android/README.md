@@ -209,3 +209,9 @@ A lista de episódios pode estar legitimamente vazia. Dados de rede e status HTT
 - Unity Ads: Game ID e Ad Unit vêm do painel; intersticial ao abrir episódio, no máximo a cada 4 minutos.
 - Atualização: se o `versionCode` do painel for maior que o do app, mostra aviso; se marcada como obrigatória, bloqueia o app até baixar o APK.
 - versionCode 52. Dependência nova: `com.unity3d.ads:unity-ads:4.12.5`.
+
+
+## Nova versão — pCloud e lançamentos do painel
+- Players do pCloud (painel > Obras, tipo "pCloud"): o app pede ao pCloud o endereço do MP4 na hora do play, pelo próprio celular e sem Referer (o endereço só vale para o aparelho que pediu). Se o link falhar ou o tráfego do mês acabar, fica o player da API do mesmo idioma.
+- Episódios cadastrados no painel aparecem em "Lançamentos" na Home, pela data do cadastro: um card por episódio (dublado + legendado juntos), até 4 por obra e 24 no total, dos últimos 30 dias. Episódio que a API já mostra não repete.
+- Players de parceiros (tipo "partner") são ignorados pelo app.

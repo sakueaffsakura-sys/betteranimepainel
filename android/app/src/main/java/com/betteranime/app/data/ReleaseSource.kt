@@ -22,7 +22,8 @@ data class OnlineRelease(
 
 object ReleaseSource {
     private data class Entry(
-        val title: String, val season: Int, val episode: Int, val language: String, val image: String, val episodeId: String?, val episodeImageUrl: String
+        val title: String, val season: Int, val episode: Int, val language: String, val image: String, val episodeId: String?, val episodeImageUrl: String,
+        val path: String? = null
     )
 
     // O HTML dos lançamentos não contém classificação. Só exibe a seleção de catálogo geral.
@@ -64,10 +65,12 @@ object ReleaseSource {
             if (season !in 1..100 || episode !in 1..10000) null
             else Entry(title, season, episode, x.optString("language").take(60),
                 image.takeIf { HeroSource.imageAllowed(it) }.orEmpty(),
-                x.optString("episodeId").takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,80}")) }, episodeImage)
+                x.optString("episodeId").takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,80}")) }, episodeImage,
+                // Lançamento feito no painel já vem com a obra (não depende de achar o título).
+                x.optString("path").takeIf { HeroSource.validDetailPath(it) })
         }.distinctBy { listOf(it.title, it.season, it.episode, it.language) }
     }.getOrDefault(emptyList())
 
     internal fun releases(json: String, paths: Map<String, String>): List<OnlineRelease> =
-        parse(json, paths).map { OnlineRelease(it.title, it.season, it.episode, it.language, it.image, paths[it.title], it.episodeId, it.episodeImageUrl) }
+        parse(json, paths).map { OnlineRelease(it.title, it.season, it.episode, it.language, it.image, it.path ?: paths[it.title], it.episodeId, it.episodeImageUrl) }
 }

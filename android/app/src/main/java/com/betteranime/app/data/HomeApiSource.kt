@@ -55,6 +55,7 @@ object HomeApiSource {
             JSONObject().put("title", name).put("season", season).put("episode", episode)
                 .put("language", item.optString("audio")).put("image", image.takeIf { HeroSource.imageAllowed(it) }.orEmpty()).put("episodeId", id)
                 .put("episodeImage", item.optString("still_src").takeIf { HeroSource.imageAllowed(it) }.orEmpty())
+                .put("createdAt", item.optString("created_at"))
         }
         JSONObject().put("hero", JSONArray(hero).toString())
             .put("popular", JSONArray(popular).toString()).put("releases", JSONArray(releases).toString())
@@ -94,6 +95,94 @@ object HomeApiSource {
             } }.awaitAll().filterNotNull()
         }
         HomeCatalog.rememberVerifiedRoutes(context, verified)
-        return normalize(raw, approvedPaths + verified.associate { it.first to it.second })
+        val normalized = normalize(raw, approvedPaths + verified.associate { it.first to it.second }) ?: return null
+        return runCatching { withManualReleases(normalized, raw) }.getOrDefault(normalized)
+    }
+
+    // ---------- Episódios lançados pelo painel ----------
+    // Entram em "Lançamentos" pela data em que foram cadastrados: um card por episódio (dublado + legendado
+    // juntos), no máximo 4 por obra e 24 no total, dos últimos 30 dias. Se a API já mostra o episódio, não repete.
+    private const val MANUAL_DAYS = 30L
+    private const val MANUAL_MAX = 24
+    private const val MANUAL_PER_ANIME = 4
+    private val posterCache = android.util.LruCache<String, String>(200)
+
+    /** Data ISO do Supabase ou da API ("2026-12-18T10:00:00+00:00", "2026-12-18 10:00:00", "...Z"). */
+    private fun time(value: String): Long {
+        val v = value.trim().replace(' ', 'T')
+        if (v.isBlank()) return 0L
+        return runCatching { java.time.OffsetDateTime.parse(v).toInstant().toEpochMilli() }.getOrNull()
+            ?: runCatching { java.time.Instant.parse(v).toEpochMilli() }.getOrNull()
+            ?: runCatching { java.time.LocalDateTime.parse(v).toInstant(java.time.ZoneOffset.UTC).toEpochMilli() }.getOrNull()
+            ?: 0L
+    }
+
+    private suspend fun posterOf(animeId: String, raw: String, customs: Map<String, JSONObject>): String {
+        customs[animeId]?.let { return it.optString("poster_url").takeIf { u -> HeroSource.imageAllowed(u) }.orEmpty() }
+        posterCache.get(animeId)?.let { return it }
+        // Primeiro procura a obra na própria Home; senão pede os detalhes à API.
+        val fromHome = runCatching {
+            val carousels = JSONObject(raw).optJSONObject("data")?.optJSONArray("carousels")
+            (0 until (carousels?.length() ?: 0)).asSequence().mapNotNull { carousels?.optJSONObject(it)?.optJSONArray("items") }
+                .flatMap { a -> (0 until a.length()).asSequence().mapNotNull { a.optJSONObject(it) } }
+                .firstOrNull { it.optString("id") == animeId && !it.has("number") }?.let { PosterUrls.preferred(it) }
+        }.getOrNull()
+        val image = fromHome ?: runCatching {
+            MetadataHttp.get("https://api.animefire.one/anime/$animeId?v=3")?.let { body ->
+                JSONObject(body).optJSONObject("data")?.optJSONObject("hero")?.let { PosterUrls.preferred(it) }
+            }
+        }.getOrNull()
+        val ok = image?.takeIf { HeroSource.imageAllowed(it) }.orEmpty()
+        posterCache.put(animeId, ok)
+        return ok
+    }
+
+    private suspend fun withManualReleases(normalized: JSONObject, raw: String): JSONObject {
+        val manual = Cloud.recentReleases()
+        if (manual.isEmpty()) return normalized
+        val api = JSONArray(normalized.optString("releases", "[]"))
+        val apiIds = (0 until api.length()).mapNotNull { api.optJSONObject(it)?.optString("episodeId") }.toSet()
+        val customs = Cloud.customAnimes()?.let { arr -> (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.associateBy { it.optString("id") } }.orEmpty()
+        val since = System.currentTimeMillis() - MANUAL_DAYS * 86_400_000L
+        data class Group(val row: Cloud.ManualRelease, val audios: MutableSet<String>)
+        val groups = LinkedHashMap<String, Group>()
+        val perAnime = mutableMapOf<String, Int>()
+        for (m in manual) {
+            if (time(m.createdAt) < since || m.number !in 1..10000 || m.season !in 1..100) continue
+            val own = CustomCatalog.isCustom("/anime/${m.animeId}")
+            if (own && m.animeId !in customs) continue // obra própria oculta ou apagada
+            val id = if (own) "${m.animeId}_${m.season}_${m.number}" else m.episodeId ?: continue
+            if (id in apiIds) continue
+            val existing = groups[id]
+            if (existing != null) { existing.audios.add(m.audio); continue }
+            val n = perAnime[m.animeId] ?: 0
+            if (n >= MANUAL_PER_ANIME) continue
+            perAnime[m.animeId] = n + 1
+            groups[id] = Group(m, mutableSetOf(m.audio))
+            if (groups.size >= MANUAL_MAX) break
+        }
+        if (groups.isEmpty()) return normalized
+        val gate = Semaphore(4)
+        val rows = coroutineScope {
+            groups.map { (id, g) -> async {
+                gate.withPermit {
+                    val m = g.row
+                    val path = "/anime/${m.animeId}"
+                    val title = customs[m.animeId]?.optString("title")?.takeIf { it.isNotBlank() } ?: m.title
+                    if (title.isBlank() || !ContentFilter.allows(CatalogRef(title, path))) return@withPermit null
+                    val language = when {
+                        "dublado" in g.audios && "legendado" in g.audios -> "Dublado & Legendado"
+                        "dublado" in g.audios -> "Dublado"
+                        else -> "Legendado"
+                    }
+                    JSONObject().put("title", title).put("season", m.season).put("episode", m.number)
+                        .put("language", language).put("image", posterOf(m.animeId, raw, customs)).put("episodeId", id)
+                        .put("episodeImage", "").put("createdAt", m.createdAt).put("path", path)
+                }
+            } }.awaitAll().filterNotNull()
+        }
+        val all = rows + (0 until api.length()).mapNotNull { api.optJSONObject(it) }
+        val merged = all.sortedByDescending { time(it.optString("createdAt")) }.take(60)
+        return normalized.put("releases", JSONArray(merged).toString())
     }
 }
