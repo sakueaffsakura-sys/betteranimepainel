@@ -217,6 +217,36 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
 .rank{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--card2);color:#c9b9ff;font-weight:800;font-size:12px;flex:none}
 .meter{height:6px;border-radius:99px;background:#1c2130;margin-top:7px;overflow:hidden}.meter i{display:block;height:100%;border-radius:99px;background:var(--grad)}
 .bars.hours{grid-template-columns:repeat(24,1fr);gap:3px;height:170px}
+/* ---- carregamento ---- */
+body::before{content:"";position:fixed;top:0;left:0;height:3px;width:0;background:var(--grad);z-index:100;opacity:0;transition:opacity .2s}
+body.loading::before{opacity:1;animation:netbar 1.1s ease-in-out infinite}
+@keyframes netbar{0%{left:0;width:0}50%{left:15%;width:55%}100%{left:100%;width:0}}
+.btn.busy,.iconbtn.busy{pointer-events:none;opacity:.75;position:relative;color:transparent!important}
+.btn.busy::after,.iconbtn.busy::after{content:"";position:absolute;inset:0;margin:auto;width:15px;height:15px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.pager{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--mut);font-size:12px;margin-top:10px}
+/* ---- celular ---- */
+.bnav{display:none}
+@media (max-width:960px){
+  body{padding-bottom:64px}
+  .bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(12,13,19,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  .bnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;color:var(--mut);font:600 10.5px/1 inherit;font-family:inherit;padding:6px 0;border-radius:10px;cursor:pointer}
+  .bnav button.on{color:#fff;background:rgba(124,92,255,.14)}
+  .bnav .ic{width:21px;height:21px}
+  #toast{bottom:78px}
+}
+@media (max-width:720px){
+  .tbl{-webkit-overflow-scrolling:touch}
+  .tbl table{min-width:620px}
+  td,th{padding:9px 10px}
+  .toolbar{flex-direction:column;align-items:stretch}
+  .toolbar .seg{overflow-x:auto;white-space:nowrap}
+  .head{flex-direction:column;align-items:stretch}
+  .btn{padding:10px 14px}
+  .btn.s{padding:7px 10px}
+  dialog{width:96vw;max-height:88vh;overflow:auto;padding:18px}
+  .row{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
@@ -440,6 +470,7 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
   <div class="card" style="padding:0">
     <div style="display:flex;gap:10px;align-items:center;padding:14px 16px 0"><h3 style="margin:0;flex:1">Seus players salvos</h3><input id="mFilter" placeholder="Filtrar…" style="max-width:220px;margin:0"></div>
     <div class="tbl" style="border:0;margin-top:10px"><table><thead><tr><th>Obra</th><th>Episódio</th><th>Idioma</th><th>Tipo</th><th>Link</th><th></th></tr></thead><tbody id="mBody"></tbody></table></div>
+    <div class="pager" id="mlPager" style="padding:0 16px 14px"></div>
   </div>
 </section>
 
@@ -631,12 +662,34 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
   <div class="chk"><input type="checkbox" id="cVisible" checked><label for="cVisible" style="margin:0">Visível no app e no site</label></div>
   <div><button class="btn" id="cSave">Salvar obra</button> <button class="btn g" id="cClose">Cancelar</button></div>
 </dialog>
-<div id="toast"></div>
+<nav class="bnav" id="bnav"><button data-t="home" class="on"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Início</button><button data-t="users"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/></svg>Usuários</button><button data-t="media"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg>Obras</button><button data-t="notif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>Avisos</button><button data-menu="1"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Menu</button></nav><div id="toast"></div>
 
 <script>
 const SUPABASE_URL = "https://rexhwwqjmblsmwfyfnwo.supabase.co";
 const SUPABASE_KEY = "sb_publishable_cSHuHcGW0-zy9Wl4rA-15A_Nq4pNTkG";
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+// Toda chamada de rede passa por aqui: mostra a barra de carregamento no topo, deixa o botão
+// clicado em "carregando" (sem clique duplo) e desiste depois de 20 s em vez de travar.
+const net = { pending: 0, btn: null, t: 0 };
+const rawFetch = window.fetch.bind(window);
+function netUi(){
+  document.body.classList.toggle("loading", net.pending > 0);
+  if (!net.pending && net.btn) { const b = net.btn; net.btn = null; clearTimeout(net.t); setTimeout(() => b.classList.remove("busy"), 120); }
+}
+window.fetch = async (input, init = {}) => {
+  net.pending++; netUi();
+  // Envio de arquivo (APK, imagens) pode demorar: só pedidos comuns têm tempo limite.
+  const url = String(input?.url ?? input), upload = /\/storage\/v1\/object/.test(url) && /POST|PUT/i.test(init.method || "");
+  const ctl = new AbortController(), timer = upload ? 0 : setTimeout(() => ctl.abort(), 20000);
+  if (init.signal) init.signal.addEventListener("abort", () => ctl.abort());
+  try { return await rawFetch(input, { ...init, signal: ctl.signal }); }
+  catch (e) { if (ctl.signal.aborted && !init.signal?.aborted) throw new Error("O servidor demorou demais para responder. Tente de novo."); throw e; }
+  finally { clearTimeout(timer); net.pending--; netUi(); }
+};
+document.addEventListener("click", e => {
+  const b = e.target.closest("button.btn, button.iconbtn"); if (!b || b.classList.contains("busy")) return;
+  setTimeout(() => { if (net.pending && !net.btn) { net.btn = b; b.classList.add("busy"); net.t = setTimeout(() => { b.classList.remove("busy"); net.btn = null; }, 25000); } }, 0);
+}, true);
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { global: { fetch: (...a) => window.fetch(...a) } });
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // Avisos rápidos com cor: verde (ok), vermelho (erro) ou neutro; erro fica mais tempo na tela.
@@ -677,22 +730,37 @@ async function boot(){
   const h = new Date().getHours();
   $("hello").textContent = (h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite") + ", " + (p.name || "admin") + "!";
   const start = (location.hash || "").slice(1); if (TABS.includes(start)) go(start); $("login").classList.add("hidden"); $("app").classList.remove("hidden");
-  loadUsers(); loadCfg(); loadNotifs(); loadAlerts(); loadComments(); loadStats(); loadIntros(); loadAudit(); loadReports(); loadMedia(); loadCatalog();
+  // Só o que a Visão geral mostra carrega agora; cada aba carrega na primeira vez que abre.
+  await Promise.all([loadUsers(), loadCfg(), loadAlerts(), loadComments()].map(p => p?.catch?.(() => {})));
+  setTimeout(() => { loadReports(); loadNotifs(); }, 1200); // contadores do menu
+}
+// Dados de cada aba: carrega na primeira visita e atualiza se tiver mais de 1 minuto.
+const LOADERS = { stats: () => loadStats(), audit: () => loadAudit(), intros: () => loadIntros(), reports: () => loadReports(),
+  media: () => loadMedia(), catalog: () => loadCatalog(), notif: () => loadNotifs(), cmts: () => loadComments(),
+  users: () => loadUsers(), alerts: () => loadAlerts() };
+const loadedAt = {};
+function ensure(t, force){
+  const f = LOADERS[t]; if (!f || !me) return;
+  if (!force && loadedAt[t] && Date.now() - loadedAt[t] < 60000) return;
+  loadedAt[t] = Date.now(); f();
 }
 
 const TABS = ["home","stats","users","alerts","notif","cmts","reports","look","intros","media","obra","catalog","ads","keys","upd","audit"];
 function go(t){
-  const b = document.querySelector(`nav button[data-t="${t}"]`); if (!b) return;
-  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x===b));
+  const b = document.querySelector(`.side nav button[data-t="${t}"]`); if (!b) return;
+  document.querySelectorAll(".side nav button").forEach(x => x.classList.toggle("on", x===b));
+  document.querySelectorAll("#bnav button[data-t]").forEach(x => x.classList.toggle("on", x.dataset.t === (t === "obra" ? "media" : t)));
   TABS.forEach(x => $("t-"+x).classList.toggle("hidden", x!==t));
   const sec = $("t-"+t); sec.classList.remove("fade"); void sec.offsetWidth; sec.classList.add("fade");
   const label = b.querySelector("span").textContent;
   $("pageTitle").textContent = label; $("crumb").textContent = label;
   $("side").classList.remove("open"); $("scrim").classList.remove("open");
   scrollTo({ top: 0 }); try { history.replaceState(null, "", "#" + t); } catch {}
-  if (me) ({ stats: loadStats, audit: loadAudit, intros: loadIntros, reports: loadReports, media: loadMedia, catalog: loadCatalog })[t]?.();
+  ensure(t);
 }
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.t));
+window.addEventListener("hashchange", () => { const t = location.hash.slice(1); if (me && TABS.includes(t) && $("t-" + t).classList.contains("hidden")) go(t); });
+document.querySelectorAll(".side nav button").forEach(b => b.onclick = () => go(b.dataset.t));
+document.querySelectorAll("#bnav button").forEach(b => b.onclick = () => b.dataset.menu ? $("menuBtn").click() : go(b.dataset.t));
 document.addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (g) { e.preventDefault(); go(g.dataset.go); } });
 $("menuBtn").onclick = () => { $("side").classList.add("open"); $("scrim").classList.add("open"); };
 $("scrim").onclick = () => { $("side").classList.remove("open"); $("scrim").classList.remove("open"); };
@@ -757,7 +825,7 @@ function renderHome(){
 }
 
 // ---------- Usuários ----------
-async function loadUsers(){
+async function loadUsers(){ loadedAt.users = Date.now();
   const { data, error } = await sb.from("profiles").select("*").order("created_at",{ascending:false});
   if (error) return toast(error.message);
   users = data; renderUsers();
@@ -836,7 +904,7 @@ window.del = async id => { const u = users.find(x=>x.id===id); if (!confirm(`Apa
 // ---------- Avisos de anúncios ----------
 const REASON = { abandono:"Fechou durante o anúncio", bloqueador:"Possível bloqueador", app_modificado:"Possível app modificado" };
 let alerts = [];
-async function loadAlerts(){
+async function loadAlerts(){ loadedAt.alerts = Date.now();
   const { data, error } = await sb.from("ad_alerts").select("*").order("created_at",{ascending:false}).limit(300);
   if (error) return;
   alerts = data || []; renderAlerts(); renderHome();
@@ -910,7 +978,7 @@ const API = SUPABASE_URL + "/functions/v1/anime-api";
 const api = async (path, params = {}) => {
   const u = new URL(API); u.searchParams.set("path", path);
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") u.searchParams.set(k, v);
-  const r = await fetch(u); if (!r.ok) throw new Error(r.status === 404 ? "Não encontrado na API" : "API respondeu " + r.status);
+  const r = await fetch(u); if (!r.ok) throw new Error(r.status === 404 ? "Não encontrado na API" : r.status === 403 || r.status >= 500 ? "A API de catálogo está fora do ar agora (o servidor dela está recusando os pedidos). Tente de novo mais tarde; obras próprias e players salvos continuam funcionando." : "API respondeu " + r.status);
   return r.json();
 };
 const titleOf = t => (t && (t.BR || t.US || t.JP)) || "Sem título";
@@ -919,22 +987,28 @@ const AUD = { legendado: "Legendado", dublado: "Dublado" };
 let media = [], mAnime = null, mEps = [], mStatus = {}, mPage = 0, mEditing = null;
 const M_PAGE = 40;
 
-async function loadMedia(){
+async function loadMedia(){ loadedAt.media = Date.now();
   const { data, error } = await sb.from("episode_media").select("*").order("updated_at", { ascending: false }).limit(500);
   if (error) return toast(error.message, "err");
   media = data || []; renderMedia(); if (mAnime) renderEps();
 }
+let mlPage = 0; const ML_PAGE = 30;
+const shortUrl = u => { try { const x = new URL(u); const f = x.pathname.split("/").filter(Boolean).pop() || ""; return x.hostname.replace(/^www\./, "") + (f ? " / " + (f.length > 28 ? f.slice(0, 26) + "…" : f) : ""); } catch { return u; } };
+window.mlGo = i => { mlPage = i; renderMedia(); };
 function renderMedia(){
   const q = $("mFilter").value.toLowerCase();
-  $("mBody").innerHTML = media.filter(m => !q || (m.anime_title + " " + m.url + " " + m.note).toLowerCase().includes(q)).map(m => `<tr>
+  const list = media.filter(m => !q || (m.anime_title + " " + m.url + " " + m.note).toLowerCase().includes(q));
+  const pages = Math.max(1, Math.ceil(list.length / ML_PAGE)); mlPage = Math.min(mlPage, pages - 1);
+  $("mlPager").innerHTML = pages > 1 ? `<button class="btn g s" ${mlPage ? "" : "disabled"} onclick="mlGo(${mlPage - 1})">‹ Anterior</button><span>Página ${mlPage + 1} de ${pages} · ${list.length} players</span><button class="btn g s" ${mlPage < pages - 1 ? "" : "disabled"} onclick="mlGo(${mlPage + 1})">Próxima ›</button>` : (list.length ? `<span>${list.length} players</span>` : "");
+  $("mBody").innerHTML = list.slice(mlPage * ML_PAGE, (mlPage + 1) * ML_PAGE).map(m => `<tr>
     <td><a href="#" onclick="openObra('${esc(m.anime_id)}');return false">${esc(m.anime_title || m.anime_id)}</a><div class="mono">/anime/${esc(m.anime_id)}</div></td>
     <td style="white-space:nowrap">T${m.season} · Ep ${pad2(m.number)}</td><td>${AUD[m.audio] || esc(m.audio)}</td>
     <td><span class="tag ${m.kind === "embed" ? "adm" : "t-ok"}">${kindName(m.kind)}</span></td>
-    <td class="mono" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(m.url)}">${esc(m.kind === "partner" ? "(link pedido na hora do play)" : m.url)}</td>
+    <td class="mono" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(m.url)}">${esc(m.kind === "partner" ? "(link pedido na hora do play)" : shortUrl(m.url))}</td>
     <td style="white-space:nowrap;text-align:right"><button class="btn g s" onclick="editMedia(${m.id})">Editar</button><button class="btn r s" onclick="delMedia(${m.id})">Apagar</button></td></tr>`).join("")
     || '<tr><td colspan="6" class="empty">Nenhum player salvo ainda.</td></tr>';
 }
-$("mFilter").oninput = renderMedia;
+$("mFilter").oninput = () => { mlPage = 0; renderMedia(); };
 
 $("mSearch").onclick = async () => {
   const q = $("mQ").value.trim(); if (!q) return toast("Digite o nome da obra");
@@ -1351,7 +1425,7 @@ const FMT = { series: "Anime", movie: "Filme" };
 const newCustomId = () => { const a = "abcdefghijklmnopqrstuvwxyz0123456789", r = crypto.getRandomValues(new Uint8Array(9)); return "ba_" + [...r].map(x => a[x % 36]).join(""); };
 const idFromInput = v => { const m = /\/anime\/([A-Za-z0-9_-]{6,80})/.exec(v) || /^([A-Za-z0-9_-]{11})$/.exec(v.trim()); return m ? m[1] : null; };
 
-async function loadCatalog(){
+async function loadCatalog(){ loadedAt.catalog = Date.now();
   loadTmdbKey();
   const [b, c] = await Promise.all([
     sb.from("blocked_animes").select("*").order("created_at", { ascending: false }).limit(2000),
@@ -1618,7 +1692,7 @@ $("lgQ").oninput = renderAudit; $("aReload").onclick = loadAudit;
 
 // ---------- Comentários ----------
 let cmts = [];
-async function loadComments(){
+async function loadComments(){ loadedAt.cmts = Date.now();
   const { data, error } = await sb.from("episode_comments").select("*").order("created_at",{ascending:false}).limit(200);
   if (error) return toast(error.message);
   cmts = data || []; renderComments(); renderHome();
@@ -1638,7 +1712,7 @@ window.delC = async id => { if (!confirm("Apagar este comentário?")) return; co
 // ---------- Reportes e avaliações ----------
 const REASONS = { nao_carrega:"Não carrega", travando:"Travando", audio_legenda:"Áudio/legenda", episodio_errado:"Episódio errado", qualidade:"Qualidade ruim", outro:"Outro" };
 let reps = [];
-async function loadReports(){
+async function loadReports(){ loadedAt.reports = Date.now();
   const { data, error } = await sb.from("episode_reports").select("*, profiles(name,email)").order("created_at",{ascending:false}).limit(300);
   if (error) return toast(error.message, "err");
   reps = data || []; renderReports();
@@ -1673,7 +1747,7 @@ window.delR = async id => { if (!confirm("Apagar este reporte?")) return; const 
   if (error) return toast(error.message, "err"); reps = reps.filter(x => x.id !== id); renderReports(); };
 
 // ---------- Notificações ----------
-async function loadNotifs(){
+async function loadNotifs(){ loadedAt.notif = Date.now();
   const { data } = await sb.from("notifications").select("*, profiles(email)").order("created_at",{ascending:false}).limit(100);
   $("ntBody").innerHTML = (data||[]).map(n => `<tr><td>${new Date(n.created_at).toLocaleString("pt-BR")}</td><td><span class="tag ${n.kind==='vip'?'vip':'free'}">${n.kind}</span></td>
     <td>${esc(n.about)}</td><td>${esc(n.message)}</td><td>${n.user_id ? esc(n.profiles?.email) : "Todos"}</td><td><button class="btn r s" onclick="delN(${n.id})">Apagar</button></td></tr>`).join("") || '<tr><td colspan="6" class="empty">Nenhuma notificação.</td></tr>';
