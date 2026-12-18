@@ -120,13 +120,33 @@ object HeroSource {
     }
 
     /** Baixa os bytes da imagem. Não chama disconnect() no sucesso, para o pool reaproveitar a conexão TLS. */
-    internal fun getBytes(url: String): ByteArray? = runCatching {
+    // Algumas operadoras bloqueiam o image.tmdb.org no DNS (o navegador contorna com DNS seguro, o app não).
+    // Se a TMDB não responder, a mesma imagem vem por um espelho de imagens (CDN pública).
+    private val tmdbMirrors = listOf("https://wsrv.nl/?url=", "https://images.weserv.nl/?url=")
+    @Volatile private var tmdbBlockedUntil = 0L
+
+    internal fun getBytes(url: String): ByteArray? {
         if (!imageAllowed(url)) return null
+        val tmdb = url.startsWith("https://image.tmdb.org/t/p/")
+        // Depois de uma falha da TMDB, vai direto ao espelho por 10 min (não espera o tempo limite toda vez).
+        if (!tmdb || System.currentTimeMillis() > tmdbBlockedUntil) {
+            fetchBytes(url)?.let { return it }
+            if (!tmdb) return null
+            tmdbBlockedUntil = System.currentTimeMillis() + 10 * 60_000L
+        }
+        val target = java.net.URLEncoder.encode(url.removePrefix("https://"), "UTF-8")
+        for (mirror in tmdbMirrors) fetchBytes(mirror + target)?.let { return it }
+        // Espelho falhou também: tenta a TMDB de novo na próxima imagem.
+        tmdbBlockedUntil = 0L
+        return null
+    }
+
+    private fun fetchBytes(url: String): ByteArray? = runCatching {
         val conn = URL(url).openConnection() as HttpsURLConnection
         var ok = false
         try {
-            conn.connectTimeout = 3500
-            conn.readTimeout = 3500
+            conn.connectTimeout = 6000
+            conn.readTimeout = 8000
             conn.instanceFollowRedirects = false
             if (conn.responseCode != 200 || conn.contentLengthLong > MAX_IMAGE_BYTES ||
                 !conn.contentType.orEmpty().startsWith("image/")) return null

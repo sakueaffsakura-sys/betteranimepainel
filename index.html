@@ -621,6 +621,19 @@ body.loading::before{opacity:1;animation:netbar 1.1s ease-in-out infinite}
   <p class="note">Vídeo direto toca no player do site (com velocidade, pular abertura etc.). Embed mostra o player do outro site dentro da página. pCloud: cole o link compartilhado do arquivo (Compartilhar → Link); o endereço do vídeo é pedido ao pCloud na hora do play.</p>
   <div><button class="btn" id="mSave">Salvar player</button> <button class="btn g" id="mTest">Testar link</button> <button class="btn g" id="mClose">Cancelar</button></div>
 </dialog>
+<dialog id="blkDlg" style="width:min(720px,96vw)"><h2 style="margin-top:0">Adicionar vários links</h2>
+  <p class="note" id="blkInfo" style="margin-top:0"></p>
+  <label>Links, um por linha (na ordem dos episódios)</label>
+  <textarea id="blkText" rows="8" placeholder="https://…/ep1.mp4&#10;https://…/ep2.mp4&#10;https://u.pcloud.link/publink/show?code=…"></textarea>
+  <div class="row">
+    <div><label>Temporada</label><input id="blkSeason" type="number" min="1" max="99" value="1"></div>
+    <div><label>Primeiro episódio</label><input id="blkStart" type="number" min="0" max="99999" value="1"></div>
+    <div><label>Idioma</label><select id="blkAudio"><option value="legendado">Legendado</option><option value="dublado">Dublado</option></select></div>
+  </div>
+  <p class="note">Cada linha vira um episódio, em sequência a partir do primeiro. O tipo é escolhido sozinho: link do pCloud → pCloud; .mp4/.m3u8/.webm → vídeo direto; outros → embed. Episódio já salvo no mesmo idioma é substituído.</p>
+  <div class="tbl" style="max-height:38vh;overflow:auto"><table><thead><tr><th>Ep.</th><th>Tipo</th><th>Link</th></tr></thead><tbody id="blkBody"><tr><td colspan="3" class="empty">Cole os links acima.</td></tr></tbody></table></div>
+  <div style="margin-top:10px"><button class="btn" id="blkSave" disabled>Salvar</button> <button class="btn g" id="blkClose">Fechar</button> <span class="note" id="blkNote"></span></div>
+</dialog>
 <dialog id="pcDlg" style="width:min(720px,96vw)"><h2 style="margin-top:0">Importar pasta do pCloud</h2>
   <p class="note" id="pcInfo" style="margin-top:0"></p>
   <label>Link compartilhado da pasta</label><input id="pcUrl" placeholder="https://u.pcloud.link/publink/show?code=…">
@@ -1179,6 +1192,7 @@ window.openObra = async id => {
       own || offline ? `<button class="btn s" onclick="addEpisode()">Adicionar episódio</button>` : "",
       own ? `<button class="btn g s" onclick="editCustom('${esc(id)}')">Editar obra</button><button class="btn g s" onclick="toggleCustom('${esc(id)}').then(() => openObra('${esc(id)}'))">${own.visible ? "Ocultar" : "Mostrar"}</button>` : "",
       `<button class="btn g s" onclick="checkAll()">Verificar todos os episódios</button>`,
+      `<button class="btn s" onclick="openBulk()">Adicionar vários links</button>`,
       `<button class="btn g s" onclick="openPcImport()">Importar pasta do pCloud</button>`,
     ].join("");
     mStatus = {}; mPage = 0;
@@ -1356,6 +1370,53 @@ function pcEpNumber(name){
   return m ? +m[1] : null;
 }
 let pcFiles = [], pcBase = "";
+// Vários links de uma vez: cada linha vira um episódio em sequência.
+const blkKind = u => { new URL(u); return pcRef(u) ? "pcloud" : /\.(mp4|m4v|webm|m3u8)$/i.test(u.split(/[?#]/)[0]) ? "video" : "embed"; };
+function blkRows(){
+  const start = Math.round(+$("blkStart").value), lines = $("blkText").value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  return lines.map((u, i) => {
+    let ok = /^https:\/\/\S{6,}$/.test(u) && u.length <= 1000, kind = "";
+    if (ok) { try { kind = blkKind(u); } catch { ok = false; } }
+    return { url: u, ep: start + i, kind, ok };
+  });
+}
+function renderBulk(){
+  const rows = blkRows(), bad = rows.filter(r => !r.ok).length;
+  $("blkBody").innerHTML = rows.map(r => `<tr><td>${r.ep}</td><td>${r.ok ? `<span class="tag ${r.kind === "embed" ? "adm" : "t-ok"}">${kindName(r.kind)}</span>` : '<span class="tag exp">Link inválido</span>'}</td><td class="mono" style="max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.url)}">${esc(r.url)}</td></tr>`).join("")
+    || '<tr><td colspan="3" class="empty">Cole os links acima.</td></tr>';
+  $("blkSave").disabled = !rows.length || bad > 0;
+  $("blkSave").textContent = bad ? `${bad} link(s) inválido(s) — precisa começar com https://` : `Salvar ${rows.length} episódio${rows.length === 1 ? "" : "s"}`;
+}
+window.openBulk = () => {
+  if (!mAnime) return;
+  $("blkInfo").textContent = mAnime.title;
+  $("blkSeason").value = $("mSeason").value || 1;
+  const s = +$("blkSeason").value, last = Math.max(0, ...media.filter(m => m.anime_id === mAnime.id && m.season === s).map(m => m.number));
+  $("blkStart").value = last + 1;
+  $("blkNote").textContent = ""; renderBulk(); $("blkDlg").showModal(); $("blkText").focus();
+};
+["blkText", "blkStart"].forEach(id => $(id).addEventListener("input", renderBulk));
+$("blkClose").onclick = () => $("blkDlg").close();
+$("blkSave").onclick = async () => {
+  const season = Math.round(+$("blkSeason").value), audio = $("blkAudio").value, rows = blkRows();
+  if (!(season >= 1 && season <= 99)) return toast("Temporada inválida", "err");
+  if (!rows.length || rows.some(r => !r.ok || !(r.ep >= 0 && r.ep <= 99999))) return toast("Confira os links e o número do primeiro episódio", "err");
+  const now = new Date().toISOString();
+  const data = rows.map(r => {
+    const ep = mEps.find(e => e.season === season && e.number === r.ep);
+    return { anime_id: mAnime.id, anime_title: mAnime.title.slice(0, 200), season, number: r.ep, audio, kind: r.kind, url: r.url,
+      episode_id: mAnime.own ? `${mAnime.id}_${season}_${r.ep}` : (ep?.id || null), note: "", updated_at: now };
+  });
+  $("blkSave").disabled = true; $("blkNote").textContent = "Salvando…";
+  for (let i = 0; i < data.length; i += 200) {
+    const { error } = await sb.from("episode_media").upsert(data.slice(i, i + 200), { onConflict: "anime_id,season,number,audio" });
+    if (error) { $("blkSave").disabled = false; $("blkNote").textContent = ""; return toast(error.message, "err"); }
+  }
+  $("blkDlg").close(); $("blkText").value = "";
+  toast(`${data.length} episódios salvos (T${season} · Ep ${data[0].number}–${data[data.length - 1].number})`, "ok");
+  await loadMedia(); openObra(mAnime.id);
+};
+
 window.openPcImport = () => {
   if (!mAnime) return;
   $("pcInfo").textContent = mAnime.title;
