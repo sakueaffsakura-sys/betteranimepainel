@@ -455,6 +455,11 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
     <div style="display:flex;gap:10px;align-items:center;padding:14px 16px 0"><h3 style="margin:0;flex:1">Obras bloqueadas</h3><input id="cbFilter" placeholder="Filtrar…" style="max-width:220px;margin:0"></div>
     <div class="tbl" style="border:0;margin-top:10px"><table><thead><tr><th>Obra</th><th>Motivo</th><th>Desde</th><th></th></tr></thead><tbody id="cbBody"></tbody></table></div>
   </div>
+  <div class="card"><h3>TMDB</h3>
+    <p class="note">Cole sua chave do TMDB (API Key v3 ou Token de leitura v4). Com ela, "Adicionar obra" busca título, sinopse, gêneros, ano, duração, capa e fundo automaticamente. A chave fica salva só para admins.</p>
+    <div class="row"><div><label>Chave do TMDB</label><input id="tmdbKey" type="password" autocomplete="off" placeholder="Cole a chave aqui"></div></div>
+    <button class="btn" id="tmdbSave">Salvar chave</button> <button class="btn g" id="tmdbTest">Testar</button> <span class="note" id="tmdbState"></span>
+  </div>
   <div class="card" style="padding:0">
     <div style="display:flex;gap:10px;align-items:center;padding:14px 16px 0"><h3 style="margin:0;flex:1">Obras próprias (fora da API)</h3><button class="btn" id="cNew" style="margin:0">Adicionar obra</button></div>
     <p class="note" style="padding:0 16px">Aparecem em "Novos animes", na lista de Animes ou Filmes e na busca, no app e no site. Os episódios são os players que você cadastra aqui.</p>
@@ -557,6 +562,11 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
   <div><button class="btn" id="mSave">Salvar player</button> <button class="btn g" id="mTest">Testar link</button> <button class="btn g" id="mClose">Cancelar</button></div>
 </dialog>
 <dialog id="cDlg" style="width:min(560px,94vw)"><h2 id="cDlgT" style="margin-top:0">Adicionar obra</h2>
+  <div style="border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin-bottom:12px">
+    <label style="margin-top:0">Buscar no TMDB (preenche tudo)</label>
+    <div style="display:flex;gap:8px"><select id="tmdbType" style="max-width:120px;margin:0"><option value="tv">Série</option><option value="movie">Filme</option></select><input id="tmdbQ" placeholder="Nome da obra ou link/ID do TMDB" style="margin:0"><button class="btn s" id="tmdbGo" style="margin:0">Buscar</button></div>
+    <div id="tmdbRes" class="mres" style="margin-top:8px"></div>
+  </div>
   <div class="row">
     <div><label>Título *</label><input id="cTitle" maxlength="200"></div>
     <div><label>Título alternativo</label><input id="cAlt" maxlength="200" placeholder="Ex.: nome em japonês"></div>
@@ -1004,6 +1014,7 @@ const newCustomId = () => { const a = "abcdefghijklmnopqrstuvwxyz0123456789", r 
 const idFromInput = v => { const m = /\/anime\/([A-Za-z0-9_-]{6,80})/.exec(v) || /^([A-Za-z0-9_-]{11})$/.exec(v.trim()); return m ? m[1] : null; };
 
 async function loadCatalog(){
+  loadTmdbKey();
   const [b, c] = await Promise.all([
     sb.from("blocked_animes").select("*").order("created_at", { ascending: false }).limit(2000),
     sb.from("custom_animes").select("*").order("created_at", { ascending: false }).limit(1000),
@@ -1089,7 +1100,7 @@ function fillCustom(c){
   $("cPoster").value = c?.poster_url || ""; $("cBackdrop").value = c?.backdrop_url || ""; $("cPosterFile").value = ""; $("cBackdropFile").value = "";
   $("cVisible").checked = c ? !!c.visible : true;
 }
-$("cNew").onclick = () => { cEditing = null; fillCustom(null); $("cDlg").showModal(); };
+$("cNew").onclick = () => { cEditing = null; fillCustom(null); $("tmdbQ").value = ""; $("tmdbRes").innerHTML = ""; $("cDlg").showModal(); };
 window.editCustom = id => { cEditing = customs.find(x => x.id === id) || null; if (!cEditing) return; fillCustom(cEditing); $("cDlg").showModal(); };
 $("cClose").onclick = () => $("cDlg").close();
 const okUrl = v => v === "" || (/^https:\/\/\S{6,}$/.test(v) && v.length <= 1000);
@@ -1183,6 +1194,70 @@ window.delCustomEp = async id => {
   const { error } = await sb.from("episode_media").delete().eq("id", id);
   if (error) return toast(error.message, "err");
   toast("Episódio apagado", "ok"); await loadCustomEps(); loadCatalog(); loadMedia();
+};
+
+// ---------- TMDB (chave colocada manualmente) ----------
+let tmdbKeyVal = "", tmdbFound = [];
+async function loadTmdbKey(){
+  const { data } = await sb.from("admin_settings").select("value").eq("key", "tmdb_key").maybeSingle();
+  tmdbKeyVal = data?.value || "";
+  $("tmdbKey").value = tmdbKeyVal;
+  $("tmdbState").textContent = tmdbKeyVal ? "Chave salva." : "Sem chave.";
+}
+// v3 (32 caracteres) vai na URL; v4 (token longo) vai no cabeçalho.
+async function tmdb(path, params = {}){
+  if (!tmdbKeyVal) throw new Error("Coloque a chave do TMDB na aba Catálogo.");
+  const u = new URL("https://api.themoviedb.org/3" + path);
+  u.searchParams.set("language", "pt-BR");
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  const v4 = tmdbKeyVal.length > 40;
+  if (!v4) u.searchParams.set("api_key", tmdbKeyVal);
+  const r = await fetch(u, { headers: v4 ? { Authorization: "Bearer " + tmdbKeyVal, Accept: "application/json" } : { Accept: "application/json" } });
+  if (r.status === 401) throw new Error("Chave do TMDB inválida.");
+  if (!r.ok) throw new Error("TMDB respondeu " + r.status);
+  return r.json();
+}
+const tmdbImg = (p, size) => p ? `https://image.tmdb.org/t/p/${size}${p}` : "";
+$("tmdbSave").onclick = async () => {
+  const v = $("tmdbKey").value.trim();
+  if (v && !/^[A-Za-z0-9._-]{20,1500}$/.test(v)) return toast("Essa chave não parece válida", "err");
+  const { error } = await sb.from("admin_settings").upsert({ key: "tmdb_key", value: v, updated_at: new Date().toISOString() }, { onConflict: "key" });
+  if (error) return toast(error.message, "err");
+  tmdbKeyVal = v; $("tmdbState").textContent = v ? "Chave salva." : "Sem chave."; toast("Chave do TMDB salva", "ok");
+};
+$("tmdbTest").onclick = async () => {
+  tmdbKeyVal = $("tmdbKey").value.trim();
+  try { await tmdb("/configuration"); $("tmdbState").textContent = "Chave funcionando ✓"; toast("TMDB respondeu, chave OK", "ok"); }
+  catch (e) { $("tmdbState").textContent = e.message; toast(e.message, "err"); }
+};
+$("tmdbGo").onclick = async () => {
+  const q = $("tmdbQ").value.trim(); if (!q) return;
+  const box = $("tmdbRes"); box.innerHTML = '<p class="note">Buscando…</p>';
+  const m = /themoviedb\.org\/(tv|movie)\/(\d+)/.exec(q) || (/^\d+$/.test(q) ? [null, $("tmdbType").value, q] : null);
+  try {
+    if (m) { $("tmdbType").value = m[1]; tmdbFound = [{ ...(await tmdb(`/${m[1]}/${m[2]}`)), _type: m[1] }]; }
+    else { const type = $("tmdbType").value; tmdbFound = ((await tmdb(`/search/${type}`, { query: q })).results || []).slice(0, 12).map(x => ({ ...x, _type: type })); }
+    box.innerHTML = tmdbFound.map((x, i) => `<button onclick="pickTmdb(${i})"><img src="${esc(tmdbImg(x.poster_path, "w185"))}" alt=""><span>${esc(x.name || x.title)} ${(x.first_air_date || x.release_date || "").slice(0, 4)}</span></button>`).join("") || '<p class="note">Nada encontrado no TMDB.</p>';
+  } catch (e) { box.innerHTML = `<p class="note">${esc(e.message)}</p>`; }
+};
+$("tmdbQ").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("tmdbGo").click(); } };
+window.pickTmdb = async i => {
+  const base = tmdbFound[i]; if (!base) return;
+  try {
+    const d = await tmdb(`/${base._type}/${base.id}`);
+    const movie = base._type === "movie";
+    $("cTitle").value = (d.name || d.title || "").slice(0, 200);
+    $("cAlt").value = ((d.original_name || d.original_title) !== (d.name || d.title) ? (d.original_name || d.original_title || "") : "").slice(0, 200);
+    $("cFormat").value = movie ? "movie" : "series";
+    $("cSyn").value = (d.overview || "").slice(0, 3000);
+    $("cGenres").value = (d.genres || []).map(g => g.name).slice(0, 12).join(", ");
+    const y = (d.first_air_date || d.release_date || "").slice(0, 4); if (y) $("cYear").value = y;
+    const rt = movie ? d.runtime : (d.episode_run_time || [])[0]; if (rt) $("cRuntime").value = rt;
+    if (!movie) $("cStatus").value = d.in_production ? "Em lançamento" : "Completo";
+    if (d.poster_path) $("cPoster").value = tmdbImg(d.poster_path, "w500");
+    if (d.backdrop_path) $("cBackdrop").value = tmdbImg(d.backdrop_path, "w1280");
+    $("tmdbRes").innerHTML = `<p class="note">Preenchido com "${esc(d.name || d.title)}". Confira e clique em Salvar obra.</p>`;
+  } catch (e) { toast(e.message, "err"); }
 };
 
 // ---------- Registro ----------
