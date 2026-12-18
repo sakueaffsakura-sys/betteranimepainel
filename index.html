@@ -432,6 +432,11 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
     <p class="note" id="bNote"></p>
     <div id="mResults" class="mres"></div>
   </div>
+  <div class="card"><h3>pCloud</h3>
+    <p class="note" style="margin-top:0">Para colocar uma temporada inteira: abra a obra, clique em <b>Importar pasta do pCloud</b> e cole o link compartilhado da pasta com os episódios. Cada vídeo assistido gasta tráfego de link do pCloud (veja em my.pcloud.com → Compartilhado → Links → Estatísticas). Se o tráfego acabar, o app e o site usam o player da API ou dos parceiros.</p>
+    <div class="row"><div><label>Testar um link do pCloud (arquivo)</label><input id="pcTestUrl" placeholder="https://u.pcloud.link/publink/show?code=…"></div></div>
+    <button class="btn g" id="pcTestBtn">Testar</button> <span class="note" id="pcTestNote"></span>
+  </div>
   <div class="card" style="padding:0">
     <div style="display:flex;gap:10px;align-items:center;padding:14px 16px 0"><h3 style="margin:0;flex:1">Seus players salvos</h3><input id="mFilter" placeholder="Filtrar…" style="max-width:220px;margin:0"></div>
     <div class="tbl" style="border:0;margin-top:10px"><table><thead><tr><th>Obra</th><th>Episódio</th><th>Idioma</th><th>Tipo</th><th>Link</th><th></th></tr></thead><tbody id="mBody"></tbody></table></div>
@@ -490,9 +495,9 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
       <div><label>Temporada</label><input id="ceSeason" type="number" min="1" max="99" value="1"></div>
       <div><label>Episódio</label><input id="ceNum" type="number" min="0" max="99999" value="1"></div>
       <div><label>Idioma</label><select id="ceAudio"><option value="legendado">Legendado</option><option value="dublado">Dublado</option></select></div>
-      <div><label>Tipo</label><select id="ceKind"><option value="video">Vídeo direto (.mp4, .m3u8, .webm)</option><option value="embed">Player de outro site (embed)</option></select></div>
+      <div><label>Tipo</label><select id="ceKind"><option value="video">Vídeo direto (.mp4, .m3u8, .webm)</option><option value="embed">Player de outro site (embed)</option><option value="pcloud">pCloud (link compartilhado)</option></select></div>
     </div>
-    <label>Link (https://…)</label><input id="ceUrl" placeholder="https://…/episodio.mp4">
+    <label>Link (https://…)</label><input id="ceUrl" placeholder="https://…/episodio.mp4 ou link do pCloud">
     <p class="note">Filme: use Temporada 1 · Episódio 1. Salvar o mesmo episódio e idioma de novo troca o link.</p>
     <button class="btn" id="ceAdd">Salvar episódio</button>
     <div class="tbl" style="margin-top:12px"><table><thead><tr><th>Episódio</th><th>Idioma</th><th>Tipo</th><th>Link</th><th></th></tr></thead><tbody id="ceBody"></tbody></table></div>
@@ -578,12 +583,24 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--txt)}th.sort::
   </div>
   <div class="row">
     <div><label>Idioma</label><select id="mAudio"><option value="legendado">Legendado</option><option value="dublado">Dublado</option></select></div>
-    <div><label>Tipo</label><select id="mKind"><option value="video">Vídeo direto (.mp4, .m3u8, .webm)</option><option value="embed">Player de outro site (embed)</option></select></div>
+    <div><label>Tipo</label><select id="mKind"><option value="video">Vídeo direto (.mp4, .m3u8, .webm)</option><option value="embed">Player de outro site (embed)</option><option value="pcloud">pCloud (link compartilhado)</option></select></div>
   </div>
-  <label>Link (https://…)</label><input id="mUrl" placeholder="https://…/episodio.mp4">
+  <label>Link (https://…)</label><input id="mUrl" placeholder="https://…/episodio.mp4 ou link do pCloud">
   <label>Observação (opcional)</label><input id="mNote" placeholder="Ex.: enviado por mim">
-  <p class="note">Vídeo direto toca no player do site (com velocidade, pular abertura etc.). Embed mostra o player do outro site dentro da página.</p>
+  <p class="note">Vídeo direto toca no player do site (com velocidade, pular abertura etc.). Embed mostra o player do outro site dentro da página. pCloud: cole o link compartilhado do arquivo (Compartilhar → Link); o endereço do vídeo é pedido ao pCloud na hora do play.</p>
   <div><button class="btn" id="mSave">Salvar player</button> <button class="btn g" id="mTest">Testar link</button> <button class="btn g" id="mClose">Cancelar</button></div>
+</dialog>
+<dialog id="pcDlg" style="width:min(720px,96vw)"><h2 style="margin-top:0">Importar pasta do pCloud</h2>
+  <p class="note" id="pcInfo" style="margin-top:0"></p>
+  <label>Link compartilhado da pasta</label><input id="pcUrl" placeholder="https://u.pcloud.link/publink/show?code=…">
+  <div class="row">
+    <div><label>Temporada</label><input id="pcSeason" type="number" min="1" max="99" value="1"></div>
+    <div><label>Idioma</label><select id="pcAudio"><option value="legendado">Legendado</option><option value="dublado">Dublado</option></select></div>
+  </div>
+  <button class="btn g" id="pcRead">Ler pasta</button> <span class="note" id="pcNote"></span>
+  <p class="note">O número do episódio é lido do nome do arquivo (ex.: "Ep 05.mp4", "S01E05.mkv", "05.mp4"). Confira e corrija antes de salvar. Episódio já salvo no mesmo idioma é substituído.</p>
+  <div class="tbl" style="margin-top:10px;max-height:46vh;overflow:auto"><table><thead><tr><th><input type="checkbox" id="pcAll" checked></th><th>Arquivo</th><th>Tamanho</th><th>Episódio</th></tr></thead><tbody id="pcBody"><tr><td colspan="4" class="empty">Cole o link e clique em Ler pasta.</td></tr></tbody></table></div>
+  <div><button class="btn" id="pcSave" disabled>Salvar episódios</button> <button class="btn g" id="pcClose">Fechar</button></div>
 </dialog>
 <dialog id="cDlg" style="width:min(560px,94vw)"><h2 id="cDlgT" style="margin-top:0">Adicionar obra</h2>
   <div style="border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin-bottom:12px">
@@ -912,7 +929,7 @@ function renderMedia(){
   $("mBody").innerHTML = media.filter(m => !q || (m.anime_title + " " + m.url + " " + m.note).toLowerCase().includes(q)).map(m => `<tr>
     <td><a href="#" onclick="openObra('${esc(m.anime_id)}');return false">${esc(m.anime_title || m.anime_id)}</a><div class="mono">/anime/${esc(m.anime_id)}</div></td>
     <td style="white-space:nowrap">T${m.season} · Ep ${pad2(m.number)}</td><td>${AUD[m.audio] || esc(m.audio)}</td>
-    <td><span class="tag ${m.kind === "embed" ? "adm" : "t-ok"}">${m.kind === "embed" ? "Embed" : m.kind === "partner" ? "Parceiro" : "Vídeo"}</span></td>
+    <td><span class="tag ${m.kind === "embed" ? "adm" : "t-ok"}">${kindName(m.kind)}</span></td>
     <td class="mono" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(m.url)}">${esc(m.kind === "partner" ? "(link pedido na hora do play)" : m.url)}</td>
     <td style="white-space:nowrap;text-align:right"><button class="btn g s" onclick="editMedia(${m.id})">Editar</button><button class="btn r s" onclick="delMedia(${m.id})">Apagar</button></td></tr>`).join("")
     || '<tr><td colspan="6" class="empty">Nenhum player salvo ainda.</td></tr>';
@@ -1067,6 +1084,7 @@ window.openObra = async id => {
         : own ? "" : `<button class="btn r s" onclick="quickBlock('${esc(id)}')">Bloquear obra</button>`,
       own ? `<button class="btn s" onclick="addEpisode()">Adicionar episódio</button><button class="btn g s" onclick="editCustom('${esc(id)}')">Editar obra</button><button class="btn g s" onclick="toggleCustom('${esc(id)}').then(() => openObra('${esc(id)}'))">${own.visible ? "Ocultar" : "Mostrar"}</button>` : "",
       `<button class="btn g s" onclick="checkAll()">Verificar todos os episódios</button>`,
+      `<button class="btn g s" onclick="openPcImport()">Importar pasta do pCloud</button>`,
     ].join("");
     mStatus = {}; mPage = 0;
     if (own) for (const e of mEps) mStatus[e.id] = []; // obra própria não tem player na API
@@ -1133,7 +1151,7 @@ function renderEps(){
   $("mEpBody").innerHTML = rows.map(e => {
     const st = mStatus[e.id];
     const api = !(e.id in mStatus) ? '<span class="tag free">verificando…</span>' : st === null ? '<span class="tag exp">erro</span>' : st.length ? `<span class="tag t-ok">${st.map(a => AUD[a] || a).join(" + ")}</span>` : '<span class="tag exp">sem player</span>';
-    const mine = mineOf(e).map(m => `<span class="tag vip" style="cursor:pointer" title="Editar" onclick="editMedia(${m.id})">${AUD[m.audio]} · ${m.kind === "embed" ? "embed" : m.kind === "partner" ? "parceiro" : "vídeo"} ✎</span><button class="btn r s" style="padding:2px 7px;margin-left:2px" title="Apagar" onclick="delMedia(${m.id})">×</button>`).join(" ") || '<span class="mono">—</span>';
+    const mine = mineOf(e).map(m => `<span class="tag vip" style="cursor:pointer" title="Editar" onclick="editMedia(${m.id})">${AUD[m.audio]} · ${kindName(m.kind).toLowerCase()} ✎</span><button class="btn r s" style="padding:2px 7px;margin-left:2px" title="Apagar" onclick="delMedia(${m.id})">×</button>`).join(" ") || '<span class="mono">—</span>';
     const apiCell = mAnime.own ? '<span class="mono">—</span>' : api;
     return `<tr><td style="white-space:nowrap">Ep ${pad2(e.number)}${e.title && e.title !== "Episódio " + e.number ? `<div class="mono">${esc(e.title)}</div>` : ""}</td><td>${apiCell}</td><td>${mine}</td>
       <td style="text-align:right"><button class="btn s" onclick="addMedia('${esc(e.id)}')">Adicionar player</button></td></tr>`;
@@ -1167,12 +1185,15 @@ window.delMedia = async id => {
   toast("Player apagado", "ok"); await loadMedia();
   if (mAnime?.own && !$("t-obra").classList.contains("hidden")) openObra(mAnime.id); else { renderEps(); renderStats(); }
 };
-$("mUrl").oninput = () => { const v = $("mUrl").value.trim().toLowerCase(); if (/\.(mp4|m3u8|webm)(\?|$)/.test(v)) $("mKind").value = "video"; };
+$("mUrl").oninput = () => { const v = $("mUrl").value.trim().toLowerCase(); if (pcRef(v)) $("mKind").value = "pcloud"; else if (/\.(mp4|m3u8|webm)(\?|$)/.test(v)) $("mKind").value = "video"; };
 $("mClose").onclick = () => $("mDlg").close();
-$("mTest").onclick = () => { const v = $("mUrl").value.trim(); if (!v.startsWith("https://")) return toast("O link precisa começar com https://", "err"); window.open(v, "_blank", "noopener"); };
+$("mTest").onclick = async () => { const v = $("mUrl").value.trim(); if (!v.startsWith("https://")) return toast("O link precisa começar com https://", "err");
+  if ($("mKind").value === "pcloud") { try { const r = await pcResolve(v); toast("pCloud OK: " + r.name, "ok"); window.open(r.url, "_blank", "noopener"); } catch (e) { toast(e.message, "err"); } return; }
+  window.open(v, "_blank", "noopener"); };
 $("mSave").onclick = async () => {
   const url = $("mUrl").value.trim();
   if (!/^https:\/\/[^\s]{6,}$/.test(url) || url.length > 1000) return toast("Cole um link válido começando com https://", "err");
+  if ($("mKind").value === "pcloud" && !pcRef(url)) return toast("Link do pCloud inválido: use o link compartilhado (…pcloud.link/publink/show?code=…)", "err");
   if (mEditing.newEp) {
     const sN = Math.round(+$("mSeasonIn").value), nN = Math.round(+$("mNumIn").value);
     if (!(sN >= 1 && sN <= 99) || !(nN >= 0 && nN <= 99999)) return toast("Temporada ou episódio inválido", "err");
@@ -1187,6 +1208,124 @@ $("mSave").onclick = async () => {
   await loadMedia();
   if (mAnime && !$("t-obra").classList.contains("hidden") && mEditing.anime_id === mAnime.id && (mEditing.newEp || mAnime.own)) openObra(mAnime.id);
   else { renderEps(); renderStats(); }
+};
+
+// ---------- pCloud ----------
+// O episódio guarda só o link compartilhado (arquivo, ou pasta + "#fileid=N"). O endereço do vídeo
+// é pedido ao pCloud pelo navegador/app de quem assiste, na hora do play (o pCloud amarra o link ao IP).
+const kindName = k => ({ embed: "Embed", partner: "Parceiro", pcloud: "pCloud" })[k] || "Vídeo";
+const PC_API = ["https://api.pcloud.com", "https://eapi.pcloud.com"]; // EUA e Europa
+function pcRef(url){
+  try {
+    const u = new URL(String(url).trim());
+    if (u.protocol !== "https:" || !/(^|\.)pcloud\.(link|com)$/i.test(u.hostname)) return null;
+    const code = u.searchParams.get("code");
+    if (!code || !/^[A-Za-z0-9_-]{6,80}$/.test(code)) return null;
+    const fileid = (/fileid=(\d+)/.exec(u.hash) || [])[1] || u.searchParams.get("fileid") || null;
+    return { code, fileid };
+  } catch { return null; }
+}
+const PC_ERR = { 7001: "link inválido", 7002: "link apagado", 7003: "link bloqueado pelo pCloud", 7004: "link sem tráfego (cota do mês acabou)", 7005: "link sem tráfego (cota do mês acabou)", 7010: "arquivo não está mais no link" };
+async function pcCall(method, params){
+  let last = null;
+  for (const host of PC_API) {
+    const u = new URL(host + "/" + method);
+    for (const [k, v] of Object.entries(params)) if (v != null && v !== "") u.searchParams.set(k, v);
+    try {
+      const j = await (await fetch(u, { cache: "no-store" })).json();
+      if (j.result === 0) return j;
+      last = j;
+      if (j.result !== 7001 && j.result !== 7002) break; // link de outra região dá 7001/7002: tenta a outra
+    } catch (e) { last = { error: e.message }; }
+  }
+  throw new Error("pCloud: " + (PC_ERR[last?.result] || last?.error || "não respondeu"));
+}
+async function pcResolve(url){
+  const ref = pcRef(url); if (!ref) throw new Error("Link do pCloud inválido");
+  const j = await pcCall("getpublinkdownload", { code: ref.code, fileid: ref.fileid });
+  if (!j.hosts?.length || !j.path) throw new Error("pCloud não devolveu o vídeo");
+  return { url: "https://" + j.hosts[0] + j.path, name: decodeURIComponent(j.path.split("/").pop() || "vídeo") };
+}
+$("pcTestBtn").onclick = async () => {
+  const v = $("pcTestUrl").value.trim(); $("pcTestNote").textContent = "Testando…";
+  try { const r = await pcResolve(v); $("pcTestNote").textContent = "Funcionando: " + r.name; window.open(r.url, "_blank", "noopener"); }
+  catch (e) { $("pcTestNote").textContent = e.message; }
+};
+
+// Importar pasta: lê os vídeos da pasta compartilhada e cria um player por episódio.
+const PC_VIDEO = /\.(mp4|m4v|webm|mov|mkv|m3u8)$/i;
+function pcEpNumber(name){
+  const n = name.replace(/\.[a-z0-9]{2,4}$/i, "").replace(/[_.]+/g, " ").replace(/\b(\d{3,4}p|[xh]\.?26[45]|\d{3,4}x\d{3,4}|10bit|8bit|19\d\d|20\d\d)\b/gi, " ");
+  const m = /s\d{1,2}\s*e(\d{1,4})/i.exec(n) || /\b(?:ep|eps|episodio|episódio|episode|cap)\s*[-_.#]?\s*(\d{1,4})/i.exec(n) || /(?:^|[^\d])(\d{1,4})(?!.*\d)/.exec(n);
+  return m ? +m[1] : null;
+}
+let pcFiles = [], pcBase = "";
+window.openPcImport = () => {
+  if (!mAnime) return;
+  $("pcInfo").textContent = mAnime.title;
+  $("pcSeason").value = $("mSeason").value || 1;
+  $("pcNote").textContent = ""; $("pcSave").disabled = true; pcFiles = [];
+  $("pcBody").innerHTML = '<tr><td colspan="4" class="empty">Cole o link e clique em Ler pasta.</td></tr>';
+  $("pcDlg").showModal();
+};
+$("pcClose").onclick = () => $("pcDlg").close();
+$("pcRead").onclick = async () => {
+  const link = $("pcUrl").value.trim(), ref = pcRef(link);
+  if (!ref) return toast("Cole o link compartilhado da pasta (…pcloud.link/publink/show?code=…)", "err");
+  $("pcNote").textContent = "Lendo pasta…";
+  try {
+    const j = await pcCall("showpublink", { code: ref.code });
+    const out = [], walk = (items, dir) => {
+      for (const it of items || []) {
+        if (it.isfolder) walk(it.contents, dir ? dir + "/" + it.name : it.name);
+        else if (PC_VIDEO.test(it.name) || String(it.contenttype || "").startsWith("video/")) out.push({ fileid: it.fileid, name: (dir ? dir + "/" : "") + it.name, size: it.size || 0 });
+      }
+    };
+    if (!j.metadata?.isfolder) out.push({ fileid: j.metadata?.fileid, name: j.metadata?.name || "vídeo", size: j.metadata?.size || 0, single: true });
+    else walk(j.metadata.contents, "");
+    { const u = new URL(link); pcBase = `https://${u.hostname}${u.pathname}?code=${ref.code}`; }
+    pcFiles = out.filter(f => f.fileid).sort((a, b) => a.name.localeCompare(b.name, "pt", { numeric: true }))
+      .map((f, i) => ({ ...f, ep: pcEpNumber(f.name.split("/").pop()) ?? i + 1, on: true }));
+    renderPc();
+    $("pcNote").textContent = pcFiles.length ? `${pcFiles.length} vídeos encontrados` : "Nenhum vídeo nesta pasta.";
+  } catch (e) { $("pcNote").textContent = e.message; }
+};
+const mb = b => b >= 1e9 ? (b / 1e9).toFixed(2) + " GB" : Math.round(b / 1e6) + " MB";
+function renderPc(){
+  const dup = new Set(), seen = new Set();
+  for (const f of pcFiles) if (f.on) { if (seen.has(f.ep)) dup.add(f.ep); seen.add(f.ep); }
+  $("pcBody").innerHTML = pcFiles.map((f, i) => `<tr><td><input type="checkbox" ${f.on ? "checked" : ""} onchange="pcFiles[${i}].on=this.checked;renderPc()"></td>
+    <td style="word-break:break-all">${esc(f.name)}${/\.mkv$/i.test(f.name) ? '<div class="mono" style="color:#f5b74a">MKV pode não tocar no navegador; prefira MP4</div>' : ""}</td>
+    <td style="white-space:nowrap">${mb(f.size)}</td>
+    <td><input type="number" min="0" max="99999" value="${f.ep}" style="width:80px;margin:0;${dup.has(f.ep) && f.on ? "border-color:#ff7b8a" : ""}" onchange="pcFiles[${i}].ep=Math.round(+this.value);renderPc()"></td></tr>`).join("")
+    || '<tr><td colspan="4" class="empty">Nenhum vídeo.</td></tr>';
+  const n = pcFiles.filter(f => f.on).length;
+  $("pcSave").disabled = !n || dup.size > 0;
+  $("pcSave").textContent = dup.size ? "Há episódios repetidos" : `Salvar ${n} episódio${n === 1 ? "" : "s"}`;
+}
+window.renderPc = renderPc;
+$("pcAll").onchange = () => { for (const f of pcFiles) f.on = $("pcAll").checked; renderPc(); };
+$("pcSave").onclick = async () => {
+  const season = Math.round(+$("pcSeason").value), audio = $("pcAudio").value;
+  if (!(season >= 1 && season <= 99)) return toast("Temporada inválida", "err");
+  const sel = pcFiles.filter(f => f.on);
+  if (sel.some(f => !(f.ep >= 0 && f.ep <= 99999))) return toast("Número de episódio inválido", "err");
+  const now = new Date().toISOString();
+  const rows = sel.map(f => {
+    const ep = mEps.find(e => e.season === season && e.number === f.ep);
+    return { anime_id: mAnime.id, anime_title: mAnime.title.slice(0, 200), season, number: f.ep, audio, kind: "pcloud",
+      episode_id: mAnime.own ? `${mAnime.id}_${season}_${f.ep}` : (ep?.id || null),
+      url: f.single ? pcBase : `${pcBase}#fileid=${f.fileid}`, note: ("pCloud: " + f.name).slice(0, 300), updated_at: now };
+  });
+  $("pcSave").disabled = true; $("pcNote").textContent = "Salvando…";
+  for (let i = 0; i < rows.length; i += 200) {
+    const { error } = await sb.from("episode_media").upsert(rows.slice(i, i + 200), { onConflict: "anime_id,season,number,audio" });
+    if (error) { $("pcSave").disabled = false; $("pcNote").textContent = ""; return toast(error.message, "err"); }
+  }
+  const sem = mAnime.own ? 0 : rows.filter(r => !r.episode_id).length;
+  $("pcDlg").close();
+  toast(`${rows.length} episódios do pCloud salvos${sem ? ` (${sem} não existem na API e só aparecem se a obra for própria)` : ""}`, "ok");
+  await loadMedia(); openObra(mAnime.id);
 };
 
 // ---------- Catálogo: bloqueios e obras próprias ----------
@@ -1349,17 +1488,18 @@ async function loadCustomEps(){
   if (error) return toast(error.message, "err");
   ceRows = data || [];
   $("ceBody").innerHTML = ceRows.map(m => `<tr><td style="white-space:nowrap">T${m.season} · Ep ${pad2(m.number)}</td><td>${AUD[m.audio] || esc(m.audio)}</td>
-    <td><span class="tag ${m.kind === "embed" ? "adm" : "t-ok"}">${m.kind === "embed" ? "Embed" : "Vídeo"}</span></td>
+    <td><span class="tag ${m.kind === "embed" ? "adm" : "t-ok"}">${kindName(m.kind)}</span></td>
     <td class="mono" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(m.url)}">${esc(m.url)}</td>
     <td style="white-space:nowrap;text-align:right"><button class="btn g s" onclick="editCustomEp(${m.id})">Editar</button><button class="btn r s" onclick="delCustomEp(${m.id})">Apagar</button></td></tr>`).join("")
     || '<tr><td colspan="5" class="empty">Nenhum episódio ainda. Sem episódios a obra aparece, mas não tem o que assistir.</td></tr>';
 }
-$("ceUrl").oninput = () => { const v = $("ceUrl").value.trim().toLowerCase(); if (/\.(mp4|m3u8|webm)(\?|$)/.test(v)) $("ceKind").value = "video"; };
+$("ceUrl").oninput = () => { const v = $("ceUrl").value.trim().toLowerCase(); if (pcRef(v)) $("ceKind").value = "pcloud"; else if (/\.(mp4|m3u8|webm)(\?|$)/.test(v)) $("ceKind").value = "video"; };
 $("ceAdd").onclick = async () => {
   if (!ceAnime) return;
   const season = Math.round(+$("ceSeason").value), number = Math.round(+$("ceNum").value), url = $("ceUrl").value.trim();
   if (!(season >= 1 && season <= 99) || !(number >= 0 && number <= 99999)) return toast("Temporada ou episódio inválido", "err");
   if (!/^https:\/\/\S{6,}$/.test(url) || url.length > 1000) return toast("Cole um link válido começando com https://", "err");
+  if ($("ceKind").value === "pcloud" && !pcRef(url)) return toast("Link do pCloud inválido: use o link compartilhado (…pcloud.link/publink/show?code=…)", "err");
   const row = { anime_id: ceAnime.id, anime_title: ceAnime.title.slice(0, 200), season, number, episode_id: `${ceAnime.id}_${season}_${number}`,
     audio: $("ceAudio").value, kind: $("ceKind").value, url, note: "obra própria", updated_at: new Date().toISOString() };
   const { error } = await sb.from("episode_media").upsert(row, { onConflict: "anime_id,season,number,audio" });
