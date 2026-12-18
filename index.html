@@ -1018,7 +1018,16 @@ $("mSearch").onclick = async () => {
     const list = r.data || [];
     bItems = list.slice(0, 24); renderBrowse();
     if (!bItems.length) box.innerHTML = '<p class="note">Nada encontrado.</p>';
-  } catch (e) { box.innerHTML = `<p class="note">${esc(e.message)}</p>`; }
+  } catch (e) {
+    // API fora do ar: procura nas obras que já têm player salvo e nas obras próprias.
+    const f = x => String(x || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+    const seen = new Map();
+    for (const m of media) if (f(m.anime_title).includes(f(q)) && !seen.has(m.anime_id)) seen.set(m.anime_id, { id: m.anime_id, titles: { BR: m.anime_title } });
+    for (const c of customs) if (f(c.title).includes(f(q)) && !seen.has(c.id)) seen.set(c.id, { id: c.id, titles: { BR: c.title }, poster_src: c.poster_url });
+    bItems = [...seen.values()].slice(0, 24);
+    if (bItems.length) { renderBrowse(); box.insertAdjacentHTML("afterbegin", `<p class="note" style="grid-column:1/-1">${esc(e.message)} Mostrando as obras que já têm player salvo.</p>`); }
+    else box.innerHTML = `<p class="note">${esc(e.message)}</p>`;
+  }
 };
 $("mQ").onkeydown = e => { if (e.key === "Enter") $("mSearch").click(); };
 
@@ -1123,7 +1132,7 @@ window.openObra = async id => {
   const own = customs.find(c => c.id === id);
   const blocked = blocks.find(b => b.anime_id === id);
   try {
-    let hero = {}, format = "";
+    let hero = {}, format = "", offline = false;
     if (own) {
       // Obra própria: lida direto do banco (a função do catálogo demora até 1 min para ver obras novas).
       hero = { titles: { BR: own.title, JP: own.title_alt }, poster_src: own.poster_url, synopsis: own.synopsis, genres: own.genres, audio: own.audio, status: own.status, published_at: own.year ? own.year + "-01-01" : "" };
@@ -1134,11 +1143,22 @@ window.openObra = async id => {
     } else if (blocked) {
       hero = { titles: { BR: blocked.title } }; mEps = [];
     } else {
-      const r = await api("/anime/" + id);
-      hero = r.data?.hero || {}; format = r.data?.format || "";
-      mEps = (r.data?.episodes || []).slice().sort((a, b) => a.season - b.season || a.number - b.number);
+      try {
+        const r = await api("/anime/" + id);
+        hero = r.data?.hero || {}; format = r.data?.format || "";
+        mEps = (r.data?.episodes || []).slice().sort((a, b) => a.season - b.season || a.number - b.number);
+      } catch (e) {
+        // API de catálogo fora do ar: abre com os players já salvos e deixa adicionar episódio à mão.
+        const saved = media.filter(m => m.anime_id === id);
+        if (!saved.length) throw e;
+        offline = true;
+        hero = { titles: { BR: saved[0].anime_title || id } };
+        const uniq = [...new Map(saved.map(m => [m.season + "-" + m.number, m])).values()];
+        mEps = uniq.map(m => ({ id: m.episode_id || `${id}_${m.season}_${m.number}`, season: m.season, number: m.number, title: "" })).sort((a, b) => a.season - b.season || a.number - b.number);
+        toast("API de catálogo fora do ar: mostrando só os episódios com player salvo.");
+      }
     }
-    mAnime = { id, title: titleOf(hero.titles), format, own: !!own };
+    mAnime = { id, title: titleOf(hero.titles), format, own: !!own, offline };
     $("oTitle").textContent = mAnime.title;
     if (hero.poster_src) $("oPoster").src = tmdbSmall(hero.poster_src).replace("/w185/", "/w342/");
     const tag = (t, c = "free") => `<span class="tag ${c}">${esc(t)}</span>`;
@@ -1156,12 +1176,13 @@ window.openObra = async id => {
     $("oActions").innerHTML = [
       blocked ? `<button class="btn s" onclick="unblock('${esc(id)}').then(() => openObra('${esc(id)}'))">Desbloquear</button>`
         : own ? "" : `<button class="btn r s" onclick="quickBlock('${esc(id)}')">Bloquear obra</button>`,
-      own ? `<button class="btn s" onclick="addEpisode()">Adicionar episódio</button><button class="btn g s" onclick="editCustom('${esc(id)}')">Editar obra</button><button class="btn g s" onclick="toggleCustom('${esc(id)}').then(() => openObra('${esc(id)}'))">${own.visible ? "Ocultar" : "Mostrar"}</button>` : "",
+      own || offline ? `<button class="btn s" onclick="addEpisode()">Adicionar episódio</button>` : "",
+      own ? `<button class="btn g s" onclick="editCustom('${esc(id)}')">Editar obra</button><button class="btn g s" onclick="toggleCustom('${esc(id)}').then(() => openObra('${esc(id)}'))">${own.visible ? "Ocultar" : "Mostrar"}</button>` : "",
       `<button class="btn g s" onclick="checkAll()">Verificar todos os episódios</button>`,
       `<button class="btn g s" onclick="openPcImport()">Importar pasta do pCloud</button>`,
     ].join("");
     mStatus = {}; mPage = 0;
-    if (own) for (const e of mEps) mStatus[e.id] = []; // obra própria não tem player na API
+    if (own || offline) for (const e of mEps) mStatus[e.id] = []; // obra própria (ou API fora) não consulta a API
     const seasons = [...new Set(mEps.map(e => e.season))];
     $("mSeason").innerHTML = seasons.map(s => `<option value="${s}">Temporada ${s}</option>`).join("");
     $("mAnimeTitle").textContent = mEps.length ? `Episódios (${mEps.length})` : "Episódios";
@@ -1197,7 +1218,7 @@ window.quickBlock = async id => {
   await loadCatalog(); openObra(id);
 };
 window.addEpisode = () => {
-  if (!mAnime?.own) return;
+  if (!mAnime?.own && !mAnime?.offline) return;
   const last = mEps[mEps.length - 1];
   mEditing = { id: null, anime_id: mAnime.id, anime_title: mAnime.title, newEp: true };
   $("mEpRow").classList.remove("hidden");
