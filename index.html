@@ -489,7 +489,7 @@ body.loading::before{opacity:1;animation:netbar 1.1s ease-in-out infinite}
   </div></div></div>
   <div class="card" id="mAnimeCard"><h3 id="mAnimeTitle">Episódios</h3>
     <div class="row" style="align-items:end">
-      <div><label>Temporada</label><select id="mSeason"></select></div>
+      <div id="mSeasonBox"><label>Temporada</label><select id="mSeason"></select></div>
       <div class="chk" style="margin-top:0"><input type="checkbox" id="mOnlyMissing"><label for="mOnlyMissing">Mostrar só episódios sem player</label></div>
     </div>
     <p class="note" id="mCheckNote"></p>
@@ -527,13 +527,13 @@ body.loading::before{opacity:1;animation:netbar 1.1s ease-in-out infinite}
   </div>
   <div class="card hidden" id="ceCard"><h3 id="ceTitle">Episódios</h3>
     <div class="row">
-      <div><label>Temporada</label><input id="ceSeason" type="number" min="1" max="99" value="1"></div>
-      <div><label>Episódio</label><input id="ceNum" type="number" min="0" max="99999" value="1"></div>
+      <div class="ce-ep"><label>Temporada</label><input id="ceSeason" type="number" min="1" max="99" value="1"></div>
+      <div class="ce-ep"><label>Episódio</label><input id="ceNum" type="number" min="0" max="99999" value="1"></div>
       <div><label>Idioma</label><select id="ceAudio"><option value="legendado">Legendado</option><option value="dublado">Dublado</option></select></div>
       <div><label>Tipo</label><select id="ceKind"><option value="video">Vídeo direto (.mp4, .m3u8, .webm)</option><option value="embed">Player de outro site (embed)</option><option value="pcloud">pCloud (link compartilhado)</option></select></div>
     </div>
     <label>Link (https://…)</label><input id="ceUrl" placeholder="https://…/episodio.mp4 ou link do pCloud">
-    <p class="note">Filme: use Temporada 1 · Episódio 1. Salvar o mesmo episódio e idioma de novo troca o link.</p>
+    <p class="note" id="ceHint">Salvar o mesmo episódio e idioma de novo troca o link.</p>
     <button class="btn" id="ceAdd">Salvar episódio</button>
     <div class="tbl" style="margin-top:12px"><table><thead><tr><th>Episódio</th><th>Idioma</th><th>Tipo</th><th>Link</th><th></th></tr></thead><tbody id="ceBody"></tbody></table></div>
   </div>
@@ -647,10 +647,10 @@ body.loading::before{opacity:1;animation:netbar 1.1s ease-in-out infinite}
   <p class="note" id="pcInfo" style="margin-top:0"></p>
   <label>Link compartilhado da pasta</label><input id="pcUrl" placeholder="https://u.pcloud.link/publink/show?code=…">
   <div class="row">
-    <div><label>Temporada (se a pasta não disser)</label><input id="pcSeason" type="number" min="1" max="99" value="1"></div>
+    <div id="pcSeasonBox"><label>Temporada (se a pasta não disser)</label><input id="pcSeason" type="number" min="1" max="99" value="1"></div>
     <div><label>Idioma</label><select id="pcAudio"><option value="legendado">Legendado</option><option value="dublado">Dublado</option></select></div>
   </div>
-  <div class="chk" style="margin:0 0 10px"><input type="checkbox" id="pcKeep" checked><label for="pcKeep">Guardar esta pasta e puxar sozinho os episódios que eu subir depois (a cada 5 min)</label></div>
+  <div class="chk" id="pcKeepBox" style="margin:0 0 10px"><input type="checkbox" id="pcKeep" checked><label for="pcKeep">Guardar esta pasta e puxar sozinho os episódios que eu subir depois (a cada 5 min)</label></div>
   <button class="btn g" id="pcRead">Ler pasta</button> <span class="note" id="pcNote"></span>
   <p class="note">Compartilhe a pasta da obra (ex.: /animesdub/nome-da-obra). Temporada e episódio são lidos das pastas (temporada1/episódio1/ap.mp4) ou do nome do arquivo (ex.: "1x10.mp4", "Ep 05.mp4", "S01E05.mp4"); o idioma pela pasta animesdub/animesleg. Confira e corrija antes de salvar. Só os <b>novos</b> vêm marcados: arquivo já usado, episódio que já tem player neste idioma e episódio repetido na pasta ficam de fora (marque se quiser substituir).</p>
   <div class="tbl" style="margin-top:10px;max-height:46vh;overflow:auto"><table><thead><tr><th><input type="checkbox" id="pcAll" checked></th><th>Arquivo</th><th>Tamanho</th><th>Temp.</th><th>Episódio</th><th>Situação</th></tr></thead><tbody id="pcBody"><tr><td colspan="6" class="empty">Cole o link e clique em Ler pasta.</td></tr></tbody></table></div>
@@ -1171,7 +1171,9 @@ window.openObra = async id => {
         const r = await api("/anime/" + id);
         hero = r.data?.hero || {}; format = r.data?.format || "";
         // Filme da API vem sem temporada (null): o app e o site tratam como Temporada 1, o painel também.
-        mEps = (r.data?.episodes || []).map(e => ({ ...e, season: Number.isFinite(+e.season) && e.season !== null ? +e.season : 1, number: Number.isFinite(+e.number) && e.number !== null ? +e.number : 1 }))
+        const rawEps = r.data?.episodes || [];
+        if (rawEps.length && rawEps.every(e => e.season === null || e.season === undefined) && rawEps.length <= 3) format = format || "movie";
+        mEps = rawEps.map(e => ({ ...e, season: Number.isFinite(+e.season) && e.season !== null ? +e.season : 1, number: Number.isFinite(+e.number) && e.number !== null ? +e.number : 1 }))
           .sort((a, b) => a.season - b.season || a.number - b.number);
         for (const m of media.filter(m => m.anime_id === id && !m.episode_id)) {
           const e = mEps.find(e => e.season === m.season && e.number === m.number);
@@ -1188,7 +1190,10 @@ window.openObra = async id => {
         toast("API de catálogo fora do ar: mostrando só os episódios com player salvo.");
       }
     }
-    mAnime = { id, title: titleOf(hero.titles), format, own: !!own, offline };
+    const movie = format === "movie";
+    if (movie && !mEps.length && (own || offline)) mEps = [{ id: `${id}_1_1`, season: 1, number: 1, title: "" }];
+    if (movie) mEps = mEps.map(e => ({ ...e, season: 1 }));
+    mAnime = { id, title: titleOf(hero.titles), format, own: !!own, offline, movie };
     $("oTitle").textContent = mAnime.title;
     if (hero.poster_src) $("oPoster").src = tmdbSmall(hero.poster_src).replace("/w185/", "/w342/");
     const tag = (t, c = "free") => `<span class="tag ${c}">${esc(t)}</span>`;
@@ -1206,17 +1211,18 @@ window.openObra = async id => {
     $("oActions").innerHTML = [
       blocked ? `<button class="btn s" onclick="unblock('${esc(id)}').then(() => openObra('${esc(id)}'))">Desbloquear</button>`
         : own ? "" : `<button class="btn r s" onclick="quickBlock('${esc(id)}')">Bloquear obra</button>`,
-      own || offline ? `<button class="btn s" onclick="addEpisode()">Adicionar episódio</button>` : "",
+      (own || offline) && !movie ? `<button class="btn s" onclick="addEpisode()">Adicionar episódio</button>` : "",
       own ? `<button class="btn g s" onclick="editCustom('${esc(id)}')">Editar obra</button><button class="btn g s" onclick="toggleCustom('${esc(id)}').then(() => openObra('${esc(id)}'))">${own.visible ? "Ocultar" : "Mostrar"}</button>` : "",
-      `<button class="btn g s" onclick="checkAll()">Verificar todos os episódios</button>`,
-      `<button class="btn s" onclick="openBulk()">Adicionar vários links</button>`,
-      `<button class="btn g s" onclick="openPcImport()">Importar pasta do pCloud</button>`,
+      movie ? "" : `<button class="btn g s" onclick="checkAll()">Verificar todos os episódios</button>`,
+      movie ? "" : `<button class="btn s" onclick="openBulk()">Adicionar vários links</button>`,
+      `<button class="btn g s" onclick="openPcImport()">${movie ? "Pegar do pCloud" : "Importar pasta do pCloud"}</button>`,
     ].join("");
     mStatus = {}; mPage = 0;
     if (own || offline) for (const e of mEps) mStatus[e.id] = []; // obra própria (ou API fora) não consulta a API
     const seasons = [...new Set(mEps.map(e => e.season))];
     $("mSeason").innerHTML = seasons.map(s => `<option value="${s}">Temporada ${s}</option>`).join("");
-    $("mAnimeTitle").textContent = mEps.length ? `Episódios (${mEps.length})` : "Episódios";
+    $("mSeasonBox").classList.toggle("hidden", movie);
+    $("mAnimeTitle").textContent = movie ? "Filme" : mEps.length ? `Episódios (${mEps.length})` : "Episódios";
     renderEps(); renderStats(); checkPage();
     $("oPc").innerHTML = ""; loadPcFolders();
   } catch (e) { $("oTitle").textContent = e.message; }
@@ -1280,7 +1286,8 @@ function renderEps(){
     const api = !(e.id in mStatus) ? '<span class="tag free">verificando…</span>' : st === null ? '<span class="tag exp">erro</span>' : st.length ? `<span class="tag t-ok">${st.map(a => AUD[a] || a).join(" + ")}</span>` : '<span class="tag exp">sem player</span>';
     const mine = mineOf(e).map(m => `<span class="tag vip" style="cursor:pointer" title="Editar" onclick="editMedia(${m.id})">${AUD[m.audio]} · ${kindName(m.kind).toLowerCase()} ✎</span><button class="btn r s" style="padding:2px 7px;margin-left:2px" title="Apagar" onclick="delMedia(${m.id})">×</button>`).join(" ") || '<span class="mono">—</span>';
     const apiCell = mAnime.own ? '<span class="mono">—</span>' : api;
-    return `<tr><td style="white-space:nowrap">Ep ${pad2(e.number)}${e.title && e.title !== "Episódio " + e.number ? `<div class="mono">${esc(e.title)}</div>` : ""}</td><td>${apiCell}</td><td>${mine}</td>
+    const label = mAnime.movie ? (seasonEps().length > 1 ? `Parte ${e.number}` : "Filme") : `Ep ${pad2(e.number)}`;
+    return `<tr><td style="white-space:nowrap">${label}${e.title && e.title !== "Episódio " + e.number ? `<div class="mono">${esc(e.title)}</div>` : ""}</td><td>${apiCell}</td><td>${mine}</td>
       <td style="text-align:right"><button class="btn s" onclick="addMedia('${esc(e.id)}')">Adicionar player</button></td></tr>`;
   }).join("") || '<tr><td colspan="4" class="empty">Nenhum episódio sem player nesta página.</td></tr>';
   const pages = Math.ceil(seasonEps().length / M_PAGE);
@@ -1296,14 +1303,14 @@ window.addMedia = epId => {
   $("mEpRow").classList.add("hidden");
   $("mAudio").value = st.includes("legendado") && !st.includes("dublado") ? "dublado" : "legendado";
   $("mKind").value = "video"; $("mUrl").value = ""; $("mNote").value = "";
-  openDlg(`${mAnime.title} · Temporada ${e.season} · Episódio ${pad2(e.number)}`);
+  openDlg(mAnime.movie ? `${mAnime.title} · Filme` : `${mAnime.title} · Temporada ${e.season} · Episódio ${pad2(e.number)}`);
 };
 window.editMedia = id => {
   const m = media.find(x => x.id === id); if (!m) return;
   mEditing = { ...m };
   $("mEpRow").classList.add("hidden");
   $("mAudio").value = m.audio; $("mKind").value = m.kind; $("mUrl").value = m.url; $("mNote").value = m.note || "";
-  openDlg(`${m.anime_title || m.anime_id} · Temporada ${m.season} · Episódio ${pad2(m.number)}`);
+  openDlg(mAnime?.movie && m.anime_id === mAnime.id ? `${m.anime_title || m.anime_id} · Filme` : `${m.anime_title || m.anime_id} · Temporada ${m.season} · Episódio ${pad2(m.number)}`);
 };
 window.delMedia = async id => {
   if (!confirm("Apagar este player? O episódio volta a usar só a API.")) return;
@@ -1326,7 +1333,8 @@ $("mSave").onclick = async () => {
     if (!(sN >= 1 && sN <= 99) || !(nN >= 0 && nN <= 99999)) return toast("Temporada ou episódio inválido", "err");
     mEditing.season = sN; mEditing.number = nN;
   }
-  const row = { anime_id: mEditing.anime_id, anime_title: (mEditing.anime_title || "").slice(0, 200), season: mEditing.season, number: mEditing.number,
+  if (mAnime?.movie && mEditing.anime_id === mAnime.id) mEditing.season = 1;
+  const row = { anime_id: mEditing.anime_id, anime_title: (mEditing.anime_title || "").slice(0, 200), season: mEditing.season ?? 1, number: mEditing.number ?? 1,
     episode_id: mEditing.episode_id || null, audio: $("mAudio").value, kind: $("mKind").value, url, note: $("mNote").value.trim().slice(0, 300), updated_at: new Date().toISOString() };
   const q = mEditing.id ? sb.from("episode_media").update(row).eq("id", mEditing.id) : sb.from("episode_media").upsert(row, { onConflict: "anime_id,season,number,audio" });
   const { error } = await q;
@@ -1469,8 +1477,10 @@ $("blkSave").onclick = async () => {
 
 window.openPcImport = () => {
   if (!mAnime) return;
-  $("pcInfo").textContent = mAnime.title;
-  $("pcSeason").value = $("mSeason").value || 1;
+  $("pcInfo").textContent = mAnime.movie ? `${mAnime.title} · Filme: cole o link do arquivo (ou da pasta com o filme)` : mAnime.title;
+  $("pcSeason").value = mAnime.movie ? 1 : ($("mSeason").value || 1);
+  $("pcSeasonBox").classList.toggle("hidden", !!mAnime.movie);
+  $("pcKeepBox").classList.toggle("hidden", !!mAnime.movie); $("pcKeep").checked = !mAnime.movie;
   $("pcNote").textContent = ""; $("pcSave").disabled = true; pcFiles = []; pcCode = "";
   $("pcBody").innerHTML = '<tr><td colspan="6" class="empty">Cole o link e clique em Ler pasta.</td></tr>';
   $("pcDlg").showModal();
@@ -1514,7 +1524,7 @@ $("pcRead").onclick = async () => {
       const sx = /(?:^|[^\d])(\d{1,2})\s*x\s*(\d{1,4})(?!\d)/i.exec(base) || /s(\d{1,2})\s*e(\d{1,4})/i.exec(base);
       const ep = sx ? +sx[2] : em ? +em[1] : (pcEpNumber(file) ?? (parts.length ? pcEpNumber(parts[parts.length - 1]) : null) ?? i + 1);
       const season = sm ? +sm[1] : sx ? +sx[1] : defSeason;
-      return { ...f, season, ep, on: true };
+      return mAnime.movie ? { ...f, season: 1, ep: 1, on: true } : { ...f, season, ep, on: true };
     });
     const st = pcStatus(); pcFiles.forEach((f, i) => { f.on = st[i] === "novo"; });
     renderPc();
@@ -1772,7 +1782,13 @@ window.openCustomEps = async id => {
   $("ceTitle").textContent = `Episódios · ${ceAnime.title}`; $("ceCard").classList.remove("hidden");
   await loadCustomEps();
   const next = ceRows.length ? Math.max(...ceRows.filter(r => r.season === +$("ceSeason").value).map(r => r.number), 0) + 1 : 1;
-  $("ceNum").value = ceAnime.format === "movie" ? 1 : next; $("ceUrl").value = "";
+  const movie = ceAnime.format === "movie";
+  document.querySelectorAll("#ceCard .ce-ep").forEach(x => x.classList.toggle("hidden", movie));
+  $("ceTitle").textContent = movie ? `Filme · ${ceAnime.title}` : `Episódios · ${ceAnime.title}`;
+  $("ceAdd").textContent = movie ? "Salvar player do filme" : "Salvar episódio";
+  $("ceHint").textContent = movie ? "Cole o link do filme. Salvar de novo no mesmo idioma troca o link." : "Salvar o mesmo episódio e idioma de novo troca o link.";
+  if (movie) $("ceSeason").value = 1;
+  $("ceNum").value = movie ? 1 : next; $("ceUrl").value = "";
   $("ceCard").scrollIntoView({ behavior: "smooth", block: "start" });
 };
 async function loadCustomEps(){
@@ -1780,7 +1796,8 @@ async function loadCustomEps(){
   const { data, error } = await sb.from("episode_media").select("*").eq("anime_id", ceAnime.id).order("season").order("number").limit(5000);
   if (error) return toast(error.message, "err");
   ceRows = data || [];
-  $("ceBody").innerHTML = ceRows.map(m => `<tr><td style="white-space:nowrap">T${m.season} · Ep ${pad2(m.number)}</td><td>${AUD[m.audio] || esc(m.audio)}</td>
+  const cm = ceAnime.format === "movie";
+  $("ceBody").innerHTML = ceRows.map(m => `<tr><td style="white-space:nowrap">${cm ? (ceRows.some(x => x.number !== 1) ? `Parte ${m.number}` : "Filme") : `T${m.season} · Ep ${pad2(m.number)}`}</td><td>${AUD[m.audio] || esc(m.audio)}</td>
     <td><span class="tag ${m.kind === "embed" ? "adm" : "t-ok"}">${kindName(m.kind)}</span></td>
     <td class="mono" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(m.url)}">${esc(m.url)}</td>
     <td style="white-space:nowrap;text-align:right"><button class="btn g s" onclick="editCustomEp(${m.id})">Editar</button><button class="btn r s" onclick="delCustomEp(${m.id})">Apagar</button></td></tr>`).join("")
@@ -1789,7 +1806,8 @@ async function loadCustomEps(){
 $("ceUrl").oninput = () => { const v = $("ceUrl").value.trim().toLowerCase(); if (pcRef(v)) $("ceKind").value = "pcloud"; else if (/\.(mp4|m3u8|webm)(\?|$)/.test(v)) $("ceKind").value = "video"; };
 $("ceAdd").onclick = async () => {
   if (!ceAnime) return;
-  const season = Math.round(+$("ceSeason").value), number = Math.round(+$("ceNum").value), url = $("ceUrl").value.trim();
+  const cm = ceAnime.format === "movie";
+  const season = cm ? 1 : Math.round(+$("ceSeason").value), number = cm ? 1 : Math.round(+$("ceNum").value), url = $("ceUrl").value.trim();
   if (!(season >= 1 && season <= 99) || !(number >= 0 && number <= 99999)) return toast("Temporada ou episódio inválido", "err");
   if (!/^https:\/\/\S{6,}$/.test(url) || url.length > 1000) return toast("Cole um link válido começando com https://", "err");
   if ($("ceKind").value === "pcloud" && !pcRef(url)) return toast("Link do pCloud inválido: use o link compartilhado (…pcloud.link/publink/show?code=…)", "err");
@@ -1797,7 +1815,7 @@ $("ceAdd").onclick = async () => {
     audio: $("ceAudio").value, kind: $("ceKind").value, url, note: "obra própria", updated_at: new Date().toISOString() };
   const { error } = await sb.from("episode_media").upsert(row, { onConflict: "anime_id,season,number,audio" });
   if (error) return toast(error.message, "err");
-  toast(`Episódio ${pad2(number)} salvo`, "ok");
+  toast(cm ? "Player do filme salvo" : `Episódio ${pad2(number)} salvo`, "ok");
   $("ceUrl").value = ""; if (ceAnime.format !== "movie") $("ceNum").value = number + 1;
   await loadCustomEps(); loadCatalog(); loadMedia();
 };
