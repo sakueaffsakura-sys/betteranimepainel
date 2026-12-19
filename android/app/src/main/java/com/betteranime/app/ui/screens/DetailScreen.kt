@@ -172,6 +172,8 @@ private fun DetailContent(
     cover: @Composable (Modifier) -> Unit
 ) {
     val coverWidth = (LocalConfiguration.current.screenWidthDp.dp * 0.36f).coerceIn(102.dp, 180.dp)
+    // Filme não tem temporada: some o seletor de temporada, a ordenação e a pesquisa; a linha vira "Assistir filme".
+    val movie = releaseDay.startsWith("Filme")
 
     var numberAsc by remember { mutableStateOf(true) }
     var statusAsc by remember { mutableStateOf(true) }
@@ -260,7 +262,7 @@ private fun DetailContent(
                             lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 5.dp)
                         )
                         Spacer(Modifier.height(24.dp))
-                        Row(
+                        if (!movie) Row(
                             Modifier.fillMaxWidth().padding(end = 4.dp),
                             horizontalArrangement = Arrangement.End,
                             verticalAlignment = Alignment.CenterVertically
@@ -276,7 +278,7 @@ private fun DetailContent(
             }
 
             // ---------------- Pesquisa ----------------
-            item {
+            if (!movie) item {
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -305,7 +307,7 @@ private fun DetailContent(
                 Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) {
                     if (loadingEpisodes) CircularProgressIndicator(Modifier.size(25.dp), strokeWidth = 2.dp)
                     else Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(episodeFailure ?: "Nenhum episódio disponível nesta temporada", color = BAColors.TextDim, fontSize = 13.sp)
+                        Text(episodeFailure ?: if (movie) "Filme indisponível no momento" else "Nenhum episódio disponível nesta temporada", color = BAColors.TextDim, fontSize = 13.sp)
                         TextButton(onClick = onRetryEpisodes) { Text("Tentar novamente", color = Color(0xFF9AAAF0)) }
                     }
                 }
@@ -321,7 +323,8 @@ private fun DetailContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            "Episódio %02d".format(ep.number), color = Color(0xFFD3D3D8),
+                            if (!movie) "Episódio %02d".format(ep.number) else if (episodes.size > 1) "Parte ${ep.number}" else "Assistir filme",
+                            color = Color(0xFFD3D3D8),
                             fontSize = 17.sp, modifier = Modifier.weight(1f)
                         )
                         val seen = isWatched(ep.number)
