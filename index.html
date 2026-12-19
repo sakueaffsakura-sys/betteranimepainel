@@ -1170,7 +1170,9 @@ window.openObra = async id => {
       try {
         const r = await api("/anime/" + id);
         hero = r.data?.hero || {}; format = r.data?.format || "";
-        mEps = (r.data?.episodes || []).slice().sort((a, b) => a.season - b.season || a.number - b.number);
+        // Filme da API vem sem temporada (null): o app e o site tratam como Temporada 1, o painel também.
+        mEps = (r.data?.episodes || []).map(e => ({ ...e, season: Number.isFinite(+e.season) && e.season !== null ? +e.season : 1, number: Number.isFinite(+e.number) && e.number !== null ? +e.number : 1 }))
+          .sort((a, b) => a.season - b.season || a.number - b.number);
         for (const m of media.filter(m => m.anime_id === id && !m.episode_id)) {
           const e = mEps.find(e => e.season === m.season && e.number === m.number);
           if (e) sb.from("episode_media").update({ episode_id: e.id }).eq("id", m.id).then(({ error }) => { if (!error) m.episode_id = e.id; });
