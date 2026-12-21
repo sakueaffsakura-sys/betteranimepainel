@@ -6,10 +6,7 @@ plugins {
 
 android {
     namespace = "com.betteranime.app"
-    // Compose 1.13 pede a API 37.1 (Android 17 QPR1).
-    compileSdk {
-        version = release(37) { minorApiLevel = 1 }
-    }
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.betteranime.ofc.com"
@@ -63,7 +60,7 @@ android {
 
 dependencies {
     // Versões estáveis mais novas (dezembro de 2026).
-    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
+    val composeBom = platform("androidx.compose:compose-bom:2026.08.00")
     implementation(composeBom)
 
     implementation("androidx.core:core-ktx:1.20.0")
