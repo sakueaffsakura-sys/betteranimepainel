@@ -37,7 +37,7 @@ fun CloudGate(content: @Composable () -> Unit) {
     var config by remember { mutableStateOf<Cloud.Config?>(null) }
     var dismissedOptional by rememberSaveable { mutableStateOf(false) }
 
-    val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         // Lê ao abrir, ao voltar para o app (se passou 1 min) e a cada 10 min com o app aberto.
         // Em segundo plano não consulta o servidor: economiza dados, bateria e requisições.
@@ -134,7 +134,7 @@ private fun NotificationsDialog(context: Context) {
     val prefs = remember { context.getSharedPreferences("cloud_notices", Context.MODE_PRIVATE) }
     val key = "last_" + (Cloud.userId ?: "")
     val queue = remember { mutableStateListOf<Cloud.Notice>() }
-    val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(Cloud.userId) {
         var lastProfile = 0L
         while (true) {

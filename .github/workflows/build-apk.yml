@@ -32,7 +32,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       - name: Android SDK (já instalado no runner)
         run: |
@@ -41,7 +41,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.13"
+          gradle-version: "9.9.4"
 
       - name: Token do GitHub para o Supabase
         id: oidc
@@ -72,6 +72,9 @@ jobs:
       - name: Compilar AAB (Play) e APK (teste)
         working-directory: android
         run: gradle bundleRelease assembleRelease -PversionCode=${{ steps.ver.outputs.code }} --no-daemon --stacktrace
+
+      - name: Certificado de assinatura (tem que ser o mesmo do PC)
+        run: keytool -printcert -jarfile android/app/build/outputs/bundle/release/app-release.aab | grep -E "Owner|SHA256:" | head -2
 
       - name: Conferir páginas de 16 KB (exigência do Play para Android 15+)
         run: |
