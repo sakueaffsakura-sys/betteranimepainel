@@ -1,0 +1,32 @@
+name: Ver versões mais novas (SDK e bibliotecas)
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/versions.yml"]
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Versões estáveis
+        run: |
+          g(){ echo "$1: $(curl -s "https://dl.google.com/android/maven2/$1/maven-metadata.xml" | grep -o '<version>[^<]*</version>' | sed 's/<[^>]*>//g' | grep -viE 'alpha|beta|rc|dev' | sort -V | tail -3 | tr '\n' ' ')"; }
+          m(){ echo "$1: $(curl -s "https://repo1.maven.org/maven2/$1/maven-metadata.xml" | grep -o '<version>[^<]*</version>' | sed 's/<[^>]*>//g' | grep -viE 'alpha|beta|rc|dev|-M[0-9]|eap|RC' | sort -V | tail -3 | tr '\n' ' ')"; }
+          g com/android/tools/build/gradle
+          g androidx/compose/compose-bom
+          g androidx/media3/media3-exoplayer
+          g androidx/core/core-ktx
+          g androidx/activity/activity-compose
+          g androidx/work/work-runtime-ktx
+          g androidx/lifecycle/lifecycle-runtime-compose
+          g androidx/profileinstaller/profileinstaller
+          g com/google/android/play/app-update-ktx
+          g com/google/android/play/review-ktx
+          g com/google/android/play/review
+          m org/jetbrains/kotlin/kotlin-gradle-plugin
+          m org/jetbrains/kotlin/plugin/compose/org.jetbrains.kotlin.plugin.compose.gradle.plugin
+          m com/unity3d/ads/unity-ads
+          m org/jetbrains/kotlinx/kotlinx-coroutines-android
+          echo "gradle: $(curl -s https://services.gradle.org/versions/current | grep -o '"version" *: *"[^"]*"')"
+          echo "--- platforms (sdkmanager)"
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --list 2>/dev/null | grep -E "platforms;android-[0-9]+ |build-tools;3[6-9]" | sort -u | tail -12
+          java -version 2>&1 | head -1
