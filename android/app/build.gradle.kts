@@ -6,7 +6,10 @@ plugins {
 
 android {
     namespace = "com.betteranime.app"
-    compileSdk = 37
+    // Compose 1.13 pede a API 37.1 (Android 17 QPR1).
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.betteranime.ofc.com"

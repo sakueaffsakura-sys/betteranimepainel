@@ -1,5 +1,7 @@
 package com.betteranime.app.ui.screens
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.clip
 
@@ -969,21 +971,15 @@ private fun PlayerControls(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Barra fina azul com bolinha redonda (como no modelo).
                 val seekable = hasMedia && duration > 0
-                Slider(value = position.coerceIn(0L, duration.coerceAtLeast(1)).toFloat(),
-                    onValueChange = { onSeekChange(it.toLong()) }, onValueChangeFinished = onSeekFinished,
-                    enabled = seekable, valueRange = 0f..duration.coerceAtLeast(1).toFloat(),
-                    modifier = Modifier.weight(1f).height(if (landscape) 36.dp else 30.dp),
-                    thumb = {
-                        Box(Modifier.size(if (landscape) 16.dp else 14.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(if (seekable) PlayerBlue else inactive))
-                    },
-                    track = { st ->
-                        val span = (st.valueRange.endInclusive - st.valueRange.start).coerceAtLeast(1f)
-                        val frac = ((st.value - st.valueRange.start) / span).coerceIn(0f, 1f)
-                        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x66FFFFFF))) {
-                            Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(if (seekable) PlayerBlue else inactive))
-                        }
-                    })
+                SeekBar(
+                    fraction = if (duration > 0) (position.coerceIn(0L, duration).toFloat() / duration) else 0f,
+                    enabled = seekable,
+                    color = if (seekable) PlayerBlue else inactive,
+                    thumbSize = if (landscape) 16.dp else 14.dp,
+                    onSeek = { f -> onSeekChange((f * duration).toLong()) },
+                    onSeekFinished = onSeekFinished,
+                    modifier = Modifier.weight(1f).height(if (landscape) 36.dp else 30.dp)
+                )
                 Spacer(Modifier.width(10.dp))
                 // Tempo restante (ao arrastar, mostra o ponto escolhido).
                 Text(when {
@@ -1263,5 +1259,40 @@ private fun DownloadRow(ref: CatalogRef, ep: CatalogEpisode, language: String) {
             Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth((d.percent / 100f).coerceIn(0f, 1f)).background(Color(0x553B4A8A)))
         }
         Text(label, color = Color(0xFFC7CCE8), fontSize = 14.sp, fontWeight = FontWeight.Light)
+    }
+}
+
+
+/** Barra de progresso própria (fina, azul, bolinha redonda): toque ou arraste para escolher o ponto. */
+@Composable
+private fun SeekBar(
+    fraction: Float, enabled: Boolean, color: Color, thumbSize: androidx.compose.ui.unit.Dp,
+    onSeek: (Float) -> Unit, onSeekFinished: () -> Unit, modifier: Modifier = Modifier,
+) {
+    val latestSeek by androidx.compose.runtime.rememberUpdatedState(onSeek)
+    val latestFinish by androidx.compose.runtime.rememberUpdatedState(onSeekFinished)
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                detectTapGestures { o -> latestSeek((o.x / size.width).coerceIn(0f, 1f)); latestFinish() }
+            }
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                detectHorizontalDragGestures(
+                    onDragStart = { o -> latestSeek((o.x / size.width).coerceIn(0f, 1f)) },
+                    onDragEnd = { latestFinish() },
+                    onDragCancel = { latestFinish() },
+                    onHorizontalDrag = { change, _ -> change.consume(); latestSeek((change.position.x / size.width).coerceIn(0f, 1f)) }
+                )
+            },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        val f = fraction.coerceIn(0f, 1f)
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x66FFFFFF))) {
+            Box(Modifier.fillMaxWidth(f).fillMaxHeight().background(color))
+        }
+        Box(Modifier.offset(x = (maxWidth - thumbSize) * f).size(thumbSize)
+            .clip(androidx.compose.foundation.shape.CircleShape).background(color))
     }
 }

@@ -140,7 +140,7 @@ fun OnlineDetailScreen(hero: CatalogRef, onPlayer: (CatalogEpisode, String) -> U
         onEpisode = { selected = it },
         cover = { modifier ->
             val bitmap = coverBitmap ?: hero.preview
-            if (bitmap != null) Image(bitmap.asImageBitmap(), item.title, modifier, contentScale = ContentScale.Crop)
+            if (bitmap != null) Image(remember(bitmap) { bitmap.asImageBitmap() }, item.title, modifier, contentScale = ContentScale.Crop)
             else com.betteranime.app.ui.components.CatalogCover(hero.copy(imageUrl = item.imageUrl.ifBlank { hero.imageUrl }), modifier)
         }
     )

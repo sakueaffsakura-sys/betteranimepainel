@@ -25,7 +25,13 @@ import kotlin.random.Random
 fun SnowOverlay(modifier: Modifier = Modifier) {
     if (Appearance.seasonal != "natal") return
     val flake: ImageBitmap = ImageBitmap.imageResource(R.drawable.snowflake)
-    val count = Appearance.snowAmount.coerceIn(10, 100)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val lowEnd = remember {
+        val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        val info = android.app.ActivityManager.MemoryInfo().also { am?.getMemoryInfo(it) }
+        am?.isLowRamDevice == true || info.totalMem in 1 until 4L * 1024 * 1024 * 1024
+    }
+    val count = Appearance.snowAmount.coerceIn(10, 100).let { if (lowEnd) (it / 2).coerceAtLeast(8) else it }
     // Cada floco: posição x (0..1), fase inicial, velocidade, tamanho, balanço, giro, opacidade.
     val flakes = remember(count) {
         val r = Random(7)
@@ -38,7 +44,10 @@ fun SnowOverlay(modifier: Modifier = Modifier) {
     var time by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         val start = withFrameNanos { it }
-        while (true) withFrameNanos { time = (it - start) / 1_000_000_000f }
+        var last = 0L
+        // Atualiza o desenho a ~30 quadros por segundo (antes: 60–120, a tela inteira, o tempo todo).
+        val step = if (lowEnd) 50_000_000L else 33_000_000L
+        while (true) withFrameNanos { now -> if (now - last >= step) { last = now; time = (now - start) / 1_000_000_000f } }
     }
     Canvas(modifier.graphicsLayer()) {
         val w = size.width; val h = size.height

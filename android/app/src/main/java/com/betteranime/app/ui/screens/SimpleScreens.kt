@@ -1,6 +1,10 @@
 package com.betteranime.app.ui.screens
 
 import android.widget.Toast
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.filled.Edit
@@ -143,84 +147,92 @@ fun SearchScreen(onBack: () -> Unit, onOpenAnime: (CatalogRef) -> Unit) {
     }
 
 
+    // Layout do modelo enviado, na cor padrão do app (azul), sem o roxo.
+    val accent = BAColors.AccentLight
     Column(
-        Modifier.fillMaxSize().background(Color(0xFF141318))
+        Modifier.fillMaxSize().background(BAColors.Background)
             .statusBarsPadding().navigationBarsPadding().imePadding()
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 16.dp, bottom = 14.dp),
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
-                Modifier.weight(1f).heightIn(min = 46.dp)
-                    .background(Color(0xFF303030), RoundedCornerShape(8.dp))
-                    .padding(start = 9.dp, end = 4.dp),
+                Modifier.weight(1f).height(50.dp)
+                    .background(Color(0xFF1E1E29), RoundedCornerShape(25.dp))
+                    .padding(start = 14.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Filled.Search, null, tint = Color(0xFF838383), modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(9.dp))
-                Box(Modifier.weight(1f)) {
+                Icon(Icons.Filled.Search, null, tint = Color(0xFF9A9AA6), modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) Text("Pesquisar anime", color = Color(0xFF6E6E7A), fontSize = 16.sp)
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it },
                         singleLine = true,
-                        textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
-                        cursorBrush = SolidColor(Color.White),
+                        textStyle = TextStyle(color = Color.White, fontSize = 17.sp),
+                        cursorBrush = SolidColor(accent),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
                 if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = "" }, modifier = Modifier.size(30.dp)) {
-                        Icon(Icons.Filled.Cancel, "Limpar pesquisa", tint = Color(0xFF858585), modifier = Modifier.size(20.dp))
-                    }
-                } else {
-                    Spacer(Modifier.width(30.dp))
+                    Box(
+                        Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF3A3A46)).clickable { query = "" },
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Filled.Close, "Limpar pesquisa", tint = Color.White, modifier = Modifier.size(20.dp)) }
                 }
             }
             Box(
-                Modifier.border(1.dp, Color(0xFF686871), RoundedCornerShape(6.dp))
+                Modifier.height(46.dp).clip(RoundedCornerShape(10.dp)).border(1.5.dp, accent, RoundedCornerShape(10.dp))
                     .clickable { focus.clearFocus(); onBack() }
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                    .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Cancelar", color = Color.White, fontSize = 14.sp)
+                Text("Cancelar", color = accent, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
         }
-        Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(1.dp).background(Color(0xFF39393D)))
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (term.isNotBlank() && results.isEmpty() && !loading && !failed && !incomplete && nextPage == null) item {
                 Text(resultNotice.ifBlank { "Nenhuma obra encontrada no catálogo disponível." }, color = BAColors.TextDim, modifier = Modifier.padding(16.dp))
             }
             items(results, key = { it.ref.path }) { hit ->
                 val a = hit.ref
-                val info = remember(a.path) { DetailSource.snapshot(context, a) }
+                // Detalhes salvos são lidos fora da tela (antes era na hora de desenhar: travava a rolagem).
+                val info by produceState<com.betteranime.app.data.CatalogDetail?>(null, a.path) {
+                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { DetailSource.snapshot(context, a) }
+                }
                 BoxWithConstraints(
                     Modifier.fillMaxWidth()
-                        .background(Color(0xFF202020), RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF17171F))
+                        .border(1.dp, Color(0xFF24242E), RoundedCornerShape(12.dp))
                         .clickable { focus.clearFocus(); onOpenAnime(a) }
-                        .padding(horizontal = 17.dp, vertical = 10.dp)
+                        .padding(12.dp)
                 ) {
-                    val coverWidth = (maxWidth * 0.38f).coerceAtMost(240.dp)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CatalogCover(a.copy(imageUrl = a.imageUrl.ifBlank { info?.imageUrl.orEmpty() }), Modifier.width(coverWidth).aspectRatio(5f / 7f))
-                        Column(Modifier.weight(1f).padding(top = 2.dp)) {
-                            Text(a.title, color = Color.White, fontSize = 15.sp, lineHeight = 19.sp,
+                    val coverWidth = (maxWidth * 0.40f).coerceAtMost(240.dp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        CatalogCover(a.copy(imageUrl = a.imageUrl.ifBlank { info?.imageUrl.orEmpty() }),
+                            Modifier.width(coverWidth).aspectRatio(0.74f).clip(RoundedCornerShape(6.dp)))
+                        Column(Modifier.weight(1f).padding(top = 4.dp)) {
+                            Text(a.title, color = Color.White, fontSize = 18.sp, lineHeight = 23.sp,
                                 fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(13.dp))
-                            SearchMetadata("Idioma:", hit.audio.ifBlank { info?.episodes?.firstOrNull()?.language.orEmpty() })
-                            SearchMetadata("Ano:", hit.year.ifBlank { info?.year.orEmpty() })
+                            Spacer(Modifier.height(14.dp))
+                            SearchMetadata("Idioma:", hit.audio.ifBlank { info?.episodes?.firstOrNull()?.language.orEmpty() }, accent)
+                            Spacer(Modifier.height(6.dp))
+                            SearchMetadata("Ano:", hit.year.ifBlank { info?.year.orEmpty() }, Color(0xFFB8B8C2))
                         }
                     }
                 }
             }
             if (loading) item {
                 Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(24.dp), color = BAColors.Accent)
+                    CircularProgressIndicator(Modifier.size(24.dp), color = BAColors.AccentLight)
                 }
             } else if (failed) item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -241,15 +253,14 @@ fun SearchScreen(onBack: () -> Unit, onOpenAnime: (CatalogRef) -> Unit) {
 }
 
 @Composable
-private fun SearchMetadata(label: String, value: String) {
+private fun SearchMetadata(label: String, value: String, valueColor: Color) {
     Text(
         text = buildAnnotatedString {
-            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(label) }
-            if (value.isNotBlank()) append(" " + value)
+            withStyle(SpanStyle(color = Color(0xFFA6A6B2))) { append(label) }
+            if (value.isNotBlank()) withStyle(SpanStyle(color = valueColor)) { append(" " + value) }
         },
-        color = Color(0xFFF0F0F0),
-        fontSize = 11.sp,
-        lineHeight = 15.sp
+        fontSize = 15.sp,
+        lineHeight = 20.sp
     )
 }
 

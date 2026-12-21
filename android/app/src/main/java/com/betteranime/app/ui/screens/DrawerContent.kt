@@ -25,7 +25,8 @@ import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.filled.Handshake
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.Switch
@@ -35,7 +36,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -50,21 +56,22 @@ import com.betteranime.app.R
 import com.betteranime.app.data.AppState
 import com.betteranime.app.ui.Route
 
-// Cores e medidas do print do menu (720 px = 360 dp; menu ocupa 73% da largura).
-private val SheetBg = Color(0xFF14131A)
-private val MenuBlue = Color(0xFF6C93C8)
-private val NameColor = Color(0xFFB9BDC8)
-private val HandleColor = Color(0xFF5E616C)
-private val ChipText = Color(0xFF8E919C)
-private val ChipCount = Color(0xFFC9CBD3)
-private val FavBorder = Color(0xFF8E1B22)
-private val DoneBorder = Color(0xFF1E6A24)
-private val SplitLine = Color(0xFF2A4A72)
-private val SocialGrey = Color(0xFF8D96A8)
-private val ThumbGreen = Color(0xFF2FD27A)
+// Menu lateral esquerdo (modelo enviado): fundo escuro, ícones roxos, item atual destacado em roxo.
+private val SheetBg = Color(0xFF121119)
+private val Purple = Color(0xFF8B5CF6)
+private val PurpleSoft = Color(0xFF9F7AEA)
+private val SelectedBg = Color(0xFF2C2452)
+private val ItemText = Color(0xFFE4E4EC)
+private val NameColor = Color.White
+private val HandleColor = Color(0xFF8C8C9C)
+private val ChipBorder = Color(0xFF3A3948)
+private val ChipText = Color(0xFFDADAE2)
+private val CheckGreen = Color(0xFF22C55E)
+private val SplitLine = Color(0xFF2A2935)
+private val SocialGrey = Color(0xFF9A98AA)
 
 @Composable
-fun DrawerContent(onNavigate: (Route) -> Unit, onLogout: () -> Unit) {
+fun DrawerContent(current: Route, onNavigate: (Route) -> Unit, onLogout: () -> Unit) {
     val context = LocalContext.current
     fun openLink(key: String) {
         val url = AppState.socialLinks[key].orEmpty()
@@ -77,107 +84,110 @@ fun DrawerContent(onNavigate: (Route) -> Unit, onLogout: () -> Unit) {
         drawerShape = RectangleShape,
         drawerContainerColor = SheetBg,
     ) {
-        BoxWithConstraints(Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding()) {
-            val viewport = maxHeight
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = viewport),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(Modifier.fillMaxWidth()) {
-                    // ---------- Perfil: foto redonda, nome em 2 linhas, @usuário ----------
-                    Row(
-                        Modifier.fillMaxWidth().clickable { onNavigate(Route.Account) }
-                            .padding(start = 14.dp, top = 14.dp, end = 14.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Box(Modifier.size(48.dp).clip(CircleShape).background(Color(0xFF1C1B22)), contentAlignment = Alignment.Center) {
-                            Avatar(AppState.avatarUrl)
-                        }
-                        Spacer(Modifier.width(13.dp))
-                        Column(Modifier.weight(1f).padding(top = 6.dp)) {
-                            Text(AppState.displayName, color = NameColor, fontSize = 15.5.sp, fontWeight = FontWeight.Bold,
-                                lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(6.dp))
-                            Text("@" + AppState.email.substringBefore('@').ifBlank { AppState.displayName },
-                                color = HandleColor, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-
-                    // ---------- Favoritos / Completos / atualizar ----------
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 14.dp, top = 20.dp, end = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CountChip(AppState.favorites.size, "Favoritos", FavBorder) { onNavigate(Route.Favorites) }
-                        Spacer(Modifier.width(5.dp))
-                        CountChip(AppState.completed.size, "Completos", DoneBorder) { onNavigate(Route.Completed) }
-                        Spacer(Modifier.weight(1f))
-                        Icon(Icons.Filled.Refresh, "Atualizar", tint = Color(0xFF9DA3B0),
-                            modifier = Modifier.size(24.dp).clickable { onNavigate(Route.Home) })
-                    }
-
-                    Spacer(Modifier.height(22.dp))
-
-                    // ---------- Menu principal ----------
-                    DrawerItem(Icons.Outlined.Home, "Página Inicial") { onNavigate(Route.Home) }
-                    DrawerItem(Icons.Outlined.CalendarViewMonth, "Temporada") { onNavigate(Route.Season) }
-                    DrawerItem(Icons.AutoMirrored.Outlined.FormatListBulleted, "Lista de Animes") { onNavigate(Route.AnimeList) }
-                    DrawerItem(Icons.Outlined.Movie, "Filmes") { onNavigate(Route.Films) }
-                    DrawerItem(Icons.Outlined.Event, "Calendário") { onNavigate(Route.Calendar) }
-                    DrawerItem(Icons.Outlined.History, "Histórico") { onNavigate(Route.History) }
-                    if (com.betteranime.app.data.Downloads.ENABLED || com.betteranime.app.data.Downloads.items.isNotEmpty())
-                        DrawerItem(Icons.Outlined.DownloadForOffline, "Downloads") { onNavigate(Route.Downloads) }
-                    Spacer(Modifier.height(24.dp))
-                }
-
-                Column(Modifier.fillMaxWidth()) {
-                    // ---------- Redes sociais (links definidos no painel) ----------
-                    // Só aparece o ícone que tem link no painel (sem link, não vira botão que não faz nada).
-                    val links = AppState.socialLinks
-                    val socials = listOf(
-                        Triple("discord", "Discord", painterResource(R.drawable.ic_discord)),
-                        Triple("facebook", "Facebook", painterResource(R.drawable.ic_social_facebook)),
-                        Triple("instagram", "Instagram", painterResource(R.drawable.ic_social_instagram)),
-                        Triple("twitter", "Twitter", painterResource(R.drawable.ic_social_twitter)),
-                        Triple("site", "Site", rememberVectorPainter(Icons.Outlined.Language))
-                    ).filter { links[it.first].orEmpty().isNotBlank() }
-                    if (socials.isNotEmpty()) {
+        Box(Modifier.fillMaxHeight()) {
+            // Fundo: a imagem de fundo do painel (Aparência), bem escurecida; sem imagem, um brilho roxo suave.
+            val art = com.betteranime.app.data.Appearance.background
+            if (art != null) {
+                val image = remember(art) { art.asImageBitmap() }
+                Image(image, null, contentScale = ContentScale.Crop, alpha = 0.32f, modifier = Modifier.matchParentSize())
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(SheetBg.copy(alpha = 0.92f), SheetBg.copy(alpha = 0.55f), SheetBg.copy(alpha = 0.9f)))))
+            } else {
+                Box(Modifier.matchParentSize().background(Brush.radialGradient(listOf(Color(0x332C2452), Color.Transparent), radius = 900f)))
+            }
+            BoxWithConstraints(Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding()) {
+                val viewport = maxHeight
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = viewport),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.fillMaxWidth()) {
+                        // ---------- Perfil ----------
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                            horizontalArrangement = if (socials.size > 2) Arrangement.SpaceBetween else Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+                            Modifier.fillMaxWidth().clickable { onNavigate(Route.Account) }
+                                .padding(start = 16.dp, top = 20.dp, end = 14.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            socials.forEach { (key, label, painter) -> SocialIcon(painter, label) { openLink(key) } }
+                            Box(Modifier.size(56.dp).clip(CircleShape).background(Color(0xFF1E1D28)), contentAlignment = Alignment.Center) {
+                                Avatar(AppState.avatarUrl)
+                            }
+                            Spacer(Modifier.width(16.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(AppState.displayName, color = NameColor, fontSize = 19.sp, fontWeight = FontWeight.Bold,
+                                    lineHeight = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Spacer(Modifier.height(4.dp))
+                                Text("@" + AppState.email.substringBefore('@').ifBlank { AppState.displayName },
+                                    color = HandleColor, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(SplitLine))
 
-                    // ---------- Ajudar mais ----------
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { AppState.updateHelpMore(!AppState.helpMore) }
-                            .padding(start = 16.dp, end = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Filled.Handshake, null, tint = MenuBlue, modifier = Modifier.size(26.dp))
-                        Spacer(Modifier.width(24.dp))
-                        Text("Ajudar mais 😊", color = MenuBlue, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        Switch(
-                            checked = AppState.helpMore, onCheckedChange = { AppState.updateHelpMore(it) },
-                            colors = SwitchDefaults.colors(
-                                // Ligado: bolinha verde sobre trilho verde-escuro; desligado: bolinha cinza.
-                                checkedThumbColor = ThumbGreen, checkedTrackColor = Color(0xFF1F4D2E),
-                                uncheckedThumbColor = Color(0xFF8A8F98), uncheckedTrackColor = Color(0xFF3A3F48),
-                                checkedBorderColor = Color.Transparent, uncheckedBorderColor = Color.Transparent
-                            ),
-                            thumbContent = null,
-                            modifier = Modifier.height(24.dp)
-                        )
+                        // ---------- Favoritos / Completos ----------
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 16.dp, top = 18.dp, end = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CountChip(Icons.Filled.Star, Purple, "${AppState.favorites.size} Favoritos") { onNavigate(Route.Favorites) }
+                            Spacer(Modifier.width(8.dp))
+                            CountChip(Icons.Outlined.CheckCircle, CheckGreen, "${AppState.completed.size} Completos") { onNavigate(Route.Completed) }
+                        }
+                        Box(Modifier.padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth().height(1.dp).background(SplitLine))
+
+                        // ---------- Menu principal ----------
+                        DrawerItem(Icons.Outlined.Home, "Página Inicial", current == Route.Home) { onNavigate(Route.Home) }
+                        DrawerItem(Icons.Outlined.CalendarViewMonth, "Temporada", current == Route.Season) { onNavigate(Route.Season) }
+                        DrawerItem(Icons.AutoMirrored.Outlined.FormatListBulleted, "Lista de Animes", current == Route.AnimeList) { onNavigate(Route.AnimeList) }
+                        DrawerItem(Icons.Outlined.Movie, "Filmes", current == Route.Films) { onNavigate(Route.Films) }
+                        DrawerItem(Icons.Outlined.Event, "Calendário", current == Route.Calendar) { onNavigate(Route.Calendar) }
+                        DrawerItem(Icons.Outlined.History, "Histórico", current == Route.History) { onNavigate(Route.History) }
+                        if (com.betteranime.app.data.Downloads.ENABLED || com.betteranime.app.data.Downloads.items.isNotEmpty())
+                            DrawerItem(Icons.Outlined.DownloadForOffline, "Downloads", current == Route.Downloads) { onNavigate(Route.Downloads) }
+                        Spacer(Modifier.height(20.dp))
                     }
-                    DrawerItem(Icons.Outlined.Person, "Conta") { onNavigate(Route.Account) }
-                    DrawerItem(Icons.Outlined.Settings, "Definições") { onNavigate(Route.Settings) }
-                    DrawerItem(Icons.AutoMirrored.Outlined.Login, "Deslogar") { onLogout() }
-                    Spacer(Modifier.height(6.dp))
+
+                    Column(Modifier.fillMaxWidth()) {
+                        // ---------- Redes sociais (só as que têm link no painel) ----------
+                        val links = AppState.socialLinks
+                        val socials = listOf(
+                            Triple("discord", "Discord", painterResource(R.drawable.ic_discord)),
+                            Triple("facebook", "Facebook", painterResource(R.drawable.ic_social_facebook)),
+                            Triple("instagram", "Instagram", painterResource(R.drawable.ic_social_instagram)),
+                            Triple("twitter", "Twitter", painterResource(R.drawable.ic_social_twitter)),
+                            Triple("site", "Site", rememberVectorPainter(Icons.Outlined.Language))
+                        ).filter { links[it.first].orEmpty().isNotBlank() }
+                        if (socials.isNotEmpty()) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                                horizontalArrangement = if (socials.size > 2) Arrangement.SpaceBetween else Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                socials.forEach { (key, label, painter) -> SocialIcon(painter, label) { openLink(key) } }
+                            }
+                        }
+                        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(SplitLine))
+
+                        // ---------- Ajudar mais ----------
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 54.dp).clickable { AppState.updateHelpMore(!AppState.helpMore) }
+                                .padding(start = 22.dp, end = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Filled.Handshake, null, tint = Purple, modifier = Modifier.size(24.dp))
+                            Spacer(Modifier.width(28.dp))
+                            Text("Ajudar mais 😊", color = ItemText, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                            Switch(
+                                checked = AppState.helpMore, onCheckedChange = { AppState.updateHelpMore(it) },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF5B3FD6),
+                                    uncheckedThumbColor = Color(0xFF8A8898), uncheckedTrackColor = Color(0xFF2E2D3A),
+                                    checkedBorderColor = Color.Transparent, uncheckedBorderColor = Color.Transparent
+                                ),
+                                thumbContent = null
+                            )
+                        }
+                        DrawerItem(Icons.Outlined.Person, "Conta", current == Route.Account) { onNavigate(Route.Account) }
+                        DrawerItem(Icons.Outlined.Settings, "Definições", current == Route.Settings) { onNavigate(Route.Settings) }
+                        DrawerItem(Icons.AutoMirrored.Outlined.Login, "Deslogar", false) { onLogout() }
+                        Spacer(Modifier.height(10.dp))
+                    }
                 }
             }
         }
@@ -185,14 +195,17 @@ fun DrawerContent(onNavigate: (Route) -> Unit, onLogout: () -> Unit) {
 }
 
 @Composable
-private fun DrawerItem(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun DrawerItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 50.dp).clickable(onClick = onClick).padding(start = 18.dp, end = 10.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp).heightIn(min = 50.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (selected) SelectedBg else Color.Transparent)
+            .clickable(onClick = onClick).padding(start = 16.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, label, tint = MenuBlue, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(27.dp))
-        Text(label, color = MenuBlue, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Icon(icon, label, tint = if (selected) PurpleSoft else Purple, modifier = Modifier.size(25.dp))
+        Spacer(Modifier.width(28.dp))
+        Text(label, color = ItemText, fontSize = 16.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
     }
 }
 
@@ -204,14 +217,14 @@ private fun SocialIcon(painter: Painter, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CountChip(count: Int, label: String, border: Color, onClick: () -> Unit) {
+private fun CountChip(icon: ImageVector, tint: Color, label: String, onClick: () -> Unit) {
     Row(
-        Modifier.height(31.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick)
-            .border(1.5.dp, border, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp),
+        Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).clickable(onClick = onClick)
+            .border(1.dp, ChipBorder, RoundedCornerShape(17.dp)).padding(start = 10.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("$count", color = ChipCount, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.width(4.dp))
-        Text(label, color = ChipText, fontSize = 13.5.sp, maxLines = 1)
+        Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, color = ChipText, fontSize = 14.sp, maxLines = 1)
     }
 }

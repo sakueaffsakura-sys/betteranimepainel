@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -48,8 +49,18 @@ fun DownloadsScreen(onMenu: () -> Unit, onSearch: () -> Unit, onPlay: (CatalogRe
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         SectionTitle("DOWNLOADS")
                         Spacer(Modifier.weight(1f))
+                        val first = list.firstOrNull { it.done }
+                        if (first != null) Row(
+                            Modifier.clip(RoundedCornerShape(18.dp)).background(BAColors.AccentLight)
+                                .clickable { onPlay(first.ref(), first.ep(), first.language) }.padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Assistir", color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                        }
                         if (list.isNotEmpty()) Text("Apagar todos", color = Color(0xFFFF8A9A), fontSize = 13.sp,
-                            modifier = Modifier.clickable { confirmAll = true }.padding(6.dp))
+                            modifier = Modifier.clickable { confirmAll = true }.padding(start = 10.dp, top = 6.dp, bottom = 6.dp, end = 4.dp))
                     }
                     Text("${list.count { it.done }} episódio(s) • ${formatBytes(Downloads.usedBytes())} usados. Ficam guardados dentro do app e tocam sem internet.",
                         color = BAColors.TextDim, fontSize = 12.5.sp, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))
@@ -60,11 +71,18 @@ fun DownloadsScreen(onMenu: () -> Unit, onSearch: () -> Unit, onPlay: (CatalogRe
                 }
                 items(list, key = { it.id }) { d ->
                     Row(
-                        Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xCC14141B))
-                            .clickable(enabled = d.done) { onPlay(d.ref(), d.ep(), d.language) }.padding(8.dp),
+                        Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xCC14141B))
+                            .clickable(enabled = d.done) { onPlay(d.ref(), d.ep(), d.language) }.padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        RemoteArt(d.image, d.title, Modifier.width(64.dp).height(90.dp).clip(RoundedCornerShape(4.dp)))
+                        Box(Modifier.width(64.dp).height(90.dp).clip(RoundedCornerShape(6.dp))) {
+                            RemoteArt(d.image, d.title, Modifier.matchParentSize())
+                            // Selo de play em cima da capa quando já dá para assistir.
+                            if (d.done) Box(
+                                Modifier.align(Alignment.Center).size(30.dp).clip(CircleShape).background(Color(0x99000000)),
+                                contentAlignment = Alignment.Center
+                            ) { Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+                        }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(d.title, color = Color.White, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -76,15 +94,23 @@ fun DownloadsScreen(onMenu: () -> Unit, onSearch: () -> Unit, onPlay: (CatalogRe
                                 d.failed -> Text("Falhou. Abra o episódio e toque em baixar de novo.", color = Color(0xFFFF8A9A), fontSize = 12.sp)
                                 else -> {
                                     LinearProgressIndicator(progress = { d.percent / 100f }, modifier = Modifier.fillMaxWidth().height(4.dp),
-                                        color = BAColors.Underline, trackColor = Color(0xFF2A2A35))
+                                        color = BAColors.AccentLight, trackColor = Color(0xFF2A2A35))
                                     Text("Baixando ${d.percent.toInt()}% • ${formatBytes(d.bytes)}", color = BAColors.TextDim, fontSize = 12.sp,
                                         modifier = Modifier.padding(top = 4.dp))
                                 }
                             }
                         }
-                        if (d.done) Icon(Icons.Filled.PlayArrow, "Assistir", tint = Color.White, modifier = Modifier.size(26.dp))
-                        Icon(Icons.Outlined.DeleteOutline, "Apagar", tint = BAColors.TextDim,
-                            modifier = Modifier.padding(start = 8.dp).size(24.dp).clickable { Downloads.remove(context, d.id) })
+                        Spacer(Modifier.width(8.dp))
+                        // Botão novo: assistir o episódio baixado.
+                        if (d.done) Box(
+                            Modifier.size(46.dp).clip(CircleShape).background(BAColors.AccentLight)
+                                .clickable { onPlay(d.ref(), d.ep(), d.language) },
+                            contentAlignment = Alignment.Center
+                        ) { Icon(Icons.Filled.PlayArrow, "Assistir", tint = Color.White, modifier = Modifier.size(28.dp)) }
+                        Box(
+                            Modifier.padding(start = 6.dp).size(40.dp).clip(CircleShape).clickable { Downloads.remove(context, d.id) },
+                            contentAlignment = Alignment.Center
+                        ) { Icon(Icons.Outlined.DeleteOutline, "Apagar", tint = BAColors.TextDim, modifier = Modifier.size(24.dp)) }
                     }
                 }
             }

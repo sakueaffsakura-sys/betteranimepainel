@@ -14,6 +14,7 @@ object BAColors {
     val Divider = Color(0xFF3B3B43)
     val SearchField = Color(0xFF38383D)
     val Accent = Color(0xFF1A3190)           // chips / botões azuis
+    val AccentLight = Color(0xFF6E95F5)      // azul do app em textos/bordas sobre fundo escuro (pesquisa, downloads)
     val AccentDark = Color(0xFF11156F)       // botão "Mostrar comentários"
     val Underline = Color(0xFF0E0EE6)        // sublinhado dos títulos
     val DayTitle = Color(0xFF4DA3FF)

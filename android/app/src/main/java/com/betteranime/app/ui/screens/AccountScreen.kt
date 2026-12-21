@@ -255,7 +255,7 @@ internal fun Avatar(url: String) {
         }
     }
     val b = bitmap
-    if (b != null) Image(b.asImageBitmap(), "Foto de perfil", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    if (b != null) Image(remember(b) { b.asImageBitmap() }, "Foto de perfil", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     else Icon(Icons.Filled.Person, "Sem foto", tint = Color(0xFF6E6E78), modifier = Modifier.fillMaxSize(0.7f))
 }
 

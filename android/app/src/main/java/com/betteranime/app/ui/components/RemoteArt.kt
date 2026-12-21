@@ -30,7 +30,7 @@ fun RemoteArt(url: String, title: String, modifier: Modifier = Modifier, skeleto
     }
     Box(modifier.background(BAColors.Surface), contentAlignment = Alignment.Center) {
         val image = bitmap
-        if (image != null) Image(image.asImageBitmap(), title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (image != null) Image(remember(image) { image.asImageBitmap() }, title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else if (loading && skeleton) ArtworkSkeleton(Modifier.fillMaxSize())
         else if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
         else Text("Imagem indisponível", color = BAColors.TextDim, fontSize = 10.sp)
@@ -54,7 +54,7 @@ internal fun CatalogCover(ref: com.betteranime.app.data.CatalogRef, modifier: Mo
     }
     Box(modifier.background(BAColors.Surface), contentAlignment = Alignment.Center) {
         val image = bitmap
-        if (image != null) Image(image.asImageBitmap(), ref.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (image != null) Image(remember(image) { image.asImageBitmap() }, ref.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else if (loading) ArtworkSkeleton(Modifier.fillMaxSize())
         else Text("Imagem indisponível", color = BAColors.TextDim, fontSize = 10.sp)
     }

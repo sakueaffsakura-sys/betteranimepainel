@@ -112,6 +112,7 @@ private fun BetterAnimeContent(nav: AppNavigator) {
         gesturesEnabled = route !is Route.OnlineDetail,
         drawerContent = {
             DrawerContent(
+                current = route,
                 onNavigate = {
                     scope.launch { drawerState.close() }
                     nav.goTopLevel(it)

@@ -1,5 +1,8 @@
 package com.betteranime.app.ui.components
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -71,7 +74,7 @@ fun AppBackground(modifier: Modifier = Modifier) {
     val custom = com.betteranime.app.data.Appearance.background
     if (custom != null) {
         Box(modifier) {
-            Image(custom.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+            Image(remember(custom) { custom.asImageBitmap() }, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
             Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = com.betteranime.app.data.Appearance.dim)))
         }
     } else StripesBackground(modifier)
@@ -81,18 +84,23 @@ fun AppBackground(modifier: Modifier = Modifier) {
 @Composable
 fun StripesBackground(modifier: Modifier = Modifier) {
     val stripe = com.betteranime.app.data.Appearance.stripeColor
-    androidx.compose.foundation.Canvas(modifier) {
+    Box(modifier.graphicsLayer().drawWithCache {
         val w = size.width; val h = size.height
-        drawRect(Brush.verticalGradient(listOf(Color(0xFF0E1A33), Color(0xFF0B1328), BAColors.Background), endY = h))
+        val top = Brush.verticalGradient(listOf(Color(0xFF0E1A33), Color(0xFF0B1328), BAColors.Background), endY = h)
         val gap = 4.5.dp.toPx(); val line = 1.2.dp.toPx()
         val c = stripe.copy(alpha = 0.38f)
-        var x = -h
-        while (x < w) {
-            drawLine(c, androidx.compose.ui.geometry.Offset(x, h), androidx.compose.ui.geometry.Offset(x + h, 0f), strokeWidth = line)
-            x += gap
+        val path = androidx.compose.ui.graphics.Path().apply {
+            var x = -h
+            while (x < w) { moveTo(x, h); lineTo(x + h, 0f); x += gap }
         }
-        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x55000000)), startY = h * 0.55f, endY = h))
-    }
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = line)
+        val vignette = Brush.verticalGradient(listOf(Color.Transparent, Color(0x55000000)), startY = h * 0.55f, endY = h)
+        onDrawBehind {
+            drawRect(top)
+            drawPath(path, c, style = stroke)
+            drawRect(vignette)
+        }
+    })
 }
 
 /** Barra superior: menu, logo "BETTER ANIME", busca. */
@@ -115,7 +123,7 @@ fun BATopBar(onMenu: () -> Unit, onSearch: () -> Unit) {
         }
         val logoModifier = Modifier.align(Alignment.Center).fillMaxWidth(0.30f).height(46.dp)
         val customLogo = com.betteranime.app.data.Appearance.logo
-        if (customLogo != null) Image(customLogo.asImageBitmap(), "Better Anime", logoModifier, contentScale = ContentScale.Fit)
+        if (customLogo != null) Image(remember(customLogo) { customLogo.asImageBitmap() }, "Better Anime", logoModifier, contentScale = ContentScale.Fit)
         else Image(painterResource(R.drawable.logo_text), "Better Anime", logoModifier, contentScale = ContentScale.Fit)
         IconButton(
             onClick = onSearch,
