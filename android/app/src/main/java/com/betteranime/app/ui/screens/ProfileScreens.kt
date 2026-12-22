@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.betteranime.app.data.AppState
 import com.betteranime.app.data.Cloud
-import com.betteranime.app.ui.components.RemoteArt
+import androidx.compose.ui.graphics.asImageBitmap
 import com.betteranime.app.ui.theme.BAColors
 import kotlinx.coroutines.launch
 
@@ -59,8 +59,16 @@ fun ProfileAvatar(url: String, size: Dp, modifier: Modifier = Modifier, ring: Co
         modifier.size(size).clip(CircleShape).background(Color(0xFF1C1C26)).border(ringWidth, ring, CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        if (url.startsWith("https://")) RemoteArt(url, "Foto do perfil", Modifier.fillMaxSize().padding(ringWidth).clip(CircleShape))
-        else Icon(Icons.Filled.Person, "Sem foto", tint = Color(0xFF6E6E78), modifier = Modifier.fillMaxSize(0.6f))
+        var bitmap by remember(url) { mutableStateOf(com.betteranime.app.data.AvatarImages.peek(url)) }
+        var loading by remember(url) { mutableStateOf(bitmap == null && url.startsWith("https://")) }
+        LaunchedEffect(url) { if (bitmap == null && url.startsWith("https://")) { bitmap = com.betteranime.app.data.AvatarImages.load(url); loading = false } }
+        val b = bitmap
+        when {
+            b != null -> androidx.compose.foundation.Image(remember(b) { b.asImageBitmap() }, "Foto do perfil",
+                Modifier.fillMaxSize().padding(ringWidth).clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            loading -> CircularProgressIndicator(Modifier.size(size * 0.22f), color = Color(0xFF8E8E98), strokeWidth = 2.dp)
+            else -> Icon(Icons.Filled.Person, "Sem foto", tint = Color(0xFF6E6E78), modifier = Modifier.fillMaxSize(0.6f))
+        }
     }
 }
 

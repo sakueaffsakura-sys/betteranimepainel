@@ -254,26 +254,14 @@ private fun Field(
     }
 }
 
-/** Foto do perfil (link do Supabase). Sem foto: ícone de pessoa. */
+/** Foto do perfil. Troca na hora quando o link muda (antes guardava a foto antiga até fechar o app). */
 @Composable
 internal fun Avatar(url: String) {
-    val bitmap by produceState<Bitmap?>(AvatarCache.get(url), url) {
-        if (value == null && url.startsWith("https://")) value = withContext(Dispatchers.IO) {
-            runCatching {
-                val conn = URL(url).openConnection().apply { connectTimeout = 8000; readTimeout = 8000 }
-                conn.getInputStream().use { BitmapFactory.decodeStream(it) }
-            }.getOrNull()?.also { AvatarCache.put(url, it) }
-        }
-    }
+    var bitmap by remember(url) { mutableStateOf(com.betteranime.app.data.AvatarImages.peek(url)) }
+    LaunchedEffect(url) { if (bitmap == null && url.startsWith("https://")) bitmap = com.betteranime.app.data.AvatarImages.load(url) }
     val b = bitmap
     if (b != null) Image(remember(b) { b.asImageBitmap() }, "Foto de perfil", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     else Icon(Icons.Filled.Person, "Sem foto", tint = Color(0xFF6E6E78), modifier = Modifier.fillMaxSize(0.7f))
-}
-
-private object AvatarCache {
-    private var url = ""; private var bmp: Bitmap? = null
-    fun get(u: String) = if (u == url) bmp else null
-    fun put(u: String, b: Bitmap) { url = u; bmp = b }
 }
 
 /** Recorta no centro, reduz para 256×256 e comprime em JPEG (fica com poucas dezenas de KB). */

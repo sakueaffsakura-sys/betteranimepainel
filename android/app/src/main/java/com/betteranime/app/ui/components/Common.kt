@@ -238,8 +238,9 @@ fun CatalogPoster(
     progressDone: Boolean = false, extraActions: List<Pair<String, () -> Unit>> = emptyList(),
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val audio by androidx.compose.runtime.produceState(com.betteranime.app.data.AudioLabels.peek(ref.path), ref.path) {
-        if (value == null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+    var audio by androidx.compose.runtime.remember(ref.path) { androidx.compose.runtime.mutableStateOf(com.betteranime.app.data.AudioLabels.peek(ref.path)) }
+    androidx.compose.runtime.LaunchedEffect(ref.path) {
+        if (audio == null) audio = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             com.betteranime.app.data.AudioLabels.resolve(context.applicationContext, ref)
         }
     }
