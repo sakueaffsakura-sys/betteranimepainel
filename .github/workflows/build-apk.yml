@@ -38,6 +38,9 @@ jobs:
         run: |
           echo "sdk.dir=$ANDROID_HOME" > android/local.properties
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          # NDK da versão do build.gradle: extrai os símbolos de depuração do código nativo para o Play.
+          ls "$ANDROID_HOME/ndk" 2>/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" > /dev/null
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -72,6 +75,9 @@ jobs:
       - name: Compilar AAB (Play) e APK (teste)
         working-directory: android
         run: gradle bundleRelease assembleRelease -PversionCode=${{ steps.ver.outputs.code }} --no-daemon --stacktrace
+
+      - name: Símbolos de depuração do código nativo dentro do AAB
+        run: unzip -l android/app/build/outputs/bundle/release/app-release.aab | grep -i "debugsymbols" || echo "SEM SÍMBOLOS NO AAB"
 
       - name: Certificado de assinatura (tem que ser o mesmo do PC)
         run: keytool -printcert -jarfile android/app/build/outputs/bundle/release/app-release.aab | grep -E "Owner|SHA256:" | head -2
