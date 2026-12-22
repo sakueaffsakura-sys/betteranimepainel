@@ -59,7 +59,12 @@ private fun BetterAnimeContent(nav: AppNavigator) {
         AuthFlow()
         return
     }
-    // Vários perfis na conta: pergunta quem vai assistir (cada perfil tem a sua lista).
+    // Primeira vez com perfis: cria o perfil (nome, foto e senha opcional).
+    if (AppState.needsProfileSetup) {
+        com.betteranime.app.ui.screens.ProfileSetupScreen()
+        return
+    }
+    // Vários perfis na conta (ou perfil com senha): pergunta quem vai assistir (cada perfil tem a sua lista).
     if (AppState.choosingProfile) {
         com.betteranime.app.ui.screens.ProfilesFlow()
         return

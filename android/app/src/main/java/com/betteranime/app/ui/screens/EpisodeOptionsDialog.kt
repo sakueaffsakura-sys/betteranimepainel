@@ -130,7 +130,10 @@ fun EpisodeOptionsDialog(
                     if (offered.isEmpty()) Text("Idioma indisponível", color = BAColors.TextDim)
                     else OptionGroup("Idioma :", offered, language) { requestedLanguage = it }
                     Spacer(Modifier.height(10.dp))
-                    val types = if (com.betteranime.app.data.Downloads.ENABLED) listOf("Assistir", "Baixar") else listOf("Assistir")
+                    val canDownload = ref != null && com.betteranime.app.data.Downloads.ENABLED &&
+                        remember(ref.path, com.betteranime.app.data.Downloads.animeEnabled, com.betteranime.app.data.Downloads.filmsEnabled) {
+                            com.betteranime.app.data.Downloads.allowedFor(context, ref) }
+                    val types = if (canDownload) listOf("Assistir", "Baixar") else listOf("Assistir")
                     OptionGroup("Tipo :", types, type,
                         enabledOptions = if (actionsAvailable) types.toSet() else setOf("Assistir")) {
                         type = it; if (it == "Baixar") app = "Interno"

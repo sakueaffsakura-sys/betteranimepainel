@@ -399,6 +399,7 @@ body.loading::before{opacity:1;animation:netbar 1.1s ease-in-out infinite}
         <select id="lSeason"><option value="none">Nenhum</option><option value="natal">Natal — neve caindo</option></select>
         <label>Quantidade de neve: <b id="lSnowV">40</b> flocos</label><input id="lSnow" type="range" min="10" max="100" step="5" style="padding:0">
         <p class="note">Liga para todos no app e no site. No app, cada pessoa pode desligar a neve em Definições.</p>
+        <p class="note"><b>Desliga sozinho:</b> em 1º de janeiro o tema de Natal volta para "Nenhum" no app e no site (fundo, cor e neve do site voltam ao padrão). Todo ano. Fora de dezembro o app também ignora o Natal.</p>
       </div>
       <div class="card"><h3>Logo do topo</h3>
         <label>Logo (PNG com fundo transparente, de preferência 900×400 ou maior)</label><input id="lLogoFile" type="file" accept="image/png,image/webp">
@@ -430,6 +431,11 @@ body.loading::before{opacity:1;animation:netbar 1.1s ease-in-out infinite}
           <div><label>Site</label><input id="lkSite" placeholder="https://..."></div>
         </div>
         <p class="note">Só links começando com https://. Ícone sem link mostra "Link ainda não configurado".</p>
+      </div>
+      <div class="card"><h3>Botão de baixar no app</h3>
+        <div class="chk"><input type="checkbox" id="dlAnime"><label for="dlAnime">Mostrar o botão "Baixar" nos <b>animes</b></label></div>
+        <div class="chk"><input type="checkbox" id="dlFilms"><label for="dlFilms">Mostrar o botão "Baixar" nos <b>filmes</b></label></div>
+        <p class="note">Salva na hora. O app aplica ao abrir (ou em até 10 minutos se já estiver aberto). Desligado, quem já baixou continua assistindo e pode apagar. O download só anda com o app aberto.</p>
       </div>
       <button class="btn" id="lSave">Salvar aparência</button>
     </div>
@@ -2160,6 +2166,7 @@ $("kSecretDel").onclick = async () => {
 async function loadCfg(){
   const { data:c } = await sb.from("app_config").select("*").eq("id",1).single(); if (!c) return;
   fillLook(c); cfgCache = c; renderHome();
+  $("dlAnime").checked = !!c.downloads_anime; $("dlFilms").checked = !!c.downloads_films;
   $("kCloud").value = c.cloudinary_cloud_name || ""; $("kApiKey").value = c.cloudinary_api_key || "";
   $("kUnity").textContent = c.unity_game_id ? `Game ${c.unity_game_id} • ${c.unity_ad_unit || "sem interstitial"} • ${c.unity_banner_unit || "sem banner"}` : "não configurado";
   loadSecrets();
@@ -2265,6 +2272,14 @@ window.avUpload = async (gid, input) => {
     toast(`${urls.length} foto(s) enviada(s)`, "ok"); loadAvatars();
   } catch (e) { toast("Erro ao enviar: " + (e.message || e)); }
 };
+
+// ---------- Botão de baixar (animes / filmes) ----------
+["dlAnime","dlFilms"].forEach(id => $(id).onchange = async e => {
+  const col = id === "dlAnime" ? "downloads_anime" : "downloads_films";
+  const { error } = await sb.from("app_config").update({ [col]: e.target.checked, updated_at: new Date().toISOString() }).eq("id", 1);
+  if (error) { e.target.checked = !e.target.checked; toast("Erro: " + error.message); return; }
+  toast((e.target.checked ? "Botão de baixar ligado" : "Botão de baixar desligado") + (id === "dlAnime" ? " nos animes" : " nos filmes") + " (salvo)", "ok");
+});
 </script>
 </body>
 </html>

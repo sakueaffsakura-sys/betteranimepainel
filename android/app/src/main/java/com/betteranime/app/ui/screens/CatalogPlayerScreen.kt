@@ -265,7 +265,8 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
             Spacer(Modifier.height(20.dp))
             RatingRow(rating, ::rate, onReport = { reporting = true })
             Spacer(Modifier.height(14.dp))
-            if (com.betteranime.app.data.Downloads.ENABLED) DownloadRow(playbackRef, current, selectedLanguage)
+            if (com.betteranime.app.data.Downloads.ENABLED && remember(playbackRef.path, com.betteranime.app.data.Downloads.animeEnabled, com.betteranime.app.data.Downloads.filmsEnabled) {
+                com.betteranime.app.data.Downloads.allowedFor(context, playbackRef) }) DownloadRow(playbackRef, current, selectedLanguage)
             Spacer(Modifier.height(12.dp))
             Box(
                 Modifier.padding(horizontal = 9.5.dp).fillMaxWidth().height(30.dp)

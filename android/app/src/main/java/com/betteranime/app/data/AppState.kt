@@ -123,16 +123,20 @@ object AppState {
     val currentProfile get() = profiles.firstOrNull { it.id == (profileId ?: Cloud.userId) }
     val profileName get() = currentProfile?.name?.ifBlank { null } ?: displayName
     val profileAvatar get() = currentProfile?.avatarUrl ?: avatarUrl
+    /** Quem ainda não criou o perfil: pede nome, foto e (se quiser) senha ao entrar. */
+    val needsProfileSetup get() = signedIn && profiles.firstOrNull { it.isMain }?.setupDone == false
+    private fun shouldAsk() = profiles.size > 1 || profiles.any { it.hasPin }
 
     private fun saveProfilesCache() {
-        prefs?.edit()?.putString("profiles", JSONArray(profiles.map { JSONObject().put("id", it.id).put("name", it.name).put("avatar", it.avatarUrl) }).toString())
+        prefs?.edit()?.putString("profiles", JSONArray(profiles.map { JSONObject().put("id", it.id).put("name", it.name).put("avatar", it.avatarUrl).put("setup", it.setupDone).put("pin", it.hasPin) }).toString())
             ?.putString("profile_id", profileId)?.apply()
     }
     private fun loadProfilesCache(p: SharedPreferences) {
         runCatching {
             val a = JSONArray(p.getString("profiles", "[]"))
             profiles.clear()
-            for (i in 0 until a.length()) a.getJSONObject(i).let { profiles.add(Cloud.ViewerProfile(it.getString("id"), it.optString("name"), it.optString("avatar"))) }
+            for (i in 0 until a.length()) a.getJSONObject(i).let { profiles.add(Cloud.ViewerProfile(it.getString("id"), it.optString("name"), it.optString("avatar"),
+                it.optBoolean("setup", true), it.optBoolean("pin", false))) }
         }
         profileId = p.getString("profile_id", null)
     }
@@ -144,7 +148,7 @@ object AppState {
         profiles.clear(); profiles.addAll(list)
         if (profileId != null && list.none { it.id == profileId }) { profileId = null; syncLibrary() }
         saveProfilesCache()
-        if (askOnStart && !profilesChecked && list.size > 1) choosingProfile = true
+        if (askOnStart && !profilesChecked && shouldAsk()) choosingProfile = true
         profilesChecked = true
         return true
     }
@@ -179,10 +183,36 @@ object AppState {
         return runCatching {
             Cloud.updateViewerProfile(id, n.take(30), avatar)
             val i = profiles.indexOfFirst { it.id == id }
-            if (i >= 0) profiles[i] = profiles[i].copy(name = n.take(30), avatarUrl = avatar)
+            if (i >= 0) profiles[i] = profiles[i].copy(name = n.take(30), avatarUrl = avatar, setupDone = true)
             if (id == Cloud.userId) { avatarUrl = avatar; prefs?.edit()?.putString("avatar", avatar)?.apply() }
             saveProfilesCache()
         }.exceptionOrNull()?.let { if (it is java.io.IOException) "Sem conexão com o servidor." else it.message ?: "Erro ao salvar o perfil." }
+    }
+
+    private fun err(e: Throwable, fallback: String) = if (e is java.io.IOException) "Sem conexão com o servidor." else e.message ?: fallback
+    private fun markPin(id: String, has: Boolean) {
+        val i = profiles.indexOfFirst { it.id == id }
+        if (i >= 0) { profiles[i] = profiles[i].copy(hasPin = has); saveProfilesCache() }
+    }
+
+    /** Confere a senha do perfil. Retorna erro ou null (senha certa). */
+    suspend fun unlockProfile(id: String, pin: String): String? {
+        if (!pin.matches(Regex("[0-9]{4}"))) return "A senha tem 4 números."
+        return runCatching { if (!Cloud.checkProfilePin(id, pin)) "Senha incorreta." else null }.getOrElse { err(it, "Erro ao conferir a senha.") }
+    }
+
+    /** Coloca, troca ou tira (pin vazio) a senha do perfil. */
+    suspend fun setProfilePin(id: String, pin: String, current: String?): String? {
+        if (pin.isNotEmpty() && !pin.matches(Regex("[0-9]{4}"))) return "A senha do perfil deve ter 4 números."
+        return runCatching {
+            if (!Cloud.setProfilePin(id, pin, current)) "Senha atual do perfil incorreta." else { markPin(id, pin.isNotEmpty()); null }
+        }.getOrElse { err(it, "Erro ao salvar a senha.") }
+    }
+
+    /** Esqueceu a senha do perfil: confirma a senha da conta e tira a senha. */
+    suspend fun forgotProfilePin(id: String, accountPassword: String): String? {
+        if (accountPassword.isEmpty()) return "Digite a senha da conta."
+        return runCatching { Cloud.resetProfilePin(id, email, accountPassword); markPin(id, false); null }.getOrElse { err(it, "Erro ao tirar a senha.") }
     }
 
     suspend fun deleteProfile(id: String): String? {
@@ -249,7 +279,7 @@ object AppState {
         slideAutoPlay = p.getBoolean("slides", true)
         loadProfilesCache(p)
         // Abrindo o app com vários perfis já conhecidos: pergunta quem vai assistir antes da Home.
-        if (signedIn && profiles.size > 1) choosingProfile = true
+        if (signedIn && shouldAsk()) choosingProfile = true
         if (firstRun) { p.edit().putBoolean("migrated", true).apply(); persist() }
         else lastLibrary = exportLibrary().toString()
     }

@@ -25,6 +25,9 @@ object Appearance {
     var stripeColor by mutableStateOf(Color(0xFF1B3A6B)); private set
     /** Tema sazonal ligado no painel ("natal" = neve caindo) e quantidade de flocos. */
     var seasonal by mutableStateOf("none"); private set
+    /** O tema de Natal só vale em dezembro: em janeiro desliga sozinho (o painel também é zerado em 1º de janeiro). */
+    private fun seasonFor(theme: String) =
+        if (theme == "natal" && java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) != java.util.Calendar.DECEMBER) "none" else theme
     var snowAmount by mutableStateOf(40); private set
     /** Preferência do usuário (Definições): pode desligar a neve no próprio aparelho. */
     var snowEnabledByUser by mutableStateOf(true); private set
@@ -43,7 +46,7 @@ object Appearance {
         logoUrl = p.getString("logo", "").orEmpty()
         dim = p.getFloat("dim", 0.35f)
         prefs = p
-        seasonal = p.getString("seasonal", "none") ?: "none"
+        seasonal = seasonFor(p.getString("seasonal", "none") ?: "none")
         snowAmount = p.getInt("snow", 40)
         snowEnabledByUser = p.getBoolean("snow_user", true)
         stripeColor = parseColor(p.getString("stripe", "")) ?: stripeColor
@@ -63,7 +66,8 @@ object Appearance {
         val newDim = (cfg.bgDim / 100f).coerceIn(0f, 0.85f)
         val newStripe = parseColor(cfg.stripeColor)
         if (newDim != dim) dim = newDim
-        if (cfg.seasonalTheme != seasonal) seasonal = cfg.seasonalTheme
+        val theme = seasonFor(cfg.seasonalTheme)
+        if (theme != seasonal) seasonal = theme
         if (cfg.snowAmount != snowAmount) snowAmount = cfg.snowAmount.coerceIn(10, 100)
         if (newStripe != null && newStripe != stripeColor) stripeColor = newStripe
         val screen = context.resources.displayMetrics

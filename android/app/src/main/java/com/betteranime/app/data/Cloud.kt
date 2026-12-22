@@ -27,7 +27,8 @@ object Cloud {
         val links: Map<String, String> = emptyMap(), val helpMoreEvery: Int = 3,
         val seasonalTheme: String = "none", val snowAmount: Int = 40,
         /** "break": episódio em card ao lado de um banner grande; "interstitial": anúncio de tela cheia. */
-        val adFormat: String = "break", val adBreakSeconds: Int = 10
+        val adFormat: String = "break", val adBreakSeconds: Int = 10,
+        val downloadsAnime: Boolean = false, val downloadsFilms: Boolean = false
     )
     open class CloudError(msg: String, val status: Int = 0) : Exception(msg)
     /** Sessão realmente inválida (conta apagada, refresh recusado). Só isso encerra o login. */
@@ -60,7 +61,7 @@ object Cloud {
         c.setRequestProperty("apikey", KEY)
         c.setRequestProperty("Authorization", "Bearer " + (if (auth) access ?: KEY else KEY))
         c.setRequestProperty("Content-Type", "application/json")
-        if (prefer != null) c.setRequestProperty("Prefer", prefer)
+        if (prefer != null) { if (prefer.isNotEmpty()) c.setRequestProperty("Prefer", prefer) }
         else if (method == "POST" && path.startsWith("/rest/")) c.setRequestProperty("Prefer", "return=minimal")
         if (body != null) { c.doOutput = true; c.outputStream.use { it.write(body.toByteArray()) } }
         val code = c.responseCode
@@ -168,7 +169,8 @@ object Cloud {
                 o.optString("link_$k").trim().takeIf { it.startsWith("https://") }.orEmpty()
             }, o.optInt("help_more_every", 3),
             o.optString("seasonal_theme", "none"), o.optInt("snow_amount", 40),
-            o.optString("ad_format", "break").ifBlank { "break" }, o.optInt("ad_break_seconds", 10))
+            o.optString("ad_format", "break").ifBlank { "break" }, o.optInt("ad_break_seconds", 10),
+            o.optBoolean("downloads_anime", false), o.optBoolean("downloads_films", false))
     }
 
     /** Troca a senha: confirma a senha atual entrando de novo e então grava a nova. */
@@ -280,24 +282,27 @@ object Cloud {
 
     // ---------- Perfis da conta (cada um com a sua biblioteca) ----------
     private val uuid = Regex("[0-9a-fA-F-]{36}")
-    data class ViewerProfile(val id: String, val name: String, val avatarUrl: String) {
+    data class ViewerProfile(val id: String, val name: String, val avatarUrl: String,
+                             val setupDone: Boolean = true, val hasPin: Boolean = false) {
         val isMain get() = id == userId
     }
-    private fun viewer(o: JSONObject) = ViewerProfile(o.optString("id"), o.optString("name").take(30), o.optString("avatar_url"))
+    private fun viewer(o: JSONObject) = ViewerProfile(o.optString("id"), o.optString("name").take(30), o.optString("avatar_url"),
+        o.optBoolean("setup_done", true), o.optBoolean("has_pin", false))
+    private const val VIEWER_COLS = "id,name,avatar_url,setup_done,has_pin"
 
     suspend fun viewerProfiles(): List<ViewerProfile> = withContext(Dispatchers.IO) {
         ensureToken()
-        val arr = JSONArray(http("GET", "/rest/v1/viewer_profiles?select=id,name,avatar_url&user_id=eq.$userId&order=position.asc,created_at.asc"))
+        val arr = JSONArray(http("GET", "/rest/v1/viewer_profiles?select=$VIEWER_COLS&user_id=eq.$userId&order=position.asc,created_at.asc"))
         (0 until arr.length()).map { viewer(arr.getJSONObject(it)) }.filter { uuid.matches(it.id) }
     }
     suspend fun createViewerProfile(name: String, avatarUrl: String): ViewerProfile = withContext(Dispatchers.IO) {
         ensureToken()
         val body = JSONObject().put("user_id", userId).put("name", name).put("avatar_url", avatarUrl)
-        viewer(JSONArray(http("POST", "/rest/v1/viewer_profiles?select=id,name,avatar_url", body.toString(), prefer = "return=representation")).getJSONObject(0))
+        viewer(JSONArray(http("POST", "/rest/v1/viewer_profiles?select=$VIEWER_COLS", body.toString(), prefer = "return=representation")).getJSONObject(0))
     }
     suspend fun updateViewerProfile(id: String, name: String, avatarUrl: String) = withContext(Dispatchers.IO) {
         require(uuid.matches(id)); ensureToken()
-        http("PATCH", "/rest/v1/viewer_profiles?id=eq.$id", JSONObject().put("name", name).put("avatar_url", avatarUrl).toString())
+        http("PATCH", "/rest/v1/viewer_profiles?id=eq.$id", JSONObject().put("name", name).put("avatar_url", avatarUrl).put("setup_done", true).toString())
         // A foto do perfil principal também é a da conta (comentários).
         if (id == userId) runCatching { http("PATCH", "/rest/v1/profiles?id=eq.$userId", JSONObject().put("avatar_url", avatarUrl).toString()) }
         Unit
@@ -305,6 +310,27 @@ object Cloud {
     suspend fun deleteViewerProfile(id: String) = withContext(Dispatchers.IO) {
         require(uuid.matches(id) && id != userId); ensureToken()
         http("DELETE", "/rest/v1/viewer_profiles?id=eq.$id"); Unit
+    }
+
+    /** Confere a senha de 4 números do perfil (true sem senha). */
+    suspend fun checkProfilePin(id: String, pin: String): Boolean = withContext(Dispatchers.IO) {
+        require(uuid.matches(id)); ensureToken()
+        http("POST", "/rest/v1/rpc/check_profile_pin", JSONObject().put("p_profile", id).put("p_pin", pin).toString(), prefer = "").trim() == "true"
+    }
+    /** Cria, troca ou tira (pin vazio) a senha. false = senha atual errada. */
+    suspend fun setProfilePin(id: String, pin: String, current: String?): Boolean = withContext(Dispatchers.IO) {
+        require(uuid.matches(id)); ensureToken()
+        val body = JSONObject().put("p_profile", id).put("p_pin", pin).put("p_current", current ?: JSONObject.NULL)
+        http("POST", "/rest/v1/rpc/set_profile_pin", body.toString(), prefer = "").trim().trim('"') == "ok"
+    }
+    /** Esqueceu a senha do perfil: confirma a senha da conta e tira a senha do perfil. */
+    suspend fun resetProfilePin(id: String, email: String, accountPassword: String) = withContext(Dispatchers.IO) {
+        require(uuid.matches(id))
+        try {
+            saveSession(JSONObject(http("POST", "/auth/v1/token?grant_type=password",
+                JSONObject().put("email", email).put("password", accountPassword).toString(), auth = false)))
+        } catch (e: CloudError) { throw CloudError(if (e.status == 400) "Senha da conta incorreta." else e.message ?: "Erro", e.status) }
+        http("POST", "/rest/v1/rpc/reset_profile_pin", JSONObject().put("p_profile", id).toString(), prefer = ""); Unit
     }
 
     /** Fotos de perfil que o painel liberou, separadas em colunas. */

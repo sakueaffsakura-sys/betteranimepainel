@@ -49,6 +49,7 @@ fun CloudGate(content: @Composable () -> Unit) {
                         lastFetch = System.currentTimeMillis()
                         if (it != config) config = it; Ads.configure(context, it)
                         com.betteranime.app.data.Appearance.apply(context, it)
+                        com.betteranime.app.data.Downloads.applySwitches(context, it.downloadsAnime, it.downloadsFilms)
                         if (AppState.socialLinks != it.links) AppState.socialLinks = it.links
                     }
                 }

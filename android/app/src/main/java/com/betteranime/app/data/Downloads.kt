@@ -112,13 +112,33 @@ object Downloads {
         find(path, season, episode, language)?.takeIf { it.done }?.let { AuthorizedMedia(it.uri, true, it.language) }
 
     /**
-     * Versão do Google Play: download de episódios desligado (política de Propriedade Intelectual e
-     * sem serviço em primeiro plano). Episódios já baixados antes continuam tocando e podem ser apagados.
+     * Botão "Baixar" ligado ou desligado no painel, separado para animes e filmes (padrão: desligado).
+     * Desligado, os episódios já baixados continuam tocando e podem ser apagados.
+     * O download roda com o app aberto (sem serviço em primeiro plano).
      */
-    const val ENABLED = false
+    var animeEnabled by androidx.compose.runtime.mutableStateOf(false); private set
+    var filmsEnabled by androidx.compose.runtime.mutableStateOf(false); private set
+    /** Algum dos dois ligado (menu e Definições mostram a tela de downloads). */
+    val ENABLED get() = animeEnabled || filmsEnabled
+
+    fun loadSwitches(context: Context) {
+        val p = context.getSharedPreferences("downloads_switch", Context.MODE_PRIVATE)
+        animeEnabled = p.getBoolean("anime", false); filmsEnabled = p.getBoolean("films", false)
+    }
+    fun applySwitches(context: Context, anime: Boolean, films: Boolean) {
+        if (anime != animeEnabled) animeEnabled = anime
+        if (films != filmsEnabled) filmsEnabled = films
+        context.getSharedPreferences("downloads_switch", Context.MODE_PRIVATE).edit().putBoolean("anime", anime).putBoolean("films", films).apply()
+    }
+    /** O botão aparece para esta obra? (filme segue a chave de filmes; o resto, a de animes). */
+    fun allowedFor(context: Context, ref: CatalogRef): Boolean {
+        if (!ENABLED) return false
+        val movie = DetailSource.snapshot(context, ref)?.isMovie == true
+        return if (movie) filmsEnabled else animeEnabled
+    }
 
     fun start(context: Context, ref: CatalogRef, ep: CatalogEpisode, media: AuthorizedMedia) {
-        if (!ENABLED) return
+        if (!allowedFor(context, ref)) return
         manager(context)
         val meta = JSONObject().put("title", ref.title).put("path", ref.path).put("image", ref.imageUrl)
             .put("season", ep.season).put("episode", ep.number).put("episodeTitle", ep.title)

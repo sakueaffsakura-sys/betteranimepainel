@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -65,7 +66,8 @@ fun ProfileAvatar(url: String, size: Dp, modifier: Modifier = Modifier, ring: Co
 
 private sealed interface ProfileStep {
     data object Pick : ProfileStep
-    data class Edit(val profile: Cloud.ViewerProfile?) : ProfileStep
+    /** [pin]: senha já conferida do perfil (para trocar ou tirar sem pedir de novo). */
+    data class Edit(val profile: Cloud.ViewerProfile?, val pin: String? = null) : ProfileStep
 }
 
 /** "Quem vai assistir?": escolher, criar, editar e apagar perfis. Cada perfil tem a sua lista. */
@@ -75,12 +77,19 @@ fun ProfilesFlow() {
     LaunchedEffect(Unit) { AppState.refreshProfiles(askOnStart = false) }
     when (val s = step) {
         ProfileStep.Pick -> ProfilePickScreen(
-            onEdit = { step = ProfileStep.Edit(it) },
+            onEdit = { p, pin -> step = ProfileStep.Edit(p, pin) },
             onAdd = { step = ProfileStep.Edit(null) },
             onClose = { AppState.choosingProfile = false }
         )
-        is ProfileStep.Edit -> ProfileEditScreen(s.profile, onDone = { step = ProfileStep.Pick })
+        is ProfileStep.Edit -> ProfileEditScreen(s.profile, s.pin, onDone = { step = ProfileStep.Pick })
     }
+}
+
+/** Primeira entrada depois da atualização (ou conta nova): cria o perfil principal. */
+@Composable
+fun ProfileSetupScreen() {
+    val main = AppState.profiles.firstOrNull { it.isMain } ?: return
+    ProfileEditScreen(main, null, setup = true, onDone = {})
 }
 
 @Composable
@@ -93,15 +102,22 @@ private fun ProfileBackground(content: @Composable BoxScope.() -> Unit) {
 }
 
 @Composable
-private fun ProfilePickScreen(onEdit: (Cloud.ViewerProfile) -> Unit, onAdd: () -> Unit, onClose: () -> Unit) {
+private fun ProfilePickScreen(onEdit: (Cloud.ViewerProfile, String?) -> Unit, onAdd: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var managing by remember { mutableStateOf(false) }
     var switching by remember { mutableStateOf<String?>(null) }
+    var locked by remember { mutableStateOf<Cloud.ViewerProfile?>(null) }
     BackHandler { if (managing) managing = false else onClose() }
     val list = AppState.profiles.toList().ifEmpty {
         // Ainda sem resposta do servidor: mostra ao menos o perfil principal.
         listOf(Cloud.ViewerProfile(Cloud.userId.orEmpty(), AppState.displayName, AppState.avatarUrl))
+    }
+    fun enter(p: Cloud.ViewerProfile) = scope.launch {
+        switching = p.id
+        val error = AppState.switchProfile(p.id)
+        switching = null
+        if (error != null) Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
     }
     ProfileBackground {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
@@ -125,17 +141,19 @@ private fun ProfilePickScreen(onEdit: (Cloud.ViewerProfile) -> Unit, onAdd: () -
                             } else {
                                 val active = p.id == (AppState.profileId ?: Cloud.userId)
                                 Box(Modifier.size(124.dp).clickable(enabled = switching == null) {
-                                    if (managing) onEdit(p)
-                                    else scope.launch {
-                                        switching = p.id
-                                        val error = AppState.switchProfile(p.id)
-                                        switching = null
-                                        if (error != null) Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
+                                    when {
+                                        p.hasPin -> locked = p
+                                        managing -> onEdit(p, null)
+                                        else -> enter(p)
                                     }
                                 }) {
                                     ProfileAvatar(p.avatarUrl, 124.dp, ring = if (active && !managing) BAColors.AccentLight else Ring)
                                     if (managing) Box(Modifier.matchParentSize().clip(CircleShape).background(Color(0x88000000)), contentAlignment = Alignment.Center) {
                                         Icon(Icons.Filled.Edit, "Editar ${p.name}", tint = Color.White, modifier = Modifier.size(38.dp))
+                                    }
+                                    if (p.hasPin) Box(Modifier.align(Alignment.BottomEnd).size(36.dp).clip(CircleShape).background(Color.White)
+                                        .border(2.dp, ScreenBottom, CircleShape), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Filled.Lock, "Perfil com senha", tint = Color.Black, modifier = Modifier.size(19.dp))
                                     }
                                     if (switching == p.id) CircularProgressIndicator(Modifier.align(Alignment.Center).size(34.dp), color = Color.White)
                                 }
@@ -161,10 +179,85 @@ private fun ProfilePickScreen(onEdit: (Cloud.ViewerProfile) -> Unit, onAdd: () -
             Spacer(Modifier.height(24.dp))
         }
     }
+    locked?.let { p ->
+        PinDialog(p, onDismiss = { locked = null }, onUnlocked = { pin ->
+            locked = null
+            if (managing) onEdit(p.copy(hasPin = pin != null), pin) else enter(p)
+        })
+    }
+}
+
+/** Pede a senha de 4 números do perfil. [onUnlocked] recebe a senha (ou null se foi tirada por "Esqueci a senha"). */
+@Composable
+private fun PinDialog(profile: Cloud.ViewerProfile, onDismiss: () -> Unit, onUnlocked: (String?) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var pin by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var forgot by remember { mutableStateOf(false) }
+    var account by remember { mutableStateOf("") }
+    fun submit() {
+        if (busy) return
+        busy = true; error = null
+        scope.launch {
+            if (forgot) {
+                val e = AppState.forgotProfilePin(profile.id, account)
+                busy = false
+                if (e == null) onUnlocked(null) else error = e
+            } else {
+                val e = AppState.unlockProfile(profile.id, pin)
+                busy = false
+                if (e == null) onUnlocked(pin) else { error = e; pin = "" }
+            }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        containerColor = Color(0xFF1B1B25),
+        title = { Text(if (forgot) "Esqueci a senha do perfil" else "Senha do perfil ${profile.name}", color = Color.White) },
+        text = {
+            Column {
+                if (forgot) {
+                    Text("Digite a senha da sua conta para tirar a senha deste perfil.", color = BAColors.TextSecondary, fontSize = 14.sp)
+                    Spacer(Modifier.height(12.dp))
+                    PinField(account, { account = it.take(64) }, "Senha da conta", digits = false, onDone = ::submit)
+                } else {
+                    PinField(pin, { v -> pin = v.filter(Char::isDigit).take(4); if (pin.length == 4) submit() }, "4 números", onDone = ::submit)
+                }
+                error?.let { Spacer(Modifier.height(8.dp)); Text(it, color = Color(0xFFFF7A8A), fontSize = 13.sp) }
+                if (!forgot) TextButton(onClick = { forgot = true; error = null }, contentPadding = PaddingValues(0.dp)) {
+                    Text("Esqueci a senha", color = BAColors.AccentLight, fontSize = 14.sp)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = ::submit) {
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = BAColors.AccentLight, strokeWidth = 2.dp)
+                else Text(if (forgot) "Tirar senha" else "Entrar", color = BAColors.AccentLight)
+            }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancelar", color = BAColors.TextSecondary) } }
+    )
 }
 
 @Composable
-private fun ProfileEditScreen(profile: Cloud.ViewerProfile?, onDone: () -> Unit) {
+private fun PinField(value: String, onChange: (String) -> Unit, hint: String, digits: Boolean = true, onDone: () -> Unit = {}) {
+    Box(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF12121A))
+        .border(1.dp, Color(0xFF34344A), RoundedCornerShape(12.dp)).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+        if (value.isEmpty()) Text(hint, color = Color(0xFF6E6E7A), fontSize = 16.sp)
+        BasicTextField(value, onChange, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            textStyle = TextStyle(color = Color.White, fontSize = 20.sp, letterSpacing = if (digits) 8.sp else 0.sp),
+            cursorBrush = SolidColor(BAColors.AccentLight),
+            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                keyboardType = if (digits) androidx.compose.ui.text.input.KeyboardType.NumberPassword else androidx.compose.ui.text.input.KeyboardType.Password,
+                imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onDone() }))
+    }
+}
+
+@Composable
+private fun ProfileEditScreen(profile: Cloud.ViewerProfile?, knownPin: String?, setup: Boolean = false, onDone: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf(profile?.name.orEmpty()) }
@@ -172,21 +265,29 @@ private fun ProfileEditScreen(profile: Cloud.ViewerProfile?, onDone: () -> Unit)
     var picking by remember { mutableStateOf(profile == null) }
     var saving by remember { mutableStateOf(false) }
     var askDelete by remember { mutableStateOf(false) }
+    val hadPin = profile?.hasPin == true
+    var pinOn by remember { mutableStateOf(hadPin) }
+    var changingPin by remember { mutableStateOf(!hadPin) }
+    var pin by remember { mutableStateOf("") }
+    var pin2 by remember { mutableStateOf("") }
     fun toast(m: String) = Toast.makeText(context, m, Toast.LENGTH_SHORT).show()
 
     if (picking) {
         AvatarPickerScreen(avatar, onPick = { avatar = it; picking = false }, onBack = { picking = false })
         return
     }
-    BackHandler(onBack = onDone)
+    if (!setup) BackHandler(onBack = onDone)
     ProfileBackground {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
-            Row(Modifier.fillMaxWidth().padding(start = 6.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar", tint = Color.White) }
-                Text(if (profile == null) "Novo perfil" else "Editar perfil", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth().padding(start = if (setup) 20.dp else 6.dp, top = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!setup) IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar", tint = Color.White) }
+                Text(when { setup -> "Crie seu perfil"; profile == null -> "Novo perfil"; else -> "Editar perfil" },
+                    color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(Modifier.height(26.dp))
+                if (setup) Text("Agora cada pessoa pode ter o seu perfil, com a própria lista de favoritos, completos e histórico. Escolha o nome e a foto do seu.",
+                    color = BAColors.TextSecondary, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                Spacer(Modifier.height(22.dp))
                 Box(Modifier.size(140.dp).clickable { picking = true }) {
                     ProfileAvatar(avatar, 140.dp)
                     Box(Modifier.align(Alignment.BottomEnd).size(40.dp).clip(CircleShape).background(BAColors.AccentLight)
@@ -194,7 +295,7 @@ private fun ProfileEditScreen(profile: Cloud.ViewerProfile?, onDone: () -> Unit)
                         Icon(Icons.Filled.Edit, "Trocar foto", tint = Color.White, modifier = Modifier.size(20.dp))
                     }
                 }
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(26.dp))
                 Text("Nome do perfil", color = BAColors.TextDim, fontSize = 13.sp, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(6.dp))
                 Box(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF1B1B25))
@@ -203,14 +304,49 @@ private fun ProfileEditScreen(profile: Cloud.ViewerProfile?, onDone: () -> Unit)
                     BasicTextField(name, { name = it.take(30) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         textStyle = TextStyle(color = Color.White, fontSize = 17.sp), cursorBrush = SolidColor(BAColors.AccentLight))
                 }
-                Spacer(Modifier.height(28.dp))
+
+                // ---------- Senha opcional ----------
+                Spacer(Modifier.height(20.dp))
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF1B1B25)).clickable { pinOn = !pinOn; if (pinOn && !hadPin) changingPin = true }
+                    .padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Lock, null, tint = BAColors.AccentLight, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Senha do perfil", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (pinOn) "Pede 4 números para entrar neste perfil" else "Opcional: sem senha, qualquer um da conta entra",
+                            color = BAColors.TextDim, fontSize = 12.5.sp)
+                    }
+                    androidx.compose.material3.Switch(checked = pinOn, onCheckedChange = { pinOn = it; if (it && !hadPin) changingPin = true },
+                        colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = BAColors.AccentLight, checkedThumbColor = Color.White))
+                }
+                if (pinOn && hadPin && !changingPin) {
+                    TextButton(onClick = { changingPin = true }) { Text("Trocar a senha", color = BAColors.AccentLight) }
+                }
+                if (pinOn && changingPin) {
+                    Spacer(Modifier.height(10.dp))
+                    PinField(pin, { pin = it.filter(Char::isDigit).take(4) }, if (hadPin) "Nova senha (4 números)" else "Senha (4 números)")
+                    Spacer(Modifier.height(8.dp))
+                    PinField(pin2, { pin2 = it.filter(Char::isDigit).take(4) }, "Repita a senha")
+                }
+                if (!pinOn && hadPin) Text("A senha será tirada ao salvar.", color = BAColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+
+                Spacer(Modifier.height(26.dp))
                 Box(
                     Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp))
                         .background(if (saving) BAColors.AccentLight.copy(alpha = 0.5f) else BAColors.AccentLight)
                         .clickable(enabled = !saving) {
+                            val settingPin = pinOn && changingPin
+                            if (settingPin && (pin.length != 4 || pin != pin2)) {
+                                toast(if (pin.length != 4) "A senha precisa de 4 números." else "As senhas não são iguais."); return@clickable
+                            }
                             saving = true
                             scope.launch {
-                                val error = if (profile == null) AppState.createProfile(name, avatar) else AppState.editProfile(profile.id, name, avatar)
+                                var error = if (profile == null) AppState.createProfile(name, avatar) else AppState.editProfile(profile.id, name, avatar)
+                                val id = profile?.id ?: AppState.profiles.lastOrNull()?.id
+                                if (error == null && id != null) {
+                                    if (settingPin) error = AppState.setProfilePin(id, pin, knownPin)
+                                    else if (!pinOn && hadPin) error = AppState.setProfilePin(id, "", knownPin)
+                                }
                                 saving = false
                                 if (error == null) onDone() else toast(error)
                             }
@@ -218,16 +354,18 @@ private fun ProfileEditScreen(profile: Cloud.ViewerProfile?, onDone: () -> Unit)
                     contentAlignment = Alignment.Center
                 ) {
                     if (saving) CircularProgressIndicator(Modifier.size(24.dp), color = Color.White, strokeWidth = 2.5.dp)
-                    else Text(if (profile == null) "Criar perfil" else "Salvar", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    else Text(when { setup -> "Continuar"; profile == null -> "Criar perfil"; else -> "Salvar" },
+                        color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 }
-                if (profile != null && !profile.isMain) {
+                if (!setup && profile != null && !profile.isMain) {
                     Spacer(Modifier.height(12.dp))
                     TextButton(onClick = { askDelete = true }, enabled = !saving) { Text("Apagar perfil", color = Color(0xFFFF7A8A), fontSize = 16.sp) }
                 }
-                if (profile?.isMain == true) {
+                if (!setup && profile?.isMain == true) {
                     Spacer(Modifier.height(14.dp))
                     Text("Este é o perfil principal da conta e não pode ser apagado.", color = BAColors.TextDim, fontSize = 13.sp, textAlign = TextAlign.Center)
                 }
+                Spacer(Modifier.height(24.dp))
             }
         }
     }

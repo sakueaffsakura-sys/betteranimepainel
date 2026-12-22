@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
         com.betteranime.app.data.Ads.init(this)
         com.betteranime.app.data.Appearance.init(this)
         // Carrega a lista de downloads (para tocar offline e mostrar o progresso).
+        com.betteranime.app.data.Downloads.loadSwitches(this)
         com.betteranime.app.data.Downloads.manager(this)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
