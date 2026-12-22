@@ -93,3 +93,18 @@ dependencies {
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
+// As bibliotecas nativas (Unity Ads e Compose) já vêm sem tabela de símbolos completa, então o
+// SYMBOL_TABLE acima não gera nada. Envia no AAB a própria .so de cada ABI como arquivo de símbolos
+// (tem os símbolos dinâmicos): o Play deixa de avisar e usa o que existe para ler as falhas nativas.
+tasks.matching { it.name == "extractReleaseNativeSymbolTables" }.configureEach {
+    doLast {
+        val abis = setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+        val outDir = outputs.files.files.firstOrNull { !it.name.contains('.') } ?: return@doLast
+        inputs.files.files.filter { it.isFile && it.name.endsWith(".so") && it.parentFile.name in abis }.forEach { so ->
+            val dest = File(outDir, "${so.parentFile.name}/${so.name}.sym")
+            if (!dest.exists()) { dest.parentFile.mkdirs(); so.copyTo(dest) }
+        }
+        println("Símbolos nativos: " + outDir.walk().filter { it.isFile }.count() + " arquivo(s) em $outDir")
+    }
+}
