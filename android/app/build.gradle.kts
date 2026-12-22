@@ -7,6 +7,8 @@ plugins {
 android {
     namespace = "com.betteranime.app"
     compileSdk = 37
+    // NDK só para extrair os símbolos de depuração do código nativo (Unity Ads e Compose) para o Google Play.
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "com.betteranime.ofc.com"
@@ -32,6 +34,8 @@ android {
             if (System.getenv("BA_KEYSTORE") != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
+            // Envia junto do AAB os símbolos do código nativo (tira o aviso do Play e melhora os relatórios de falha/ANR).
+            ndk { debugSymbolLevel = "SYMBOL_TABLE" }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
