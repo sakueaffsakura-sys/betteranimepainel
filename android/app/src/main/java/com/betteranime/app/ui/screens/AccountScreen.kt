@@ -45,6 +45,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.betteranime.app.data.AppState
+import com.betteranime.app.data.Cloud
 import com.betteranime.app.ui.components.BATopBar
 import com.betteranime.app.ui.components.StripedScreen
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +79,7 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
     var saving by remember { mutableStateOf(false) }
     var uploading by remember { mutableStateOf(false) }
     var askDelete by remember { mutableStateOf(false) }
+    var showGallery by remember { mutableStateOf(false) }
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
 
     // Atualiza nome/VIP/foto ao abrir a tela.
@@ -107,20 +109,16 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                 Box(Modifier.size(width = 112.dp, height = 112.dp)) {
                     Box(
                         Modifier.align(Alignment.BottomCenter).size(94.dp).background(Color(0xFF1C1B22))
-                            .clickable(enabled = !uploading) {
-                                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            },
+                            .clickable(enabled = !uploading) { showGallery = true },
                         contentAlignment = Alignment.Center
                     ) {
-                        Avatar(AppState.avatarUrl)
+                        Avatar(AppState.profileAvatar)
                         if (uploading) CircularProgressIndicator(Modifier.size(28.dp), color = Color.White, strokeWidth = 2.5.dp)
                     }
                     // Ícone "editar": quadrado com lápis, como no print.
                     Box(
                         Modifier.align(Alignment.TopEnd).size(24.dp).border(1.6.dp, Color(0xFF8E8E95), RoundedCornerShape(3.dp))
-                            .clickable(enabled = !uploading) {
-                                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            },
+                            .clickable(enabled = !uploading) { showGallery = true },
                         contentAlignment = Alignment.Center
                     ) { Icon(Icons.Outlined.Edit, "Trocar foto", tint = Color(0xFF9A9AA0), modifier = Modifier.size(17.dp).offset(x = 3.dp, y = (-3).dp)) }
                 }
@@ -190,6 +188,19 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
         }
     }
 
+    // Fotos de perfil: só as liberadas no painel (por colunas).
+    if (showGallery) androidx.compose.ui.window.Dialog(onDismissRequest = { showGallery = false },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        AvatarPickerScreen(AppState.profileAvatar, onPick = { url ->
+            showGallery = false; uploading = true
+            scope.launch {
+                val p = AppState.currentProfile
+                val error = AppState.editProfile(p?.id ?: Cloud.userId.orEmpty(), p?.name ?: AppState.displayName, url)
+                uploading = false
+                toast(error ?: "Foto atualizada")
+            }
+        }, onBack = { showGallery = false })
+    }
     if (askDelete) {
         var pass by remember { mutableStateOf("") }
         var deleting by remember { mutableStateOf(false) }

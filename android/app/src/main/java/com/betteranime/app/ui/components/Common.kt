@@ -1,6 +1,11 @@
 package com.betteranime.app.ui.components
 
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.foundation.Canvas
@@ -222,13 +227,60 @@ fun CompactCoverLabel(title: String, modifier: Modifier = Modifier, episode: Int
     }
 }
 
-/** Pôster adaptável com proporção fixa e legenda compacta de uma linha. */
+/**
+ * Card de obra (modelo enviado): capa em pé, título embaixo, linha "Dub | Leg" e menu ⋮.
+ * [subtitle] troca a linha de áudio (ex.: "Episódio 5"); [progress] desenha a barra de quanto já foi visto.
+ */
 @Composable
-fun CatalogPoster(ref: CatalogRef, onClick: () -> Unit, modifier: Modifier = Modifier, cardWidth: Dp = 103.dp, expand: Boolean = false, skeleton: Boolean = false) {
-    Box(modifier.then(if (expand) Modifier.fillMaxWidth() else Modifier.width(cardWidth))
-        .aspectRatio(103f / 160f).clickable(onClick = onClick)) {
-        CatalogCover(ref, Modifier.matchParentSize())
-        CompactCoverLabel(ref.title, Modifier.align(Alignment.BottomEnd).padding(start = 3.dp, end = 2.dp, bottom = 3.dp))
+fun CatalogPoster(
+    ref: CatalogRef, onClick: () -> Unit, modifier: Modifier = Modifier, cardWidth: Dp = 103.dp,
+    expand: Boolean = false, skeleton: Boolean = false, subtitle: String? = null, progress: Float? = null,
+    progressDone: Boolean = false, extraActions: List<Pair<String, () -> Unit>> = emptyList(),
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val audio by androidx.compose.runtime.produceState(com.betteranime.app.data.AudioLabels.peek(ref.path), ref.path) {
+        if (value == null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            com.betteranime.app.data.AudioLabels.resolve(context.applicationContext, ref)
+        }
+    }
+    var menu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val wide = if (expand) Modifier.fillMaxWidth() else Modifier.width(cardWidth)
+    Column(modifier.then(wide)) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(4.dp)).clickable(onClick = onClick)
+        ) {
+            CatalogCover(ref, Modifier.matchParentSize())
+            if (progress != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x99000000))) {
+                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxSize().background(if (progressDone) BAColors.Green else BAColors.AccentLight))
+            }
+        }
+        Text(
+            ref.title, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, lineHeight = 17.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 7.dp).clickable(onClick = onClick)
+        )
+        Row(Modifier.fillMaxWidth().height(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(subtitle ?: audio.orEmpty(), color = Color(0xFFA3A3AE), fontSize = 12.sp, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Box {
+                Box(Modifier.size(width = 26.dp, height = 24.dp).clip(RoundedCornerShape(12.dp)).clickable { menu = true },
+                    contentAlignment = Alignment.CenterEnd) {
+                    Icon(androidx.compose.material.icons.Icons.Filled.MoreVert, "Mais opções de ${ref.title}",
+                        tint = Color(0xFFD8D8E0), modifier = Modifier.size(20.dp))
+                }
+                androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false },
+                    containerColor = Color(0xFF22222C)) {
+                    @Composable fun item(label: String, action: () -> Unit) = androidx.compose.material3.DropdownMenuItem(
+                        text = { Text(label, color = Color.White, fontSize = 14.sp) }, onClick = { menu = false; action() })
+                    item("Ver detalhes", onClick)
+                    val fav = com.betteranime.app.data.AppState.isFavorite(ref)
+                    item(if (fav) "Remover dos favoritos" else "Adicionar aos favoritos") { com.betteranime.app.data.AppState.toggleFavorite(ref) }
+                    val done = com.betteranime.app.data.AppState.isCompleted(ref)
+                    item(if (done) "Desmarcar completo" else "Marcar como completo") { com.betteranime.app.data.AppState.toggleCompleted(ref) }
+                    extraActions.forEach { (label, action) -> item(label, action) }
+                }
+            }
+        }
     }
 }
 

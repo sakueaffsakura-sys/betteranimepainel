@@ -43,6 +43,7 @@ internal object CustomCatalog {
                 genres = (0 until minOf(genres?.length() ?: 0, 12)).mapNotNull { genres?.optString(it)?.trim()?.takeIf { g -> g.isNotBlank() } },
             )
         }
+        list.forEach { AudioLabels.remember(it.ref.path, it.audio) }
         cache = now to list
         list
     }

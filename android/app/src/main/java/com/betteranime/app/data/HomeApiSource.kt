@@ -42,6 +42,7 @@ object HomeApiSource {
             val route = path(item) ?: return@mapNotNull null
             val image = PosterUrls.preferred(item)
             if (!HeroSource.imageAllowed(image)) return@mapNotNull null
+            item.optString("audio").takeIf { it in setOf("Dublado", "Legendado", "Dublado & Legendado") }?.let { AudioLabels.remember(route, it) }
             JSONObject().put("title", name).put("path", route).put("image", image)
         }
         val releases = rows("new-episodes").mapNotNull { item ->

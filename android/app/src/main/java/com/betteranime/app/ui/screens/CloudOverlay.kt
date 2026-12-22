@@ -116,7 +116,7 @@ fun CloudGate(content: @Composable () -> Unit) {
         val notifPermission = androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
         LaunchedEffect(Cloud.userId) {
-            Ads.appOpened(); AppState.syncLibrary()
+            Ads.appOpened(); AppState.syncLibrary(); AppState.refreshProfiles()
             com.betteranime.app.data.NotifyWorker.schedule(context)
             // Android 13+: pede uma vez a permissão de notificação.
             val p = context.getSharedPreferences("cloud_notices", android.content.Context.MODE_PRIVATE)

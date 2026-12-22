@@ -65,14 +65,19 @@ object AppState {
     suspend fun syncLibrary(): Boolean {
         if (!signedIn) return false
         val p = prefs ?: return false
-        val server = runCatching { Cloud.loadLibrary() }.getOrElse { return false }
+        val server = runCatching { Cloud.loadLibrary(profileId) }.getOrElse { return false }
         val localChanged = p.getLong("lib_changed", 0L)
-        if (server == null) return pushLibraryNow()
+        val owner = p.getString("lib_owner", "")
+        if (server == null) {
+            // Perfil novo: começa com a lista vazia (não herda a do perfil anterior).
+            if (owner != libraryOwner) { importLibrary(JSONObject()); lastLibrary = exportLibrary().toString(); persist() }
+            return pushLibraryNow()
+        }
         val (data, serverAt) = server
-        if (serverAt >= localChanged || p.getString("lib_owner", "") != Cloud.userId) {
+        if (serverAt >= localChanged || owner != libraryOwner) {
             importLibrary(data)
             lastLibrary = exportLibrary().toString()
-            p.edit().putLong("lib_changed", serverAt).putString("lib_owner", Cloud.userId).apply()
+            p.edit().putLong("lib_changed", serverAt).putString("lib_owner", libraryOwner).apply()
             persist()
             return true
         }
@@ -82,15 +87,17 @@ object AppState {
     private suspend fun pushLibraryNow(): Boolean {
         val p = prefs ?: return false
         val data = exportLibrary()
-        return runCatching { Cloud.saveLibrary(data) }.onSuccess { at ->
-            p.edit().putLong("lib_changed", at).putString("lib_owner", Cloud.userId).apply()
+        val owner = libraryOwner
+        val target = profileId
+        return runCatching { Cloud.saveLibrary(data, target) }.onSuccess { at ->
+            p.edit().putLong("lib_changed", at).putString("lib_owner", owner).apply()
         }.isSuccess
     }
 
     /** Mudou algo na biblioteca: envia 15 s depois da última mudança (o progresso do player muda a cada 5 s). */
     private fun libraryChanged() {
         val p = prefs ?: return
-        p.edit().putLong("lib_changed", System.currentTimeMillis()).putString("lib_owner", Cloud.userId).apply()
+        p.edit().putLong("lib_changed", System.currentTimeMillis()).putString("lib_owner", libraryOwner).apply()
         if (!signedIn) return
         pushJob?.cancel()
         pushJob = syncScope.launch { kotlinx.coroutines.delay(15_000); pushLibraryNow() }
@@ -102,6 +109,89 @@ object AppState {
         val job = pushJob ?: return
         if (!job.isActive || !signedIn) return
         job.cancel(); pushJob = syncScope.launch { pushLibraryNow() }
+    }
+
+    // ---------- Perfis (cada um com favoritos, completos, histórico e episódios marcados) ----------
+    /** Perfil em uso. null = perfil principal (o da conta). */
+    var profileId by mutableStateOf<String?>(null); private set
+    val profiles = mutableStateListOf<Cloud.ViewerProfile>()
+    /** Mostra a tela "Quem vai assistir?" (ao abrir o app com 2+ perfis, ou pelo menu). */
+    var choosingProfile by mutableStateOf(false)
+    private var profilesChecked = false
+    /** Dono da biblioteca guardada no aparelho: a conta (perfil principal) ou conta:perfil. */
+    private val libraryOwner get() = profileId?.takeIf { it != Cloud.userId }?.let { "${Cloud.userId}:$it" } ?: Cloud.userId.orEmpty()
+    val currentProfile get() = profiles.firstOrNull { it.id == (profileId ?: Cloud.userId) }
+    val profileName get() = currentProfile?.name?.ifBlank { null } ?: displayName
+    val profileAvatar get() = currentProfile?.avatarUrl ?: avatarUrl
+
+    private fun saveProfilesCache() {
+        prefs?.edit()?.putString("profiles", JSONArray(profiles.map { JSONObject().put("id", it.id).put("name", it.name).put("avatar", it.avatarUrl) }).toString())
+            ?.putString("profile_id", profileId)?.apply()
+    }
+    private fun loadProfilesCache(p: SharedPreferences) {
+        runCatching {
+            val a = JSONArray(p.getString("profiles", "[]"))
+            profiles.clear()
+            for (i in 0 until a.length()) a.getJSONObject(i).let { profiles.add(Cloud.ViewerProfile(it.getString("id"), it.optString("name"), it.optString("avatar"))) }
+        }
+        profileId = p.getString("profile_id", null)
+    }
+
+    /** Busca os perfis da conta. Com 2 ou mais, pergunta quem vai assistir (uma vez por abertura). */
+    suspend fun refreshProfiles(askOnStart: Boolean = true): Boolean {
+        if (!signedIn) return false
+        val list = runCatching { Cloud.viewerProfiles() }.getOrElse { return false }
+        profiles.clear(); profiles.addAll(list)
+        if (profileId != null && list.none { it.id == profileId }) { profileId = null; syncLibrary() }
+        saveProfilesCache()
+        if (askOnStart && !profilesChecked && list.size > 1) choosingProfile = true
+        profilesChecked = true
+        return true
+    }
+
+    /** Troca de perfil: envia a lista do perfil atual e carrega a do novo. Retorna erro ou null. */
+    suspend fun switchProfile(id: String): String? {
+        val target = id.takeIf { it != Cloud.userId }
+        if (target == profileId) { choosingProfile = false; return null }
+        persistNow()
+        pushJob?.cancel()
+        if (!pushLibraryNow()) return "Sem conexão. Tente de novo para trocar de perfil."
+        profileId = target
+        saveProfilesCache()
+        importLibrary(JSONObject()); lastLibrary = exportLibrary().toString(); persist()
+        prefs?.edit()?.putLong("lib_changed", 0L)?.putString("lib_owner", "")?.apply()
+        syncLibrary()
+        choosingProfile = false
+        return null
+    }
+
+    suspend fun createProfile(name: String, avatar: String): String? {
+        val n = name.trim()
+        if (n.isEmpty()) return "Dê um nome ao perfil."
+        if (profiles.size >= 5) return "Cada conta pode ter até 5 perfis."
+        return runCatching { profiles.add(Cloud.createViewerProfile(n.take(30), avatar)); saveProfilesCache() }
+            .exceptionOrNull()?.let { if (it is java.io.IOException) "Sem conexão com o servidor." else it.message ?: "Erro ao criar o perfil." }
+    }
+
+    suspend fun editProfile(id: String, name: String, avatar: String): String? {
+        val n = name.trim()
+        if (n.isEmpty()) return "Dê um nome ao perfil."
+        return runCatching {
+            Cloud.updateViewerProfile(id, n.take(30), avatar)
+            val i = profiles.indexOfFirst { it.id == id }
+            if (i >= 0) profiles[i] = profiles[i].copy(name = n.take(30), avatarUrl = avatar)
+            if (id == Cloud.userId) { avatarUrl = avatar; prefs?.edit()?.putString("avatar", avatar)?.apply() }
+            saveProfilesCache()
+        }.exceptionOrNull()?.let { if (it is java.io.IOException) "Sem conexão com o servidor." else it.message ?: "Erro ao salvar o perfil." }
+    }
+
+    suspend fun deleteProfile(id: String): String? {
+        if (id == Cloud.userId) return "O perfil principal não pode ser apagado."
+        return runCatching {
+            if (profileId == id) switchProfile(Cloud.userId.orEmpty())?.let { error(it) }
+            Cloud.deleteViewerProfile(id)
+            profiles.removeAll { it.id == id }; saveProfilesCache()
+        }.exceptionOrNull()?.let { if (it is java.io.IOException) "Sem conexão com o servidor." else it.message ?: "Erro ao apagar o perfil." }
     }
 
     private var appContext: Context? = null
@@ -157,6 +247,9 @@ object AppState {
         helpMore = p.getBoolean("help_more", false)
         displayName = p.getString("name", "Visitante") ?: "Visitante"
         slideAutoPlay = p.getBoolean("slides", true)
+        loadProfilesCache(p)
+        // Abrindo o app com vários perfis já conhecidos: pergunta quem vai assistir antes da Home.
+        if (signedIn && profiles.size > 1) choosingProfile = true
         if (firstRun) { p.edit().putBoolean("migrated", true).apply(); persist() }
         else lastLibrary = exportLibrary().toString()
     }
@@ -197,14 +290,14 @@ object AppState {
         if (name.length !in 3..30) return "O nome de usuário deve ter de 3 a 30 caracteres."
         if (!email.contains('@')) return "Informe um email válido."
         if (password.length < 6) return "A senha deve ter pelo menos 6 caracteres."
-        return runCatching { Cloud.signUp(name, email, password); applyProfile(Cloud.profile()); signedIn = true; persist(); syncLibrary() }
+        return runCatching { Cloud.signUp(name, email, password); applyProfile(Cloud.profile()); signedIn = true; profileId = null; persist(); syncLibrary(); refreshProfiles() }
             .exceptionOrNull()?.let { it.message ?: "Sem conexão." }
     }
 
     /** Entra com email e senha da conta do painel. Retorna a mensagem de erro, ou null. */
     suspend fun signIn(email: String, password: String): String? {
         if (email.isBlank() || password.isEmpty()) return "Informe o email e a senha."
-        return runCatching { Cloud.signIn(email, password); applyProfile(Cloud.profile()); signedIn = true; persist(); syncLibrary() }
+        return runCatching { Cloud.signIn(email, password); applyProfile(Cloud.profile()); signedIn = true; profileId = null; persist(); syncLibrary(); refreshProfiles() }
             .exceptionOrNull()?.let { if (it is java.io.IOException) "Sem conexão com o servidor." else it.message ?: "Erro ao entrar." }
     }
 
@@ -254,7 +347,8 @@ object AppState {
         // A biblioteca fica na conta: sai do aparelho junto com o login (a próxima conta não herda).
         favorites.clear(); completed.clear(); history.clear(); watched.keys.toList().forEach { watched[it] = emptySet() }
         lastLibrary = ""
-        prefs?.edit()?.remove("lib_changed")?.remove("lib_owner")?.apply()
+        prefs?.edit()?.remove("lib_changed")?.remove("lib_owner")?.remove("profiles")?.remove("profile_id")?.apply()
+        profiles.clear(); profileId = null; choosingProfile = false; profilesChecked = false
         appContext?.let { NotifyWorker.cancel(it) }
         Ads.reset(); signedIn = false; vipUntil = null; email = ""; avatarUrl = ""; Cloud.clear(); persist() }
     fun updateSlideAutoPlay(value: Boolean) { slideAutoPlay = value; persist() }

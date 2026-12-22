@@ -54,13 +54,14 @@ object Cloud {
     }
     fun clear() { access = null; refresh = null; userId = null; prefs.edit().clear().apply() }
 
-    private fun http(method: String, path: String, body: String? = null, auth: Boolean = true): String {
+    private fun http(method: String, path: String, body: String? = null, auth: Boolean = true, prefer: String? = null): String {
         val c = URL(URL_BASE + path).openConnection() as HttpURLConnection
         c.requestMethod = method; c.connectTimeout = 12_000; c.readTimeout = 15_000
         c.setRequestProperty("apikey", KEY)
         c.setRequestProperty("Authorization", "Bearer " + (if (auth) access ?: KEY else KEY))
         c.setRequestProperty("Content-Type", "application/json")
-        if (method == "POST" && path.startsWith("/rest/")) c.setRequestProperty("Prefer", "return=minimal")
+        if (prefer != null) c.setRequestProperty("Prefer", prefer)
+        else if (method == "POST" && path.startsWith("/rest/")) c.setRequestProperty("Prefer", "return=minimal")
         if (body != null) { c.doOutput = true; c.outputStream.use { it.write(body.toByteArray()) } }
         val code = c.responseCode
         // Lê e fecha o stream sem disconnect(): a conexão TLS é reaproveitada na próxima chamada.
@@ -245,21 +246,27 @@ object Cloud {
         return url
     }
 
-    /** Biblioteca da conta: (dados, momento da última gravação em ms) ou null se ainda não existe. */
-    suspend fun loadLibrary(): Pair<JSONObject, Long>? = withContext(Dispatchers.IO) {
+    /** Biblioteca do perfil: (dados, momento da última gravação em ms) ou null se ainda não existe.
+     *  O perfil principal (id igual ao da conta) fica em user_library; os outros em profile_library. */
+    suspend fun loadLibrary(profileId: String? = null): Pair<JSONObject, Long>? = withContext(Dispatchers.IO) {
         ensureToken()
-        val arr = JSONArray(http("GET", "/rest/v1/user_library?select=data,updated_at&user_id=eq.$userId"))
+        val extra = profileId != null && profileId != userId && uuid.matches(profileId)
+        val arr = JSONArray(http("GET", if (extra) "/rest/v1/profile_library?select=data,updated_at&profile_id=eq.$profileId"
+            else "/rest/v1/user_library?select=data,updated_at&user_id=eq.$userId"))
         if (arr.length() == 0) return@withContext null
         val o = arr.getJSONObject(0)
         o.getJSONObject("data") to (parseTime(o.getString("updated_at")) ?: 0L)
     }
 
     /** Grava a biblioteca inteira (upsert). Retorna o momento gravado em ms. */
-    suspend fun saveLibrary(data: JSONObject): Long = withContext(Dispatchers.IO) {
+    suspend fun saveLibrary(data: JSONObject, profileId: String? = null): Long = withContext(Dispatchers.IO) {
         ensureToken()
         val now = System.currentTimeMillis()
+        val extra = profileId != null && profileId != userId && uuid.matches(profileId)
         val row = JSONObject().put("user_id", userId).put("data", data).put("updated_at", java.time.Instant.ofEpochMilli(now).toString())
-        val c = URL("$URL_BASE/rest/v1/user_library?on_conflict=user_id").openConnection() as HttpURLConnection
+        if (extra) row.put("profile_id", profileId)
+        val target = if (extra) "profile_library?on_conflict=profile_id" else "user_library?on_conflict=user_id"
+        val c = URL("$URL_BASE/rest/v1/$target").openConnection() as HttpURLConnection
         c.requestMethod = "POST"; c.connectTimeout = 12_000; c.readTimeout = 15_000; c.doOutput = true
         c.setRequestProperty("apikey", KEY); c.setRequestProperty("Authorization", "Bearer $access")
         c.setRequestProperty("Content-Type", "application/json")
@@ -269,6 +276,48 @@ object Cloud {
         runCatching { (if (code in 200..299) c.inputStream else c.errorStream)?.close() }
         if (code !in 200..299) throw CloudError("Falha ao salvar a biblioteca (HTTP $code).", code)
         now
+    }
+
+    // ---------- Perfis da conta (cada um com a sua biblioteca) ----------
+    private val uuid = Regex("[0-9a-fA-F-]{36}")
+    data class ViewerProfile(val id: String, val name: String, val avatarUrl: String) {
+        val isMain get() = id == userId
+    }
+    private fun viewer(o: JSONObject) = ViewerProfile(o.optString("id"), o.optString("name").take(30), o.optString("avatar_url"))
+
+    suspend fun viewerProfiles(): List<ViewerProfile> = withContext(Dispatchers.IO) {
+        ensureToken()
+        val arr = JSONArray(http("GET", "/rest/v1/viewer_profiles?select=id,name,avatar_url&user_id=eq.$userId&order=position.asc,created_at.asc"))
+        (0 until arr.length()).map { viewer(arr.getJSONObject(it)) }.filter { uuid.matches(it.id) }
+    }
+    suspend fun createViewerProfile(name: String, avatarUrl: String): ViewerProfile = withContext(Dispatchers.IO) {
+        ensureToken()
+        val body = JSONObject().put("user_id", userId).put("name", name).put("avatar_url", avatarUrl)
+        viewer(JSONArray(http("POST", "/rest/v1/viewer_profiles?select=id,name,avatar_url", body.toString(), prefer = "return=representation")).getJSONObject(0))
+    }
+    suspend fun updateViewerProfile(id: String, name: String, avatarUrl: String) = withContext(Dispatchers.IO) {
+        require(uuid.matches(id)); ensureToken()
+        http("PATCH", "/rest/v1/viewer_profiles?id=eq.$id", JSONObject().put("name", name).put("avatar_url", avatarUrl).toString())
+        // A foto do perfil principal também é a da conta (comentários).
+        if (id == userId) runCatching { http("PATCH", "/rest/v1/profiles?id=eq.$userId", JSONObject().put("avatar_url", avatarUrl).toString()) }
+        Unit
+    }
+    suspend fun deleteViewerProfile(id: String) = withContext(Dispatchers.IO) {
+        require(uuid.matches(id) && id != userId); ensureToken()
+        http("DELETE", "/rest/v1/viewer_profiles?id=eq.$id"); Unit
+    }
+
+    /** Fotos de perfil que o painel liberou, separadas em colunas. */
+    data class AvatarGroup(val name: String, val urls: List<String>)
+    suspend fun avatarGallery(): List<AvatarGroup> = withContext(Dispatchers.IO) {
+        val arr = JSONArray(http("GET", "/rest/v1/avatar_groups?select=name,position,id,avatar_images(url,position,id)&order=position.asc,id.asc", auth = false))
+        (0 until arr.length()).map { arr.getJSONObject(it) }.mapNotNull { g ->
+            val imgs = g.optJSONArray("avatar_images") ?: JSONArray()
+            val urls = (0 until imgs.length()).map { imgs.getJSONObject(it) }
+                .sortedWith(compareBy({ it.optInt("position") }, { it.optLong("id") }))
+                .map { it.optString("url") }.filter { it.startsWith("https://") }
+            if (urls.isEmpty()) null else AvatarGroup(g.optString("name").take(40), urls)
+        }
     }
 
     // ---------- Abertura marcada no painel (por anime) ----------

@@ -283,20 +283,12 @@ fun HomeScreen(
                 ) {
                     if (onlinePopular.isNotEmpty()) {
                         items(onlinePopular, key = { it.path }) { a ->
-                            Box(
-                                Modifier.width(posterWidth).aspectRatio(103f / 160f)
-                                    .clickable { onOpenRemote(CatalogRef(a.title, a.path, imageUrl = a.imageUrl)) }
-                            ) {
-                                CatalogCover(CatalogRef(a.title, a.path, imageUrl = a.imageUrl), Modifier.matchParentSize())
-                                CompactCoverLabel(
-                                    a.title,
-                                    Modifier.align(Alignment.BottomEnd).padding(start = 3.dp, end = 2.dp, bottom = 3.dp)
-                                )
-                            }
+                            val ref = CatalogRef(a.title, a.path, imageUrl = a.imageUrl)
+                            CatalogPoster(ref, onClick = { onOpenRemote(ref) }, cardWidth = posterWidth, skeleton = true)
                         }
                     } else if (catalogLoading) {
                         items(3) {
-                            ArtworkSkeleton(Modifier.width(posterWidth).aspectRatio(103f / 160f))
+                            ArtworkSkeleton(Modifier.width(posterWidth).aspectRatio(2f / 3f))
                         }
                     }
                 }
@@ -341,14 +333,11 @@ private fun ReleaseEpisodeArt(release: OnlineRelease, ref: CatalogRef?, modifier
 
 @Composable
 private fun ContinueCard(entry: WatchEntry, cardWidth: Dp, onClick: () -> Unit, onRemove: () -> Unit) {
-    Box(Modifier.width(cardWidth).aspectRatio(103f / 160f).clickable(onClick = onClick)) {
-        CatalogCover(entry.ref, Modifier.matchParentSize())
-        CompactCoverLabel(entry.ref.title, Modifier.align(Alignment.BottomEnd).padding(3.dp), entry.episode.number)
-        val progress = (entry.positionMs.toFloat() / entry.durationMs.coerceAtLeast(1)).coerceIn(0f, 1f)
-        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress).height(3.dp).background(if (AppState.isWatched(entry.ref, entry.episode.number, entry.episode.season)) BAColors.Green else BAColors.RedBar))
-        Box(Modifier.align(Alignment.TopEnd).padding(2.dp).size(19.dp).background(BAColors.Red).clickable(onClick = onRemove),
-            contentAlignment = Alignment.Center) { Text("X", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
-    }
+    val progress = (entry.positionMs.toFloat() / entry.durationMs.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val label = (if (entry.episode.season > 1) "T${entry.episode.season} • " else "") + "Episódio ${entry.episode.number}"
+    CatalogPoster(entry.ref, onClick = onClick, cardWidth = cardWidth, subtitle = label, progress = progress,
+        progressDone = AppState.isWatched(entry.ref, entry.episode.number, entry.episode.season),
+        extraActions = listOf("Tirar de Continue assistindo" to onRemove))
 }
 
 @Composable

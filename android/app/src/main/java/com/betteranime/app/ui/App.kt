@@ -59,6 +59,11 @@ private fun BetterAnimeContent(nav: AppNavigator) {
         AuthFlow()
         return
     }
+    // Vários perfis na conta: pergunta quem vai assistir (cada perfil tem a sua lista).
+    if (AppState.choosingProfile) {
+        com.betteranime.app.ui.screens.ProfilesFlow()
+        return
+    }
     val route = nav.current
     val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     // Guarda rolagem/estado só das telas ainda na pilha; telas fechadas liberam a memória.

@@ -66,6 +66,7 @@ internal object SearchApiSource {
             val year = item.optString("published_at").take(4).takeIf { it.matches(Regex("[0-9]{4}")) }.orEmpty()
             val ref = CatalogRef(title, path, imageUrl = image)
             if (applyFilter && !ContentFilter.allows(ref)) return@mapNotNull null
+            AudioLabels.remember(path, audio)
             SearchHit(ref, audio, year)
         }.distinctBy { it.ref.path }
         val last = meta.optInt("last_page", page)

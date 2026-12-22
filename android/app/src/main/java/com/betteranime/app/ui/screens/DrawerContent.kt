@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.SwitchAccount
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.Star
@@ -103,16 +104,16 @@ fun DrawerContent(current: Route, onNavigate: (Route) -> Unit, onLogout: () -> U
                     Column(Modifier.fillMaxWidth()) {
                         // ---------- Perfil ----------
                         Row(
-                            Modifier.fillMaxWidth().clickable { onNavigate(Route.Account) }
+                            Modifier.fillMaxWidth().clickable { AppState.choosingProfile = true }
                                 .padding(start = 16.dp, top = 20.dp, end = 14.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(Modifier.size(56.dp).clip(CircleShape).background(Color(0xFF1E1D28)), contentAlignment = Alignment.Center) {
-                                Avatar(AppState.avatarUrl)
+                                Avatar(AppState.profileAvatar)
                             }
                             Spacer(Modifier.width(16.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(AppState.displayName, color = NameColor, fontSize = 19.sp, fontWeight = FontWeight.Bold,
+                                Text(AppState.profileName, color = NameColor, fontSize = 19.sp, fontWeight = FontWeight.Bold,
                                     lineHeight = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Spacer(Modifier.height(4.dp))
                                 Text("@" + AppState.email.substringBefore('@').ifBlank { AppState.displayName },
@@ -183,6 +184,7 @@ fun DrawerContent(current: Route, onNavigate: (Route) -> Unit, onLogout: () -> U
                                 thumbContent = null
                             )
                         }
+                        DrawerItem(Icons.Outlined.SwitchAccount, "Trocar perfil", false) { AppState.choosingProfile = true }
                         DrawerItem(Icons.Outlined.Person, "Conta", current == Route.Account) { onNavigate(Route.Account) }
                         DrawerItem(Icons.Outlined.Settings, "Definições", current == Route.Settings) { onNavigate(Route.Settings) }
                         DrawerItem(Icons.AutoMirrored.Outlined.Login, "Deslogar", false) { onLogout() }
