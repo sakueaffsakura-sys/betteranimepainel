@@ -125,7 +125,8 @@ object AppState {
     val profileAvatar get() = currentProfile?.avatarUrl ?: avatarUrl
     /** Quem ainda não criou o perfil: pede nome, foto e (se quiser) senha ao entrar. */
     val needsProfileSetup get() = signedIn && profiles.firstOrNull { it.isMain }?.setupDone == false
-    private fun shouldAsk() = profiles.size > 1 || profiles.any { it.hasPin }
+    /** Toda vez que o app abre (ou depois de entrar na conta), mostra "Quem vai assistir?". */
+    private fun shouldAsk() = true
 
     private fun saveProfilesCache() {
         prefs?.edit()?.putString("profiles", JSONArray(profiles.map { JSONObject().put("id", it.id).put("name", it.name).put("avatar", it.avatarUrl).put("setup", it.setupDone).put("pin", it.hasPin) }).toString())
@@ -280,6 +281,7 @@ object AppState {
         loadProfilesCache(p)
         // Abrindo o app com vários perfis já conhecidos: pergunta quem vai assistir antes da Home.
         if (signedIn && shouldAsk()) choosingProfile = true
+        profilesChecked = choosingProfile
         if (firstRun) { p.edit().putBoolean("migrated", true).apply(); persist() }
         else lastLibrary = exportLibrary().toString()
     }

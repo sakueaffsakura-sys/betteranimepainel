@@ -97,7 +97,7 @@ fun ProfilesFlow() {
 @Composable
 fun ProfileSetupScreen() {
     val main = AppState.profiles.firstOrNull { it.isMain } ?: return
-    ProfileEditScreen(main, null, setup = true, onDone = {})
+    ProfileEditScreen(main, null, setup = true, onDone = { AppState.choosingProfile = false })
 }
 
 @Composable
