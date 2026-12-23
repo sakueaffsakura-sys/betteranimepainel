@@ -689,6 +689,16 @@ th.sort::after{color:var(--acc)}
     <p class="note">O secret fica guardado só no servidor e assina o envio de cada foto; ele nunca vai para o app. Em Cloudinary → <i>View API Keys</i>.</p>
     <div><button class="btn" id="kSave">Salvar chaves do Cloudinary</button> <button class="btn r" id="kSecretDel">Remover secret</button></div>
   </div>
+  <div class="card"><h3>Voz das salas — TURN da Cloudflare</h3>
+    <p class="note" style="margin-top:0">Sem isto, a voz das salas só liga quando a rede deixa a ligação direta; entre 4G e Wi-Fi ela costuma falhar. O TURN retransmite a voz e é grátis até 1.000 GB por mês.
+      Como pegar: entre em <b>dash.cloudflare.com</b> → <i>Realtime</i> (ou <i>Calls</i>) → <i>TURN Server</i> → <i>Create</i>. Copie o <b>Turn Token ID</b> e o <b>API Token</b> e cole aqui.</p>
+    <label>Turn Token ID <span id="tKeySt" class="tag free">verificando…</span></label>
+    <input id="tKeyId" type="password" placeholder="Cole aqui para gravar ou trocar (deixe vazio para manter)" autocomplete="off">
+    <label>API Token <span id="tTokSt" class="tag free">verificando…</span></label>
+    <input id="tToken" type="password" placeholder="Cole aqui para gravar ou trocar (deixe vazio para manter)" autocomplete="new-password">
+    <p class="note">Os dois ficam guardados só no servidor; o site recebe credenciais que valem 6 horas. Depois de salvar, a voz passa a usar o TURN em até 1 hora.</p>
+    <div><button class="btn" id="tSave">Salvar chaves do TURN</button> <button class="btn g" id="tTest">Testar</button> <button class="btn r" id="tDel">Remover</button> <span id="tTestSt" class="note"></span></div>
+  </div>
   <div class="card"><h3>Unity Ads</h3>
     <p class="note" style="margin-top:0">Game ID e placements ficam na aba <a href="#" onclick="document.querySelector('nav button[data-t=ads]').click();return false">Unity Ads</a>. Atual: <b id="kUnity">—</b></p>
   </div>
@@ -2279,7 +2289,36 @@ async function loadSecrets(){
   if (error) { st.textContent = "erro"; st.className = "tag exp"; return; }
   st.textContent = row?.configured ? "configurado ✓ " + new Date(row.updated_at).toLocaleDateString("pt-BR") : "não configurado";
   st.className = "tag " + (row?.configured ? "t-ok" : "exp");
+  for (const [name, el] of [["turn_key_id","tKeySt"],["turn_api_token","tTokSt"]]) {
+    const r = (data||[]).find(x => x.name === name);
+    $(el).textContent = r?.configured ? "configurado ✓ " + new Date(r.updated_at).toLocaleDateString("pt-BR") : "não configurado";
+    $(el).className = "tag " + (r?.configured ? "t-ok" : "exp");
+  }
 }
+$("tSave").onclick = async () => {
+  const id = $("tKeyId").value.trim(), tok = $("tToken").value.trim();
+  if (!id && !tok) return toast("Cole o Turn Token ID e o API Token");
+  if (id && !/^[A-Za-z0-9_-]{8,}$/.test(id)) return toast("Turn Token ID inválido");
+  for (const [name, v] of [["turn_key_id", id], ["turn_api_token", tok]]) {
+    if (!v) continue;
+    const { error } = await sb.rpc("set_secret", { p_name: name, p_value: v });
+    if (error) return toast(error.message, "err");
+  }
+  $("tKeyId").value = ""; $("tToken").value = ""; toast("Chaves do TURN salvas", "ok"); loadSecrets();
+};
+$("tDel").onclick = async () => {
+  if (!confirm("Remover as chaves do TURN? A voz das salas volta a depender só da ligação direta.")) return;
+  for (const name of ["turn_key_id","turn_api_token"]) await sb.rpc("set_secret", { p_name: name, p_value: "" });
+  toast("Chaves do TURN removidas"); loadSecrets();
+};
+$("tTest").onclick = async () => {
+  const st = $("tTestSt"); st.textContent = "Testando…";
+  try {
+    const { data, error } = await sb.functions.invoke("turn-credentials", { method: "POST", body: {} });
+    if (error) throw error;
+    st.textContent = data?.turn ? `TURN funcionando ✓ (${(data.iceServers||[]).length} servidor(es))` : `Sem TURN${data?.error ? " — " + data.error : " — chaves não configuradas"}${data?.error ? "" : ""}. Se acabou de salvar, espere até 1 hora.`;
+  } catch (e) { st.textContent = "Erro: " + (e.message || e); }
+};
 $("kSave").onclick = async () => {
   const cloud = $("kCloud").value.trim(), key = $("kApiKey").value.trim(), secret = $("kSecret").value.trim();
   if (!/^[a-z0-9_-]+$/i.test(cloud)) return toast("Cloud name inválido");
