@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.ThumbDown
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Flag
@@ -187,6 +188,8 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
         }
     }
     var reporting by remember { mutableStateOf(false) }
+    // "Assistir junto": cria a sala com este episódio a partir do ponto atual.
+    var together by remember { mutableStateOf(false) }
     // Reporte aberto pela caixa de erro: motivo e diagnóstico já preenchidos.
     var reportPrefill by remember { mutableStateOf<Pair<String, String>?>(null) }
 
@@ -234,6 +237,7 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
                 startAt = carryPosition, rating = rating, onRate = ::rate, onReport = { reporting = true },
                 onReportError = { diag -> reportPrefill = "nao_carrega" to diag; reporting = true },
                 onFullscreen = { toggleFullscreen() },
+                onTogether = { together = true },
                 onNearEnd = next?.let { ep -> {
                     prefetchScope.launch {
                         runCatching { CatalogPlayback.inspect(context.applicationContext, ref, ep.number, ep.season, ep.episodeId) }
@@ -264,6 +268,8 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF55555C)))
             Spacer(Modifier.height(20.dp))
             RatingRow(rating, ::rate, onReport = { reporting = true })
+            Spacer(Modifier.height(12.dp))
+            WatchTogetherRow { together = true }
             Spacer(Modifier.height(14.dp))
             if (com.betteranime.app.data.Downloads.ENABLED && remember(playbackRef.path, com.betteranime.app.data.Downloads.animeEnabled, com.betteranime.app.data.Downloads.filmsEnabled) {
                 com.betteranime.app.data.Downloads.allowedFor(context, playbackRef) }) DownloadRow(playbackRef, current, selectedLanguage)
@@ -298,6 +304,9 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
                 }
             }
         }
+    }
+    if (together) {
+        WatchTogetherDialog(playbackRef, current, selectedLanguage, onDismiss = { together = false })
     }
     if (reporting) {
         ReportDialog(
@@ -361,7 +370,7 @@ private fun EpisodeVideo(
     episodes: List<CatalogEpisode> = emptyList(), onPickEpisode: (CatalogEpisode) -> Unit = {},
     onLanguage: (String, Long) -> Unit = { _, _ -> }, startAt: Long? = null,
     rating: Int? = null, onRate: (Int) -> Unit = {}, onReport: () -> Unit = {},
-    onReportError: (String) -> Unit = {}
+    onReportError: (String) -> Unit = {}, onTogether: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val activity = context.findActivity()
@@ -576,6 +585,7 @@ private fun EpisodeVideo(
                 val watchIntro = asset.intro != null || manualIntro != null
                 if (controls || seeking || watchIntro || kotlin.math.abs(pos - position) > 5_000) position = pos
                 if (dur != duration) duration = dur
+                PlayerSession.lastPos = pos; PlayerSession.lastDur = dur
                 player.videoFormat?.height?.takeIf { it > 0 && it != actualHeight }?.let { actualHeight = it }
                 // Perto do fim, prepara o próximo episódio (dados + conexão) para ele abrir mais rápido.
                 if (!nextPrefetched && dur > 0 && pos > dur * 85 / 100) {
@@ -699,7 +709,8 @@ private fun EpisodeVideo(
                 brightness = brightness,
                 onBrightness = { PlayerSession.brightness = it; applyBrightness(activity, it); touch++ },
                 speed = PlayerSession.speed,
-                onPanel = { panel = it; touch++ }
+                onPanel = { panel = it; touch++ },
+                onTogether = { player?.pause(); onTogether() }
             )
         }
         // Painéis por cima do vídeo: velocidade, episódios, idioma.
@@ -871,6 +882,9 @@ internal object PlayerSession {
     var speed by mutableFloatStateOf(1f)
     var brightness by mutableFloatStateOf(-1f)
     var locked = false
+    /** Onde o vídeo está (ms) e a duração: a sala "Assistir junto" começa desse ponto. */
+    @Volatile var lastPos = 0L
+    @Volatile var lastDur = 0L
 }
 
 private val PlayerBlue = Color(0xFF2F6BFF)
@@ -897,7 +911,8 @@ private fun PlayerControls(
     onTogglePlay: () -> Unit, onSeekChange: (Long) -> Unit, onSeekFinished: () -> Unit,
     onZoom: () -> Unit, onFullscreen: () -> Unit,
     rating: Int?, onRate: (Int) -> Unit, onReport: () -> Unit, onLock: () -> Unit,
-    brightness: Float, onBrightness: (Float) -> Unit, speed: Float, onPanel: (PlayerPanel) -> Unit
+    brightness: Float, onBrightness: (Float) -> Unit, speed: Float, onPanel: (PlayerPanel) -> Unit,
+    onTogether: () -> Unit
 ) {
     val k = if (landscape) 1.35f else 1f
     val white = Color.White
@@ -1000,6 +1015,7 @@ private fun PlayerControls(
                 PlayerAction(Icons.Outlined.VideoLibrary, "Episódios", null, landscape) { onPanel(PlayerPanel.Episodes) }
                 PlayerAction(Icons.Outlined.Subtitles, "Idioma e legendas", null, landscape) { onPanel(PlayerPanel.Language) }
                 PlayerAction(Icons.Outlined.AspectRatio, "Ajustar tela", null, landscape, enabled = hasMedia) { onZoom() }
+                PlayerAction(Icons.Outlined.Groups, "Assistir junto", null, landscape) { onTogether() }
                 PlayerAction(Icons.Filled.SkipNext, "Próx. ep.", null, landscape, enabled = onNext != null) { onNext?.invoke() }
             }
         }

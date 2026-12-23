@@ -33,6 +33,7 @@ import com.betteranime.app.ui.screens.SettingsScreen
 import com.betteranime.app.ui.screens.DownloadsScreen
 import com.betteranime.app.ui.theme.BAColors
 import kotlinx.coroutines.launch
+import androidx.lifecycle.repeatOnLifecycle
 
 @Composable
 fun BetterAnimeApp() {
@@ -82,6 +83,14 @@ private fun BetterAnimeContent(nav: AppNavigator) {
     // O player ocupa uma raiz independente. O menu e a tela anterior saem da
     // composição durante a reprodução, sem offsets do drawer ao girar.
     val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+    SiteNav.open = { path -> nav.push(Route.Site(path)) }
+    SiteNav.replace = { path -> nav.replaceTop(Route.Site(path)) }
+    // "Online" para os amigos enquanto o app está aberto (na página do site, o próprio site avisa).
+    OnlineHeartbeat(paused = route is Route.Site)
+    if (route is Route.Site) {
+        key(route) { com.betteranime.app.ui.screens.SiteScreen(route.path, onClose = { nav.back(route) }) }
+        return
+    }
     if (route is Route.CatalogPlayer) {
         BackHandler(enabled = nav.canGoBack) { nav.back(route) }
         // A cada N episódios assistidos, o anúncio aparece antes do próximo episódio começar.
@@ -147,7 +156,7 @@ private fun BetterAnimeContent(nav: AppNavigator) {
                 Route.Settings -> SettingsScreen(openMenu, openSearch, onDownloads = { nav.push(Route.Downloads) })
                 Route.Downloads -> DownloadsScreen(openMenu, openSearch) { ref, episode, language -> nav.push(Route.CatalogPlayer(ref, episode, language)) }
                 is Route.OnlineDetail -> OnlineDetailScreen(route.hero, onPlayer = { ep, language -> nav.push(Route.CatalogPlayer(route.hero, ep, language)) })
-                is Route.CatalogPlayer -> Unit // Tratado na raiz exclusiva acima.
+                is Route.CatalogPlayer, is Route.Site -> Unit // Tratados na raiz exclusiva acima.
             } } }
             // Tema natalino: neve por cima das telas (não no player), sem bloquear toques.
             com.betteranime.app.ui.components.SnowOverlay(Modifier.matchParentSize())
@@ -158,4 +167,19 @@ private fun BetterAnimeContent(nav: AppNavigator) {
     }
     // Pedido de avaliação para quem ainda não avaliou (5 dias depois de instalar; só na tela inicial).
     com.betteranime.app.ui.components.RateRequest(active = route == Route.Home && !drawerState.isOpen)
+}
+
+/** Avisa o banco a cada 45 s que a conta está online (só com o app na tela). */
+@Composable
+private fun OnlineHeartbeat(paused: Boolean) {
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(AppState.signedIn, paused) {
+        if (!AppState.signedIn || paused) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                com.betteranime.app.data.Cloud.touchPresence()
+                delay(45_000)
+            }
+        }
+    }
 }

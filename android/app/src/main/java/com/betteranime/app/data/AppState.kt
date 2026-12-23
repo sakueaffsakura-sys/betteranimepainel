@@ -322,6 +322,8 @@ object AppState {
         if (name.length !in 3..30) return "O nome de usuário deve ter de 3 a 30 caracteres."
         if (!email.contains('@')) return "Informe um email válido."
         if (password.length < 6) return "A senha deve ter pelo menos 6 caracteres."
+        // Cada nome de conta é único: avisa antes de criar (o servidor confere de novo).
+        Cloud.nameAvailable(name).takeIf { it.isNotBlank() }?.let { return it }
         return runCatching { Cloud.signUp(name, email, password); applyProfile(Cloud.profile()); signedIn = true; profileId = null; persist(); syncLibrary(); refreshProfiles() }
             .exceptionOrNull()?.let { it.message ?: "Sem conexão." }
     }
@@ -352,6 +354,7 @@ object AppState {
             if (new != confirm) return "As novas senhas não coincidem."
             if (new == current) return "A nova senha deve ser diferente da atual."
         }
+        if (n != displayName) Cloud.nameAvailable(n).takeIf { it.isNotBlank() }?.let { return it }
         return runCatching {
             if (n != displayName) { Cloud.updateName(n); displayName = n; persist() }
             if (changingPassword) Cloud.changePassword(email, current, new)

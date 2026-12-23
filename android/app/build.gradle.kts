@@ -14,7 +14,7 @@ android {
         applicationId = "com.betteranime.ofc.com"
         minSdk = 26
         targetSdk = 37
-        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 62
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 71
         versionName = "${versionCode}.0"
     }
 
@@ -85,6 +85,8 @@ dependencies {
 
     implementation("com.unity3d.ads:unity-ads:4.22.0")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
+    // Páginas do site dentro do app (salas e amigos): script e mensagens só para o próprio site.
+    implementation("androidx.webkit:webkit:1.18.0")
     // Atualizações dentro do app pelo Google Play (obrigatória = imediata, opcional = flexível).
     implementation("com.google.android.play:app-update-ktx:2.1.0")
     implementation("com.google.android.play:review:2.0.2")

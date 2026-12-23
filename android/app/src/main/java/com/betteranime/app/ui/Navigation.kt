@@ -20,6 +20,15 @@ sealed interface Route {
     data object Downloads : Route
     data class OnlineDetail(val hero: CatalogRef) : Route
     data class CatalogPlayer(val ref: CatalogRef, val episode: CatalogEpisode, val language: String) : Route
+    /** Página do site aberta dentro do app (salas para assistir junto, amigos, perfil público). */
+    data class Site(val path: String) : Route
+}
+
+/** Abre páginas do site dentro do app de qualquer tela (comentários, player). */
+object SiteNav {
+    var open: (String) -> Unit = {}
+    /** Troca a tela atual (ex.: o player vira a sala recém-criada). */
+    var replace: (String) -> Unit = {}
 }
 
 /**
@@ -53,6 +62,12 @@ class AppNavigator {
             if (existing >= 0) while (stack.lastIndex > existing) stack.removeAt(stack.lastIndex)
             else stack.add(route)
         }
+    }
+
+    /** Troca a tela atual por outra (sem empilhar). */
+    fun replaceTop(route: Route) {
+        lastChange = SystemClock.uptimeMillis()
+        if (stack.size <= 1) stack.add(route) else stack[stack.lastIndex] = route
     }
 
     /** Itens do menu lateral: reinicia a pilha. */

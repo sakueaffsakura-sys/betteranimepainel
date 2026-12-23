@@ -4,6 +4,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Chat de voz das salas para assistir junto (só quando a pessoa toca em "Falar"). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- Versão do Google Play: sem serviço em primeiro plano (downloads desligados).
          Remove também o que as bibliotecas (WorkManager) acrescentariam sozinhas. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />

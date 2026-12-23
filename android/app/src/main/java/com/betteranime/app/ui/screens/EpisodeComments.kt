@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -107,14 +108,21 @@ fun LazyListScope.commentItems(state: CommentsState, onSend: () -> Unit, onDelet
         }
     }
     items(state.comments, key = { "c" + it.id }) { c ->
+        // Tocar na foto ou no nome abre o perfil público (seguir, amigos, selo).
+        val openProfile = { if (c.userId.isNotBlank()) com.betteranime.app.ui.SiteNav.open("/u/${c.userId}") }
         Row(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
-            Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFF1C1B22)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFF1C1B22)).clickable { openProfile() }, contentAlignment = Alignment.Center) {
                 Avatar(c.avatar)
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(c.author, color = Color(0xFFB9BDC8), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(c.author, color = Color(0xFFB9BDC8), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { openProfile() })
+                    if (c.verified) {
+                        Spacer(Modifier.width(4.dp))
+                        VerifiedBadge(14.dp)
+                    }
                     Spacer(Modifier.width(8.dp))
                     Text(timeAgo(c.createdAt), color = BAColors.TextDim, fontSize = 11.sp)
                 }
@@ -139,4 +147,10 @@ private fun timeAgo(ms: Long): String {
         s < 30 * 86_400 -> "${s / 86_400} d"
         else -> java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("pt", "BR")).format(java.util.Date(ms))
     }
+}
+
+/** Selo azul de conta verificada (o mesmo do site). */
+@Composable
+internal fun VerifiedBadge(size: androidx.compose.ui.unit.Dp) {
+    Icon(androidx.compose.material.icons.Icons.Filled.Verified, "Conta verificada", tint = Color(0xFF3B8CFF), modifier = Modifier.size(size))
 }

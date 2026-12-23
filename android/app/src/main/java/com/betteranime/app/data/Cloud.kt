@@ -437,16 +437,19 @@ object Cloud {
     }
 
     // ---------- Comentários dos episódios (do próprio app) ----------
-    data class Comment(val id: Long, val userId: String, val author: String, val avatar: String, val body: String, val createdAt: Long)
+    data class Comment(val id: Long, val userId: String, val author: String, val avatar: String, val body: String, val createdAt: Long,
+                       /** Selo azul de conta verificada (marcado pelo admin no painel). */
+                       val verified: Boolean = false)
 
     suspend fun loadComments(episodeKey: String, limit: Int = 50): List<Comment> = withContext(Dispatchers.IO) {
         ensureToken()
         val key = java.net.URLEncoder.encode(episodeKey, "UTF-8")
-        val arr = JSONArray(http("GET", "/rest/v1/episode_comments?select=id,user_id,author_name,author_avatar,body,created_at" +
+        val arr = JSONArray(http("GET", "/rest/v1/episode_comments?select=id,user_id,author_name,author_avatar,author_verified,body,created_at" +
             "&episode_key=eq.$key&order=created_at.desc&limit=$limit"))
         (0 until arr.length()).map { arr.getJSONObject(it) }.map {
             Comment(it.getLong("id"), it.optString("user_id"), it.optString("author_name").ifBlank { "Usuário" },
-                it.optString("author_avatar"), it.optString("body"), parseTime(it.optString("created_at")) ?: 0L)
+                it.optString("author_avatar"), it.optString("body"), parseTime(it.optString("created_at")) ?: 0L,
+                it.optBoolean("author_verified", false))
         }
     }
 
@@ -508,4 +511,48 @@ object Cloud {
     }
 
     private fun parseTime(s: String): Long? = runCatching { java.time.OffsetDateTime.parse(s.replace(" ", "T")).toInstant().toEpochMilli() }.getOrNull()
+
+    // ---------- Contas, amigos e salas (as telas ficam no site, dentro do app) ----------
+    /** Token atual da conta (renova se preciso) para as páginas do site abertas dentro do app. */
+    suspend fun freshToken(): String? = withContext(Dispatchers.IO) {
+        runCatching { ensureToken(); access }.getOrNull()
+    }
+    val currentToken: String? get() = access
+
+    /** O nome está livre? "" quando pode usar; senão, o motivo (o nome de cada conta é único). */
+    suspend fun nameAvailable(name: String): String = withContext(Dispatchers.IO) {
+        runCatching {
+            if (hasSession) ensureToken()
+            val text = http("POST", "/rest/v1/rpc/name_available", JSONObject().put("p_name", name).toString(), auth = hasSession, prefer = "")
+            JSONObject("{\"v\":" + text.trim().ifBlank { "\"\"" } + "}").optString("v")
+        }.getOrDefault("")
+    }
+
+    /** Selo de verificado da própria conta. */
+    suspend fun myVerified(): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureToken()
+            JSONArray(http("GET", "/rest/v1/profiles?select=verified&id=eq.$userId")).optJSONObject(0)?.optBoolean("verified") ?: false
+        }.getOrDefault(false)
+    }
+
+    /** "Estou online" para os amigos (a cada 45 s com o app aberto). */
+    suspend fun touchPresence() = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureToken()
+            http("POST", "/rest/v1/rpc/touch_presence", JSONObject().put("p_room", JSONObject.NULL).toString(), prefer = "")
+        }
+        Unit
+    }
+
+    /** Cria uma sala para assistir junto e devolve o id. */
+    suspend fun createRoom(animeId: String, animeTitle: String, poster: String, episodeId: String, episodeLabel: String,
+                           movie: Boolean, language: String, positionSec: Long, public: Boolean): String = withContext(Dispatchers.IO) {
+        ensureToken()
+        val body = JSONObject().put("anime_id", animeId).put("anime_title", animeTitle.take(200)).put("poster", poster)
+            .put("backdrop", "").put("episode_id", episodeId).put("episode_label", episodeLabel.take(80)).put("movie", movie)
+            .put("language", language).put("position", positionSec.coerceAtLeast(0)).put("is_public", public).put("title", "")
+        val arr = JSONArray(http("POST", "/rest/v1/watch_rooms?select=id", body.toString(), prefer = "return=representation"))
+        arr.getJSONObject(0).getString("id")
+    }
 }

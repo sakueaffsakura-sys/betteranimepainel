@@ -21,6 +21,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -51,6 +53,11 @@ import kotlinx.coroutines.launch
 private val ScreenTop = Color(0xFF0D1426)
 private val ScreenBottom = Color(0xFF07080D)
 private val Ring = Color.White
+private val BlueRing = Color(0xFF2A4CF0)
+private val BlueButton = Color(0xFF0D2FA7)
+private val BlueGlow = Color(0x400D2FA7)
+/** Cor do anel de cada perfil, na ordem em que aparecem (igual ao site). */
+private val RINGS = listOf(Color(0xFF35C6C1), Color(0xFFF08A4B), Color(0xFFE0607E), Color(0xFF9B7BF0), Color(0xFFF2C94C))
 
 /** Foto redonda do perfil (vazia: ícone de pessoa). */
 @Composable
@@ -102,12 +109,18 @@ fun ProfileSetupScreen() {
 
 @Composable
 private fun ProfileBackground(content: @Composable BoxScope.() -> Unit) {
-    Box(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(ScreenTop, ScreenBottom)))
-            .statusBarsPadding().navigationBarsPadding(),
-        content = content
-    )
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(ScreenTop, ScreenBottom)))) {
+        // Brilhos azuis nos cantos (como no site).
+        Box(Modifier.align(Alignment.TopStart).offset((-110).dp, (-110).dp).size(340.dp)
+            .background(Brush.radialGradient(listOf(BlueGlow, Color.Transparent))))
+        Box(Modifier.align(Alignment.BottomEnd).offset(110.dp, 110.dp).size(340.dp)
+            .background(Brush.radialGradient(listOf(BlueGlow, Color.Transparent))))
+        Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), content = content)
+    }
 }
+
+/** O que fazer depois da senha do perfil (quando ele tem senha). */
+private enum class AfterPin { Enter, Edit, Delete }
 
 @Composable
 private fun ProfilePickScreen(onEdit: (Cloud.ViewerProfile, String?) -> Unit, onAdd: () -> Unit, onClose: () -> Unit) {
@@ -115,7 +128,9 @@ private fun ProfilePickScreen(onEdit: (Cloud.ViewerProfile, String?) -> Unit, on
     val scope = rememberCoroutineScope()
     var managing by remember { mutableStateOf(false) }
     var switching by remember { mutableStateOf<String?>(null) }
-    var locked by remember { mutableStateOf<Cloud.ViewerProfile?>(null) }
+    var locked by remember { mutableStateOf<Pair<Cloud.ViewerProfile, AfterPin>?>(null) }
+    var deleting by remember { mutableStateOf<Cloud.ViewerProfile?>(null) }
+    var busyDelete by remember { mutableStateOf(false) }
     BackHandler { if (managing) managing = false else onClose() }
     val list = AppState.profiles.toList().ifEmpty {
         // Ainda sem resposta do servidor: mostra ao menos o perfil principal.
@@ -127,71 +142,105 @@ private fun ProfilePickScreen(onEdit: (Cloud.ViewerProfile, String?) -> Unit, on
         switching = null
         if (error != null) Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
     }
+    fun go(p: Cloud.ViewerProfile, next: AfterPin, pin: String?) {
+        when (next) {
+            AfterPin.Enter -> enter(p)
+            AfterPin.Edit -> onEdit(p.copy(hasPin = pin != null), pin)
+            AfterPin.Delete -> deleting = p
+        }
+    }
+    fun open(p: Cloud.ViewerProfile, next: AfterPin) { if (p.hasPin) locked = p to next else go(p, next, null) }
+
     ProfileBackground {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(36.dp))
-            Text(if (managing) "Gerenciar perfis" else "Quem vai assistir?", color = Color.White, fontSize = 27.sp,
+            Spacer(Modifier.height(44.dp))
+            Text(if (managing) "Gerenciar perfis" else "Quem vai assistir?", color = Color.White, fontSize = 28.sp,
                 fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(36.dp))
+            Spacer(Modifier.height(8.dp))
+            Text(if (managing) "Toque num perfil para editar o nome, a foto ou a senha." else "",
+                color = Color(0x99FFFFFF), fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.heightIn(min = 20.dp))
+            Spacer(Modifier.height(30.dp))
             val cells = list.map<Cloud.ViewerProfile, Cloud.ViewerProfile?> { it } + if (list.size < 5) listOf(null) else emptyList()
-            cells.chunked(2).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            cells.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     row.forEach { p ->
-                        Column(Modifier.width(150.dp).padding(bottom = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.width(112.dp).padding(horizontal = 4.dp).padding(bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             if (p == null) {
-                                Box(Modifier.size(124.dp).clip(CircleShape).background(Color(0xFF050507))
-                                    .border(3.dp, Ring, CircleShape).clickable(onClick = onAdd), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Filled.Add, "Adicionar perfil", tint = Color.White, modifier = Modifier.size(54.dp))
+                                Box(Modifier.size(96.dp).clip(CircleShape).background(Color(0x73000000))
+                                    .border(3.dp, BlueRing, CircleShape).clickable(onClick = onAdd), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Filled.Add, "Adicionar perfil", tint = Color.White, modifier = Modifier.size(48.dp))
                                 }
-                                Spacer(Modifier.height(10.dp))
-                                Text("Adicionar perfil", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.height(12.dp))
+                                Text("Adicionar novo", color = Color(0xD9FFFFFF), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
                             } else {
-                                val active = p.id == (AppState.profileId ?: Cloud.userId)
-                                Box(Modifier.size(124.dp).clickable(enabled = switching == null) {
-                                    when {
-                                        p.hasPin -> locked = p
-                                        managing -> onEdit(p, null)
-                                        else -> enter(p)
+                                val index = list.indexOf(p)
+                                val active = !managing && p.id == (AppState.profileId ?: Cloud.userId)
+                                Box(Modifier.size(96.dp)) {
+                                    Box(Modifier.size(96.dp).clip(CircleShape).clickable(enabled = switching == null) {
+                                        open(p, if (managing) AfterPin.Edit else AfterPin.Enter)
+                                    }) {
+                                        ProfileAvatar(p.avatarUrl, 96.dp, ring = if (active) BlueRing else RINGS[index.coerceAtLeast(0) % RINGS.size],
+                                            ringWidth = if (active) 3.5.dp else 2.5.dp)
                                     }
-                                }) {
-                                    ProfileAvatar(p.avatarUrl, 124.dp, ring = if (active && !managing) BAColors.AccentLight else Ring)
-                                    if (managing) Box(Modifier.matchParentSize().clip(CircleShape).background(Color(0x88000000)), contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Filled.Edit, "Editar ${p.name}", tint = Color.White, modifier = Modifier.size(38.dp))
+                                    val badge = Modifier.align(Alignment.BottomEnd).size(32.dp).clip(CircleShape)
+                                        .background(Color(0xE62B2C34)).border(1.dp, Color(0x40FFFFFF), CircleShape)
+                                    if (managing) Box(badge.clickable { open(p, if (p.isMain) AfterPin.Edit else AfterPin.Delete) }, contentAlignment = Alignment.Center) {
+                                        if (p.isMain) Icon(Icons.Filled.Edit, "Editar ${p.name}", tint = Color.White, modifier = Modifier.size(16.dp))
+                                        else Icon(Icons.Outlined.DeleteOutline, "Apagar ${p.name}", tint = Color.White, modifier = Modifier.size(18.dp))
+                                    } else if (p.hasPin) Box(badge, contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Filled.Lock, "Perfil com senha", tint = Color.White, modifier = Modifier.size(15.dp))
                                     }
-                                    if (p.hasPin) Box(Modifier.align(Alignment.BottomEnd).size(36.dp).clip(CircleShape).background(Color.White)
-                                        .border(2.dp, ScreenBottom, CircleShape), contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Filled.Lock, "Perfil com senha", tint = Color.Black, modifier = Modifier.size(19.dp))
-                                    }
-                                    if (switching == p.id) CircularProgressIndicator(Modifier.align(Alignment.Center).size(34.dp), color = Color.White)
+                                    if (switching == p.id) CircularProgressIndicator(Modifier.align(Alignment.Center).size(30.dp), color = Color.White)
                                 }
-                                Spacer(Modifier.height(10.dp))
-                                Text(p.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                                Spacer(Modifier.height(12.dp))
+                                Text(p.name, color = Color(0xD9FFFFFF), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
-                    if (row.size == 1) Spacer(Modifier.width(150.dp))
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(24.dp))
             Box(
-                Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(27.dp)).border(2.dp, Color.White, RoundedCornerShape(27.dp))
-                    .clickable { managing = !managing },
+                Modifier.widthIn(min = 200.dp).height(48.dp).clip(RoundedCornerShape(24.dp)).border(2.dp, Color(0xE6FFFFFF), RoundedCornerShape(24.dp))
+                    .clickable { managing = !managing }.padding(horizontal = 28.dp),
                 contentAlignment = Alignment.Center
-            ) { Text(if (managing) "Concluído" else "Gerenciar perfis", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
-            Spacer(Modifier.height(14.dp))
-            TextButton(onClick = { AppState.choosingProfile = false; AppState.logout() }) {
-                Text("Sair da conta", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            ) { Text(if (managing) "PRONTO" else "GERENCIAR PERFIS", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp) }
+            if (!managing) {
+                Spacer(Modifier.height(14.dp))
+                TextButton(onClick = { AppState.choosingProfile = false; AppState.logout() }) {
+                    Text("Sair da conta", color = Color(0xB3FFFFFF), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
             Spacer(Modifier.height(24.dp))
         }
     }
-    locked?.let { p ->
-        PinDialog(p, onDismiss = { locked = null }, onUnlocked = { pin ->
-            locked = null
-            if (managing) onEdit(p.copy(hasPin = pin != null), pin) else enter(p)
-        })
+    locked?.let { (p, next) ->
+        PinDialog(p, onDismiss = { locked = null }, onUnlocked = { pin -> locked = null; go(p, next, pin) })
+    }
+    deleting?.let { p ->
+        AlertDialog(
+            onDismissRequest = { if (!busyDelete) deleting = null },
+            containerColor = Color(0xFF1B1B25),
+            title = { Text("Apagar o perfil ${p.name}?", color = Color.White) },
+            text = { Text("Os favoritos, completos e o histórico deste perfil serão apagados. Os outros perfis não mudam.", color = BAColors.TextSecondary) },
+            confirmButton = {
+                TextButton(enabled = !busyDelete, onClick = {
+                    busyDelete = true
+                    scope.launch {
+                        val error = AppState.deleteProfile(p.id)
+                        busyDelete = false; deleting = null
+                        Toast.makeText(context, error ?: "Perfil apagado.", Toast.LENGTH_SHORT).show()
+                    }
+                }) {
+                    if (busyDelete) CircularProgressIndicator(Modifier.size(18.dp), color = Color(0xFFE5484D), strokeWidth = 2.dp)
+                    else Text("Apagar", color = Color(0xFFE5484D))
+                }
+            },
+            dismissButton = { TextButton(enabled = !busyDelete, onClick = { deleting = null }) { Text("Cancelar", color = BAColors.TextSecondary) } }
+        )
     }
 }
 
@@ -395,23 +444,48 @@ private fun ProfileEditScreen(profile: Cloud.ViewerProfile?, knownPin: String?, 
     )
 }
 
-/** "Escolha uma foto": as colunas e fotos cadastradas no painel. */
+/** "Seleção de avatar": a foto escolhida no topo com Cancelar e Salvar, e as colunas de fotos do painel em fileiras. */
 @Composable
 fun AvatarPickerScreen(selected: String, onPick: (String) -> Unit, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     var groups by remember { mutableStateOf<List<Cloud.AvatarGroup>?>(null) }
     var failed by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
+    var chosen by remember { mutableStateOf(selected) }
+    val changed = chosen.isNotBlank() && chosen != selected
     LaunchedEffect(attempt) {
         failed = false
         runCatching { Cloud.avatarGallery() }.onSuccess { groups = it }.onFailure { failed = true }
     }
-    Box(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding()) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF24252C)).statusBarsPadding().navigationBarsPadding()) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(start = 6.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar", tint = Color.White) }
-                Text("Escolha uma foto", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            // ---------- Topo: foto escolhida, título, Cancelar e Salvar ----------
+            Box(Modifier.fillMaxWidth().background(Color(0xFF2C2D35)).padding(start = 18.dp, end = 14.dp, top = 20.dp, bottom = 18.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ProfileAvatar(chosen, 84.dp, ring = Color.Transparent, ringWidth = 0.dp)
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f).padding(end = 40.dp)) {
+                        Text("Seleção de avatar", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("Escolha seu avatar! Você pode mudá-lo a qualquer momento.", color = Color(0x99FFFFFF), fontSize = 13.sp, lineHeight = 18.sp)
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).border(2.dp, BlueRing, RoundedCornerShape(20.dp))
+                                .clickable(onClick = onBack).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                                Text("Cancelar", color = Color(0xFF9DB2FF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Box(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(if (changed) BlueButton else Color(0x1AFFFFFF))
+                                .clickable(enabled = changed) { onPick(chosen) }.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
+                                Text("Salvar", color = if (changed) Color.White else Color(0x73FFFFFF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+                Box(Modifier.align(Alignment.TopEnd).size(38.dp).clip(CircleShape).border(2.dp, Color(0xCCFFFFFF), CircleShape)
+                    .clickable(onClick = onBack), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Close, "Fechar", tint = Color.White, modifier = Modifier.size(20.dp))
+                }
             }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1AFFFFFF)))
             val g = groups
             when {
                 g == null && !failed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = BAColors.AccentLight) }
@@ -422,18 +496,20 @@ fun AvatarPickerScreen(selected: String, onPick: (String) -> Unit, onBack: () ->
                 g.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                     Text("Ainda não há fotos de perfil disponíveis.", color = BAColors.TextDim, textAlign = TextAlign.Center)
                 }
-                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp)) {
                     items(g, key = { it.name }) { group ->
-                        Text(group.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 12.dp))
-                        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            items(group.urls, key = { it }) { url ->
-                                val chosen = url == selected
-                                Box(Modifier.size(84.dp).clickable { onPick(url) }) {
-                                    ProfileAvatar(url, 84.dp, ring = if (chosen) BAColors.AccentLight else Ring, ringWidth = if (chosen) 4.dp else 3.dp)
-                                    if (chosen) Box(Modifier.align(Alignment.BottomEnd).size(28.dp).clip(CircleShape).background(BAColors.AccentLight)
-                                        .border(2.dp, Color.Black, CircleShape), contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Filled.Check, "Selecionada", tint = Color.White, modifier = Modifier.size(17.dp))
+                        Text(group.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 10.dp))
+                        LazyRow(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            items(group.urls.withIndex().toList(), key = { (i, url) -> "$i:$url" }) { (_, url) ->
+                                val on = url == chosen
+                                Box(Modifier.size(82.dp)) {
+                                    Box(Modifier.size(82.dp).clip(CircleShape).clickable { chosen = url }) {
+                                        ProfileAvatar(url, 82.dp, ring = if (on) BlueRing else Color.Transparent, ringWidth = if (on) 3.dp else 0.dp)
+                                    }
+                                    if (on) Box(Modifier.align(Alignment.BottomEnd).size(28.dp).clip(CircleShape).background(BlueRing)
+                                        .border(2.dp, Color(0xFF24252C), CircleShape), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Filled.Check, "Selecionada", tint = Color.White, modifier = Modifier.size(16.dp))
                                     }
                                 }
                             }
