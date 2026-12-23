@@ -419,7 +419,7 @@ th.sort::after{color:var(--acc)}
     <button class="btn" id="nBtn">Criar usuário</button></div>
   <div class="card"><div class="ch"><h2 style="margin:0">Usuários <span class="count" id="uCount"></span></h2><button class="btn g s" id="uCsv">Exportar CSV</button></div>
     <div class="toolbar"><input id="q" placeholder="Buscar por nome, email ou id">
-      <div class="seg" id="uSeg"><button data-f="all" class="on">Todos</button><button data-f="vip">VIP</button><button data-f="exp">Vencidos</button><button data-f="free">Grátis</button><button data-f="adm">Admins</button><button data-f="rated" title="Tocaram em Avaliar agora ou Já avaliei no app">Avaliaram</button><button data-f="norate">Não avaliaram</button></div></div>
+      <div class="seg" id="uSeg"><button data-f="all" class="on">Todos</button><button data-f="vip">VIP</button><button data-f="exp">Vencidos</button><button data-f="free">Grátis</button><button data-f="adm">Admins</button><button data-f="ver" title="Contas com o selo azul de verificado">Verificados</button><button data-f="rated" title="Tocaram em Avaliar agora ou Já avaliei no app">Avaliaram</button><button data-f="norate">Não avaliaram</button></div></div>
     <div class="tbl"><table><thead><tr><th class="sort" data-s="name">Nome</th><th class="sort" data-s="email">Email</th><th>ID</th><th class="sort" data-s="validity">Validade</th><th class="sort" data-s="created_at">Criado</th><th></th></tr></thead><tbody id="uBody"></tbody></table></div>
     <div class="pager" id="uPager"></div></div>
 </section>
@@ -714,6 +714,8 @@ th.sort::after{color:var(--acc)}
   <label>Nova senha (deixe vazio para manter)</label><input id="dPass" type="text">
   <label>Validade VIP</label><input id="dVal" type="date">
   <div class="chk"><input type="checkbox" id="dAdm"><label for="dAdm" style="margin:0">Administrador</label></div>
+  <div class="chk"><input type="checkbox" id="dVer"><label for="dVer" style="margin:0">Conta verificada (selo azul no site: salas, comentários e perfil)</label></div>
+  <p class="note" style="margin:4px 0 10px">O nome é único: se outra conta já usa esse nome, o site não deixa salvar.</p>
   <div><button class="btn" id="dSave">Salvar</button> <button class="btn g" id="d30">+30 dias VIP</button> <button class="btn g" id="dClose">Cancelar</button></div>
 </dialog>
 <dialog id="mDlg"><h2 style="margin-top:0">Player do episódio</h2>
@@ -1001,7 +1003,7 @@ function filteredUsers(){
   const q = $("q").value.toLowerCase().trim(), now = Date.now();
   const st = u => !u.validity ? "free" : new Date(u.validity) > now ? "vip" : "exp";
   return users.filter(u => (!q || (u.name+" "+u.email+" "+u.id).toLowerCase().includes(q))
-      && (uFilter === "all" || (uFilter === "adm" ? u.is_admin : uFilter === "rated" ? !!u.rated_app_at : uFilter === "norate" ? !u.rated_app_at : st(u) === uFilter)))
+      && (uFilter === "all" || (uFilter === "adm" ? u.is_admin : uFilter === "ver" ? !!u.verified : uFilter === "rated" ? !!u.rated_app_at : uFilter === "norate" ? !u.rated_app_at : st(u) === uFilter)))
     .sort((a,b) => { const x = a[uSort.k] ?? "", y = b[uSort.k] ?? ""; return (x > y ? 1 : x < y ? -1 : 0) * uSort.dir; });
 }
 function renderUsers(){
@@ -1015,15 +1017,22 @@ function renderUsers(){
     const left = v ? Math.ceil((v - now) / 864e5) : 0;
     const tag = !v ? '<span class="tag free">Grátis</span>' : v > now ? `<span class="tag vip" title="${left} dia(s) restantes">VIP até ${fmt(v)}</span>` : `<span class="tag exp">Venceu ${fmt(v)}</span>`;
     const av = u.avatar_url ? `<img src="${esc(u.avatar_url)}" loading="lazy" alt="" class="av">` : `<span class="av">${esc((u.name||"?")[0].toUpperCase())}</span>`;
-    return `<tr><td style="white-space:nowrap">${av}${esc(u.name)} ${u.is_admin?'<span class="tag adm">admin</span>':''}${u.rated_app_at?`<span class="tag t-ok" title="Respondeu que avaliou em ${fmt(u.rated_app_at)}">★ avaliou</span>`:''}</td><td>${esc(u.email)}</td>
+    return `<tr><td style="white-space:nowrap">${av}${esc(u.name)}${u.verified?' <span class="vbadge" title="Conta verificada">'+VERIFIED_SVG+'</span>':''} ${u.is_admin?'<span class="tag adm">admin</span>':''}${u.rated_app_at?`<span class="tag t-ok" title="Respondeu que avaliou em ${fmt(u.rated_app_at)}">★ avaliou</span>`:''}</td><td>${esc(u.email)}</td>
       <td class="mono" title="${u.id}" style="cursor:copy" onclick="navigator.clipboard?.writeText('${u.id}');toast('ID copiado')">${u.id.slice(0,8)}…</td><td>${tag}</td>
       <td style="white-space:nowrap;color:var(--mut)">${u.created_at ? fmt(u.created_at) : "—"}</td>
-      <td style="white-space:nowrap;text-align:right"><button class="btn g s" title="Adicionar 30 dias de VIP" onclick="addVip('${u.id}',30)">+30d VIP</button><button class="btn g s" onclick="edit('${u.id}')">Editar</button><button class="btn r s" onclick="del('${u.id}')">Apagar</button></td></tr>`;
+      <td style="white-space:nowrap;text-align:right"><button class="btn g s" title="Adicionar 30 dias de VIP" onclick="addVip('${u.id}',30)">+30d VIP</button><button class="btn g s" title="${u.verified ? "Tirar o selo azul" : "Dar o selo azul de conta verificada"}" onclick="toggleVerified('${u.id}')">${u.verified ? "Tirar selo" : "Verificar"}</button><button class="btn g s" onclick="edit('${u.id}')">Editar</button><button class="btn r s" onclick="del('${u.id}')">Apagar</button></td></tr>`;
   }).join("") || '<tr><td colspan="6" class="empty">Nenhum usuário encontrado.</td></tr>';
   $("uPager").innerHTML = pages > 1 ? `<button class="btn g s" ${uPage? "":"disabled"} onclick="uPage--;renderUsers()">‹ Anterior</button><span>Página ${uPage+1} de ${pages}</span><button class="btn g s" ${uPage<pages-1? "":"disabled"} onclick="uPage++;renderUsers()">Próxima ›</button>` : "";
 }
 document.querySelectorAll("#uSeg button").forEach(b => b.onclick = () => { uFilter = b.dataset.f; uPage = 0; renderUsers(); });
 document.querySelectorAll("th.sort").forEach(th => th.onclick = () => { uSort = { k: th.dataset.s, dir: uSort.k === th.dataset.s ? -uSort.dir : 1 }; renderUsers(); });
+const VERIFIED_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" aria-label="Conta verificada" style="vertical-align:-2px"><path fill="#1d9bf0" d="M12 1.5l2.6 1.9 3.2-.1 1 3 2.6 1.9-1 3.1 1 3.1-2.6 1.9-1 3-3.2-.1L12 22.5l-2.6-1.9-3.2.1-1-3L2.6 15.8l1-3.1-1-3.1 2.6-1.9 1-3 3.2.1z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M7.5 12.3l3 3 6-6.3"/></svg>';
+window.toggleVerified = async id => {
+  const u = users.find(x => x.id === id); if (!u) return;
+  const { error } = await sb.from("profiles").update({ verified: !u.verified }).eq("id", id);
+  if (error) return toast(error.message, "err");
+  toast(u.verified ? `${u.name}: selo removido` : `${u.name}: conta verificada`, "ok"); loadUsers();
+};
 window.addVip = async (id, days) => {
   const u = users.find(x => x.id === id); if (!u) return;
   const base = u.validity && new Date(u.validity) > Date.now() ? new Date(u.validity) : new Date();
@@ -1033,7 +1042,7 @@ window.addVip = async (id, days) => {
   toast(`${u.name || u.email}: VIP até ${fmt(base)}`, "ok"); loadUsers(); loadNotifs();
 };
 $("uCsv").onclick = () => {
-  const rows = [["nome","email","id","vip_ate","admin","criado"]].concat(filteredUsers().map(u => [u.name, u.email, u.id, u.validity || "", u.is_admin ? "sim" : "", u.created_at || ""]));
+  const rows = [["nome","email","id","vip_ate","admin","verificado","criado"]].concat(filteredUsers().map(u => [u.name, u.email, u.id, u.validity || "", u.is_admin ? "sim" : "", u.verified ? "sim" : "", u.created_at || ""]));
   const csv = "\ufeff" + rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(";")).join("\n");
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([csv], { type:"text/csv" })), download: `usuarios-${new Date().toISOString().slice(0,10)}.csv` });
   a.click(); URL.revokeObjectURL(a.href);
@@ -1044,7 +1053,7 @@ $("nBtn").onclick = async () => {
     toast("Usuário criado"); ["nName","nEmail","nPass","nVal"].forEach(i=>$(i).value=""); loadUsers(); loadNotifs(); } catch(e){ toast(e.message) }
 };
 window.edit = id => { editing = users.find(u => u.id===id); $("dT").textContent = "Editar " + editing.name;
-  $("dName").value = editing.name; $("dEmail").value = editing.email; $("dPass").value = ""; $("dVal").value = toDate(editing.validity); $("dAdm").checked = editing.is_admin; $("dlg").showModal(); };
+  $("dName").value = editing.name; $("dEmail").value = editing.email; $("dPass").value = ""; $("dVal").value = toDate(editing.validity); $("dAdm").checked = editing.is_admin; $("dVer").checked = !!editing.verified; $("dlg").showModal(); };
 $("dClose").onclick = () => $("dlg").close();
 $("d30").onclick = () => { const base = editing.validity && new Date(editing.validity) > Date.now() ? new Date(editing.validity) : new Date(); base.setDate(base.getDate()+30); $("dVal").value = toDate(base); };
 $("dSave").onclick = async () => {
@@ -1052,7 +1061,7 @@ $("dSave").onclick = async () => {
     const u = editing, email = $("dEmail").value.trim();
     if (email !== u.email) await fn({ action:"email", id:u.id, email });
     if ($("dPass").value) await fn({ action:"password", id:u.id, password:$("dPass").value });
-    const { error } = await sb.from("profiles").update({ name:$("dName").value.trim(), validity:endOfDay($("dVal").value), is_admin: u.id===me.id ? true : $("dAdm").checked }).eq("id", u.id);
+    const { error } = await sb.from("profiles").update({ name:$("dName").value.trim(), validity:endOfDay($("dVal").value), is_admin: u.id===me.id ? true : $("dAdm").checked, verified: $("dVer").checked }).eq("id", u.id);
     if (error) throw error; $("dlg").close(); toast("Salvo"); loadUsers(); loadNotifs();
   } catch(e){ toast(e.message) }
 };
