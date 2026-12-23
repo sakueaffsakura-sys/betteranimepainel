@@ -6,8 +6,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 
-/** Somente título e rota de metadados. Não baixa imagens na tela de calendário. */
-data class ScheduleEntry(val title: String, val path: String, val imageUrl: String = "")
+/** Um anime do calendário: título, rota, capa, horário aproximado ("10:15") e se é estreia de temporada. */
+data class ScheduleEntry(
+    val title: String, val path: String, val imageUrl: String = "",
+    val time: String = "", val newSeason: Boolean = false,
+)
 
 object ScheduleSource {
     private const val PAGE = "/animes/lancamentos"
@@ -29,6 +32,9 @@ object ScheduleSource {
       })()
     """.trimIndent()
 
+    private val timePattern = Regex("^([01][0-9]|2[0-3]):[0-5][0-9]$")
+    private fun timeOk(t: String) = timePattern.matches(t)
+
     private var cache: Map<Int, List<ScheduleEntry>> = emptyMap()
     private var cachedAt = 0L
 
@@ -45,8 +51,13 @@ object ScheduleSource {
                 val path = item.optString("path")
                 if (title.isBlank() || (approvedPaths != null && approvedPaths[title] != path) ||
                     !HeroSource.validDetailPath(path) || !ContentFilter.allowsPath(path) || !ContentFilter.allowsTitle(title)) null
-                else ScheduleEntry(title, path, item.optString("poster").takeIf { HeroSource.imageAllowed(it) }.orEmpty())
+                else ScheduleEntry(
+                    title, path, item.optString("poster").takeIf { HeroSource.imageAllowed(it) }.orEmpty(),
+                    time = item.optString("time").takeIf { timeOk(it) }.orEmpty(), newSeason = item.optBoolean("new", false),
+                )
             }.distinctBy { it.path }
+                // Em ordem de horário; quem não tem horário vai para o fim.
+                .sortedBy { it.time.ifBlank { "99:99" } }
             day to entries
         }.toMap()
     }.getOrDefault(emptyMap())
@@ -72,11 +83,16 @@ object ScheduleSource {
             if (parsed.values.none { it.isNotEmpty() }) return null
             val old = snapshot(context).values.flatten().associateBy { it.path }
             val merged = parsed.mapValues { (_, entries) -> entries.map { entry ->
-                if (entry.imageUrl.isNotBlank()) entry else entry.copy(imageUrl = old[entry.path]?.imageUrl.orEmpty())
+                val before = old[entry.path]
+                entry.copy(
+                    imageUrl = entry.imageUrl.ifBlank { before?.imageUrl.orEmpty() },
+                    time = entry.time.ifBlank { before?.time.orEmpty() },
+                )
             } }
             val normalized = JSONArray(merged.map { (day, entries) ->
                 org.json.JSONObject().put("day", day).put("entries", JSONArray(entries.map {
                     org.json.JSONObject().put("title", it.title).put("path", it.path).put("poster", it.imageUrl)
+                        .put("time", it.time).put("new", it.newSeason)
                 }))
             }).toString()
             prefs.edit().putString("json", normalized).remove("verified_endpoint").apply()

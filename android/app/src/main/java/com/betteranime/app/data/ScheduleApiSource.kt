@@ -16,10 +16,15 @@ internal object ScheduleApiSource {
             val title = anime.optJSONObject("titles")?.optString("BR").orEmpty().trim()
             val path = "/anime/" + anime.optString("id")
             if (approved[title] != path || !HeroSource.validDetailPath(path)) continue
-            val date = anime.optJSONObject("next_air")?.optString("date").orEmpty()
+            val next = anime.optJSONObject("next_air")
+            val date = next?.optString("date").orEmpty()
+            val time = next?.optString("time").orEmpty().take(5)
             val day = runCatching { LocalDate.parse(date).dayOfWeek.value % 7 }.getOrNull() ?: continue
             val poster = PosterUrls.preferred(anime)
-            if (seen.add(day to path)) days.getValue(day).put(JSONObject().put("title", title).put("path", path).put("poster", poster))
+            if (seen.add(day to path)) days.getValue(day).put(
+                JSONObject().put("title", title).put("path", path).put("poster", poster)
+                    .put("time", time).put("new", next?.optBoolean("is_new_season", false) ?: false)
+            )
         }
         if (seen.isEmpty()) return null
         JSONArray((0..6).map { day -> JSONObject().put("day", day).put("entries", days.getValue(day)) }).toString()
