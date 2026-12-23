@@ -542,6 +542,17 @@ object Cloud {
         }.getOrDefault(false)
     }
 
+    /** Números do perfil: quantas contas sigo, quantas me seguem e se tenho o selo de verificado. */
+    data class MyCard(val following: Int, val followers: Int, val verified: Boolean)
+    suspend fun myCard(): MyCard? = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureToken()
+            val o = JSONArray(http("POST", "/rest/v1/rpc/user_card", JSONObject().put("p_id", userId).toString(), prefer = "")).optJSONObject(0)
+                ?: return@runCatching null
+            MyCard(o.optInt("following"), o.optInt("followers"), o.optBoolean("verified"))
+        }.getOrNull()
+    }
+
     /** "Estou online" para os amigos (a cada 45 s com o app aberto). */
     suspend fun touchPresence() = withContext(Dispatchers.IO) {
         runCatching {

@@ -110,11 +110,11 @@ fun StripesBackground(modifier: Modifier = Modifier) {
 
 /** Barra superior: menu, logo "BETTER ANIME", busca. */
 @Composable
-fun BATopBar(onMenu: () -> Unit, onSearch: () -> Unit) {
+fun BATopBar(onMenu: () -> Unit, onSearch: () -> Unit, transparent: Boolean = false) {
     Box(
         Modifier
             .fillMaxWidth()
-            .background(BAColors.TopBar)
+            .background(if (transparent) androidx.compose.ui.graphics.Color.Transparent else BAColors.TopBar)
             .statusBarsPadding()
             .height(74.dp)
     ) {

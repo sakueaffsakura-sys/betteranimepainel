@@ -59,18 +59,18 @@ import com.betteranime.app.R
 import com.betteranime.app.data.AppState
 import com.betteranime.app.ui.Route
 
-// Menu lateral esquerdo (modelo enviado): fundo escuro, ícones roxos, item atual destacado em roxo.
-private val SheetBg = Color(0xFF121119)
-private val Purple = Color(0xFF8B5CF6)
-private val PurpleSoft = Color(0xFF9F7AEA)
-private val SelectedBg = Color(0xFF2C2452)
+// Menu lateral nas cores padrão do site (azul do Better Anime): fundo azul-escuro, ícones azuis, item atual em azul.
+private val SheetBg = Color(0xFF1B1C26)
+private val SiteBlue = Color(0xFF2A4CF0) // azul --ba-hover do site (ícones)
+private val SelectedIcon = Color.White   // ícone do item atual, sobre o azul
+private val SelectedBg = Color(0xFF0D2FA7) // azul --ba do site (item atual)
 private val ItemText = Color(0xFFE4E4EC)
 private val NameColor = Color.White
 private val HandleColor = Color(0xFF8C8C9C)
-private val ChipBorder = Color(0xFF3A3948)
+private val ChipBorder = Color(0xFF2E3550)
 private val ChipText = Color(0xFFDADAE2)
 private val CheckGreen = Color(0xFF22C55E)
-private val SplitLine = Color(0xFF2A2935)
+private val SplitLine = Color(0xFF2A2D3D)
 private val SocialGrey = Color(0xFF9A98AA)
 
 @Composable
@@ -95,7 +95,7 @@ fun DrawerContent(current: Route, onNavigate: (Route) -> Unit, onLogout: () -> U
                 Image(image, null, contentScale = ContentScale.Crop, alpha = 0.32f, modifier = Modifier.matchParentSize())
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(SheetBg.copy(alpha = 0.92f), SheetBg.copy(alpha = 0.55f), SheetBg.copy(alpha = 0.9f)))))
             } else {
-                Box(Modifier.matchParentSize().background(Brush.radialGradient(listOf(Color(0x332C2452), Color.Transparent), radius = 900f)))
+                Box(Modifier.matchParentSize().background(Brush.radialGradient(listOf(Color(0x400D2FA7), Color.Transparent), radius = 900f)))
             }
             BoxWithConstraints(Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding()) {
                 val viewport = maxHeight
@@ -110,7 +110,7 @@ fun DrawerContent(current: Route, onNavigate: (Route) -> Unit, onLogout: () -> U
                                 .padding(start = 16.dp, top = 20.dp, end = 14.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(Modifier.size(56.dp).clip(CircleShape).background(Color(0xFF1E1D28)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(56.dp).clip(CircleShape).background(Color(0xFF1E2030)).border(2.dp, Color(0xFF2A4CF0), CircleShape), contentAlignment = Alignment.Center) {
                                 Avatar(AppState.profileAvatar)
                             }
                             Spacer(Modifier.width(16.dp))
@@ -128,7 +128,7 @@ fun DrawerContent(current: Route, onNavigate: (Route) -> Unit, onLogout: () -> U
                             Modifier.fillMaxWidth().padding(start = 16.dp, top = 18.dp, end = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            CountChip(Icons.Filled.Star, Purple, "${AppState.favorites.size} Favoritos") { onNavigate(Route.Favorites) }
+                            CountChip(Icons.Filled.Star, SiteBlue, "${AppState.favorites.size} Favoritos") { onNavigate(Route.Favorites) }
                             Spacer(Modifier.width(8.dp))
                             CountChip(Icons.Outlined.CheckCircle, CheckGreen, "${AppState.completed.size} Completos") { onNavigate(Route.Completed) }
                         }
@@ -175,14 +175,14 @@ fun DrawerContent(current: Route, onNavigate: (Route) -> Unit, onLogout: () -> U
                                 .padding(start = 22.dp, end = 16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Filled.Handshake, null, tint = Purple, modifier = Modifier.size(24.dp))
+                            Icon(Icons.Filled.Handshake, null, tint = SiteBlue, modifier = Modifier.size(24.dp))
                             Spacer(Modifier.width(28.dp))
                             Text("Ajudar mais 😊", color = ItemText, fontSize = 16.sp, modifier = Modifier.weight(1f))
                             Switch(
                                 checked = AppState.helpMore, onCheckedChange = { AppState.updateHelpMore(it) },
                                 colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF5B3FD6),
-                                    uncheckedThumbColor = Color(0xFF8A8898), uncheckedTrackColor = Color(0xFF2E2D3A),
+                                    checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF0D2FA7),
+                                    uncheckedThumbColor = Color(0xFF8A8C9C), uncheckedTrackColor = Color(0xFF2B2E3D),
                                     checkedBorderColor = Color.Transparent, uncheckedBorderColor = Color.Transparent
                                 ),
                                 thumbContent = null
@@ -203,15 +203,15 @@ fun DrawerContent(current: Route, onNavigate: (Route) -> Unit, onLogout: () -> U
 @Composable
 private fun DrawerItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp).heightIn(min = 50.dp)
-            .clip(RoundedCornerShape(16.dp))
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp).heightIn(min = 50.dp)
+            .clip(RoundedCornerShape(10.dp))
             .background(if (selected) SelectedBg else Color.Transparent)
             .clickable(onClick = onClick).padding(start = 16.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, label, tint = if (selected) PurpleSoft else Purple, modifier = Modifier.size(25.dp))
+        Icon(icon, label, tint = if (selected) SelectedIcon else SiteBlue, modifier = Modifier.size(25.dp))
         Spacer(Modifier.width(28.dp))
-        Text(label, color = ItemText, fontSize = 16.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+        Text(label, color = if (selected) Color.White else ItemText, fontSize = 16.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
     }
 }
 

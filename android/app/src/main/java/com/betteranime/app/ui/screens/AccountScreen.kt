@@ -17,9 +17,20 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import com.betteranime.app.ui.theme.BAColors
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -47,24 +58,26 @@ import androidx.compose.ui.unit.sp
 import com.betteranime.app.data.AppState
 import com.betteranime.app.data.Cloud
 import com.betteranime.app.ui.components.BATopBar
-import com.betteranime.app.ui.components.StripedScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.net.URL
 
-// Cores e medidas tiradas do print da tela "Membro" (720 px de largura = 360 dp).
-private val LabelBlue = Color(0xFF5DB8EE)
-private val TitleBlue = Color(0xFF6EC3F2)
-private val DimBlue = Color(0xFF3B6FD8)
-private val FieldBg = Color(0xFF16151B)
-private val ReadOnlyBg = Color(0xFF0E0E10)
-private val PasswordBg = Color(0x3316151B)
-private val FieldText = Color(0xFFD2D2D6)
-private val HintText = Color(0xFFB9B9BE)
-private val Divider = Color(0xFF55555C)
-private val SaveBlue = Color(0xFF1E3796)
+// Cores padrão do app (azuis do Better Anime); layout no modelo de perfil com capa, foto à direita e números.
+private val LabelBlue = BAColors.AccentLight
+private val LabelDim = Color(0xFF8FA6E8)
+private val FieldBg = Color(0xCC0E0F17)
+private val ReadOnlyBg = Color(0xCC0B0B12)
+private val FieldBorder = Color(0xFF2C3354)
+private val FieldText = Color(0xFFEDEEF4)
+private val HintText = Color(0xFFB9BBC6)
+private val SaveBlueEnd = Color(0xFF2A4CF0)
+private val PlusBlue = Color(0xFF2A8CF0)
+private val AvatarRing = Color(0xFF3A3F55)
+private val CoverTop = Color(0xFF1B2450)
+private val CoverMid = Color(0xFF12121A)
+private val DangerRed = Color(0xFFE5484D)
 private val Gold = Color(0xFFF5C542)
 
 @Composable
@@ -96,67 +109,107 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
         }
     }
 
-    StripedScreen {
-        Column(Modifier.fillMaxSize().imePadding()) {
-            BATopBar(onMenu, onSearch)
-            Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                    .navigationBarsPadding().padding(horizontal = 34.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Spacer(Modifier.height(16.dp))
-                // Foto 94 dp com o ícone de edição sobreposto no canto superior direito.
-                Box(Modifier.size(width = 112.dp, height = 112.dp)) {
-                    Box(
-                        Modifier.align(Alignment.BottomCenter).size(94.dp).background(Color(0xFF1C1B22))
-                            .clickable(enabled = !uploading) { showGallery = true },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Avatar(AppState.profileAvatar)
-                        if (uploading) CircularProgressIndicator(Modifier.size(28.dp), color = Color.White, strokeWidth = 2.5.dp)
+    // Seguindo / Seguidores e selo de verificado (mesmos números do perfil público).
+    var card by remember { mutableStateOf<Cloud.MyCard?>(null) }
+    LaunchedEffect(Cloud.userId) { card = Cloud.myCard() }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    fun copy(label: String, text: String) {
+        if (text.isBlank()) return
+        clipboard.setText(androidx.compose.ui.text.AnnotatedString(text)); toast("$label copiado")
+    }
+
+    Box(Modifier.fillMaxSize().background(BAColors.Background)) {
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+            // ---------- Capa: imagem de fundo do app, nome, @, foto e números ----------
+            Box(Modifier.fillMaxWidth()) {
+                val art = com.betteranime.app.data.Appearance.background
+                Box(Modifier.matchParentSize()) {
+                    if (art != null) Image(remember(art) { art.asImageBitmap() }, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+                    else Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(CoverTop, CoverMid))))
+                    Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                        0f to BAColors.Background.copy(alpha = 0.55f), 0.35f to BAColors.Background.copy(alpha = 0.25f),
+                        0.75f to BAColors.Background.copy(alpha = 0.75f), 1f to BAColors.Background)))
+                }
+                Column(Modifier.fillMaxWidth()) {
+                    BATopBar(onMenu, onSearch, transparent = true)
+                    Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 30.dp), verticalAlignment = Alignment.Bottom) {
+                        Column(Modifier.weight(1f).padding(bottom = 18.dp)) {
+                            // Nome do perfil em uso; a setinha troca de perfil.
+                            Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { AppState.choosingProfile = true }.padding(end = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text(AppState.profileName.ifBlank { AppState.displayName }, color = Color.White, fontSize = 30.sp,
+                                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                if (card?.verified == true) { Spacer(Modifier.width(6.dp)); VerifiedBadge(22.dp) }
+                                Icon(Icons.Filled.ArrowDropDown, "Trocar perfil", tint = Color.White, modifier = Modifier.size(30.dp))
+                            }
+                            Text("@" + AppState.email.substringBefore('@').ifBlank { AppState.displayName }, color = Color(0xFFC9CBD6),
+                                fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(10.dp))
+                            StatusChip()
+                        }
+                        // Foto com o "+" para trocar e o balão (Boas festas no Natal, VIP para quem é VIP).
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            val bubble = when {
+                                com.betteranime.app.data.Appearance.seasonal == "natal" -> "Boas festas"
+                                AppState.isVip -> "VIP 👑"
+                                else -> null
+                            }
+                            if (bubble != null) {
+                                Box(Modifier.offset(x = 10.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xF2E9ECF6)).padding(horizontal = 14.dp, vertical = 7.dp)) {
+                                    Text(bubble, color = Color(0xFF1B1D2A), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                }
+                                Spacer(Modifier.height(4.dp))
+                            }
+                            Box(Modifier.size(118.dp)) {
+                                Box(
+                                    Modifier.size(118.dp).clip(CircleShape).border(3.dp, AvatarRing, CircleShape).background(Color(0xFF1C1B22))
+                                        .clickable(enabled = !uploading) { showGallery = true },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Avatar(AppState.profileAvatar)
+                                    if (uploading) CircularProgressIndicator(Modifier.size(30.dp), color = Color.White, strokeWidth = 2.5.dp)
+                                }
+                                Box(
+                                    Modifier.align(Alignment.BottomEnd).size(36.dp).clip(CircleShape).background(PlusBlue)
+                                        .border(2.dp, BAColors.Background, CircleShape).clickable(enabled = !uploading) { showGallery = true },
+                                    contentAlignment = Alignment.Center
+                                ) { Icon(Icons.Filled.Add, "Trocar foto", tint = Color.White, modifier = Modifier.size(24.dp)) }
+                            }
+                        }
                     }
-                    // Ícone "editar": quadrado com lápis, como no print.
-                    Box(
-                        Modifier.align(Alignment.TopEnd).size(24.dp).border(1.6.dp, Color(0xFF8E8E95), RoundedCornerShape(3.dp))
-                            .clickable(enabled = !uploading) { showGallery = true },
-                        contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Outlined.Edit, "Trocar foto", tint = Color(0xFF9A9AA0), modifier = Modifier.size(17.dp).offset(x = 3.dp, y = (-3).dp)) }
+                    // Seguindo | Seguidores: abre a tela de amigos.
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(IntrinsicSize.Min),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Stat(card?.following, "Seguindo", Modifier.weight(1f)) { com.betteranime.app.ui.SiteNav.open("/amigos") }
+                        Box(Modifier.width(1.dp).height(46.dp).background(Color(0x40FFFFFF)))
+                        Stat(card?.followers, "Seguidores", Modifier.weight(1f)) { com.betteranime.app.ui.SiteNav.open("/amigos") }
+                    }
                 }
-                Spacer(Modifier.height(20.dp))
-                Box(Modifier.fillMaxWidth(0.79f).height(1.5.dp).background(Divider))
-                Spacer(Modifier.height(10.dp))
-                Text(if (AppState.isVip) "VIP" else "MEMBRO", color = if (AppState.isVip) Gold else TitleBlue, fontSize = 19.sp)
-                AppState.vipUntil?.takeIf { AppState.isVip }?.let {
-                    Text("Válido até " + java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("pt", "BR")).format(java.util.Date(it)),
-                        color = Color(0xFFB59A3E), fontSize = 11.sp)
-                }
+            }
+            Box(Modifier.padding(horizontal = 22.dp).fillMaxWidth().height(1.dp).background(Color(0x33FFFFFF)))
+
+            // ---------- Dados da conta ----------
+            Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
+                Spacer(Modifier.height(24.dp))
+                Label(Icons.Filled.Person, "Usuário")
+                Field(name, { name = it.take(30) }, "Nome de usuário", trailing = Icons.Outlined.ContentCopy, onTrailing = { copy("Nome", name) })
                 Spacer(Modifier.height(22.dp))
+                Label(Icons.Filled.Email, buildAnnotatedString { append("Email "); withStyle(SpanStyle(color = LabelDim)) { append("(não editável)") } })
+                Field(AppState.email, {}, "Email", readOnly = true, trailing = Icons.Outlined.ContentCopy, onTrailing = { copy("Email", AppState.email) })
+                Spacer(Modifier.height(26.dp))
 
-                Text("Usuário", color = LabelBlue, fontSize = 14.5.sp, modifier = Modifier.fillMaxWidth())
+                Text("Se pretende mudar a senha, preencha os seguintes campos:", color = Color(0xFFB4B8C8), fontSize = 14.sp, lineHeight = 19.sp)
+                Spacer(Modifier.height(12.dp))
+                Field(current, { current = it.take(64) }, "Senha atual", leading = Icons.Filled.Lock, password = true)
                 Spacer(Modifier.height(10.dp))
-                Field(name, { name = it.take(30) }, "Nome de usuário", FieldBg)
-                Spacer(Modifier.height(18.dp))
-
-                Text(buildAnnotatedString {
-                    append("Email ")
-                    withStyle(SpanStyle(color = DimBlue)) { append("(não editável)") }
-                }, color = LabelBlue, fontSize = 14.5.sp, modifier = Modifier.fillMaxWidth())
+                Field(newPass, { newPass = it.take(64) }, "Nova senha", leading = Icons.Filled.Lock, password = true)
                 Spacer(Modifier.height(10.dp))
-                Field(AppState.email, {}, "Email", ReadOnlyBg, readOnly = true)
-                Spacer(Modifier.height(36.dp))
-
-                Text("Se pretende mudar a senha, preencha os seguintes campos:", color = LabelBlue, fontSize = 9.5.sp,
-                    modifier = Modifier.fillMaxWidth().padding(start = 2.dp))
-                Spacer(Modifier.height(8.dp))
-                Field(current, { current = it.take(64) }, "Senha atual", PasswordBg, password = true)
-                Spacer(Modifier.height(14.dp))
-                Field(newPass, { newPass = it.take(64) }, "Nova senha", PasswordBg, password = true)
-                Spacer(Modifier.height(14.dp))
-                Field(confirm, { confirm = it.take(64) }, "Confirmar nova senha", PasswordBg, password = true)
-                Spacer(Modifier.height(48.dp))
+                Field(confirm, { confirm = it.take(64) }, "Confirmar nova senha", leading = Icons.Filled.Lock, password = true)
+                Spacer(Modifier.height(24.dp))
 
                 Box(
-                    Modifier.width(112.dp).height(37.dp).clip(RoundedCornerShape(6.dp)).background(SaveBlue)
+                    Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp))
+                        .background(Brush.horizontalGradient(listOf(BAColors.Accent, SaveBlueEnd)))
                         .clickable(enabled = !saving) {
                             focus.clearFocus()
                             saving = true
@@ -172,17 +225,17 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    if (saving) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                    else Text("Salvar", color = Color.White, fontSize = 15.sp)
+                    if (saving) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                    else Text("Salvar alterações", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Spacer(Modifier.height(36.dp))
-                Box(Modifier.fillMaxWidth(0.79f).height(1.dp).background(Divider))
-                Spacer(Modifier.height(16.dp))
-                Text("Política de privacidade", color = LabelBlue, fontSize = 13.sp,
-                    modifier = Modifier.clickable { Legal.open(context, Legal.PRIVACY) }.padding(6.dp))
-                Spacer(Modifier.height(6.dp))
-                Text("Excluir minha conta", color = Color(0xFFE5484D), fontSize = 13.sp,
-                    modifier = Modifier.clickable { focus.clearFocus(); askDelete = true }.padding(6.dp))
+                Spacer(Modifier.height(28.dp))
+                OutlineButton(Icons.Filled.Shield, "Política de privacidade", BAColors.AccentLight, Color(0x331A3190)) {
+                    Legal.open(context, Legal.PRIVACY)
+                }
+                Spacer(Modifier.height(14.dp))
+                OutlineButton(Icons.AutoMirrored.Filled.Logout, "Excluir minha conta", DangerRed, Color.Transparent) {
+                    focus.clearFocus(); askDelete = true
+                }
                 Spacer(Modifier.height(40.dp))
             }
         }
@@ -212,7 +265,7 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                     Text("Isso apaga para sempre sua conta, perfil, foto, biblioteca, histórico, comentários e avaliações. " +
                         "Não dá para desfazer. Os episódios baixados continuam no aparelho até você apagá-los.", fontSize = 13.sp)
                     Spacer(Modifier.height(12.dp))
-                    Field(pass, { pass = it.take(64) }, "Digite sua senha para confirmar", PasswordBg, password = true)
+                    Field(pass, { pass = it.take(64) }, "Sua senha", leading = Icons.Filled.Lock, password = true)
                 }
             },
             confirmButton = {
@@ -232,25 +285,92 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
     }
 }
 
+/** VIP (dourado, com a validade) ou Membro (azul do app). */
+@Composable
+private fun StatusChip() {
+    val vip = AppState.isVip
+    val until = AppState.vipUntil?.takeIf { vip }?.let {
+        java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("pt", "BR")).format(java.util.Date(it))
+    }
+    Row(
+        Modifier.clip(RoundedCornerShape(14.dp)).background(if (vip) Color(0x33F5C542) else Color(0x401A3190))
+            .border(1.dp, if (vip) Gold.copy(alpha = 0.6f) else BAColors.AccentLight.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(if (vip) "👑 VIP" else "MEMBRO", color = if (vip) Gold else BAColors.AccentLight, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        if (until != null) Text("  ·  até $until", color = Color(0xFFD9C27A), fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun Stat(value: Int?, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value?.let { java.text.NumberFormat.getIntegerInstance(java.util.Locale("pt", "BR")).format(it) } ?: "–",
+            color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Color(0xFFE2E4EE), fontSize = 16.sp)
+    }
+}
+
+@Composable
+private fun Label(icon: androidx.compose.ui.graphics.vector.ImageVector, text: androidx.compose.ui.text.AnnotatedString) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = LabelBlue, modifier = Modifier.size(28.dp))
+        Spacer(Modifier.width(14.dp))
+        Text(text, color = LabelBlue, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun Label(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) = Label(icon, androidx.compose.ui.text.AnnotatedString(text))
+
+@Composable
+private fun OutlineButton(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, color: Color, fill: Color, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(14.dp)).background(fill)
+            .border(2.dp, color, RoundedCornerShape(14.dp)).clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(text, color = color, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** Campo com borda arredondada: ícone de cadeado nas senhas e botão de copiar no nome e no email. */
 @Composable
 private fun Field(
-    value: String, onChange: (String) -> Unit, hint: String, bg: Color,
-    password: Boolean = false, readOnly: Boolean = false
+    value: String, onChange: (String) -> Unit, hint: String,
+    leading: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    password: Boolean = false, readOnly: Boolean = false,
+    trailing: androidx.compose.ui.graphics.vector.ImageVector? = null, onTrailing: () -> Unit = {}
 ) {
-    Box(
-        Modifier.fillMaxWidth().height(if (password) 46.dp else 37.dp).background(bg, RoundedCornerShape(3.dp))
-            .padding(horizontal = 9.dp),
-        contentAlignment = Alignment.CenterStart
+    Row(
+        Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(14.dp)).background(if (readOnly) ReadOnlyBg else FieldBg)
+            .border(1.5.dp, FieldBorder, RoundedCornerShape(14.dp)).padding(start = if (leading != null) 14.dp else 18.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        if (value.isEmpty()) Text(hint, color = HintText, fontSize = 12.5.sp)
-        BasicTextField(
-            value = value, onValueChange = onChange, readOnly = readOnly, singleLine = true,
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint },
-            textStyle = TextStyle(color = if (readOnly) Color(0xFFE6E6EA) else FieldText, fontSize = 12.5.sp),
-            cursorBrush = SolidColor(Color.White),
-            visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else KeyboardType.Text, autoCorrect = false)
-        )
+        if (leading != null) {
+            Icon(leading, null, tint = LabelBlue, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(16.dp))
+        }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (value.isEmpty()) Text(hint, color = HintText, fontSize = 16.sp)
+            BasicTextField(
+                value = value, onValueChange = onChange, readOnly = readOnly, singleLine = true,
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint },
+                textStyle = TextStyle(color = FieldText, fontSize = 17.sp),
+                cursorBrush = SolidColor(Color.White),
+                visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+                keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else KeyboardType.Text, autoCorrect = false)
+            )
+        }
+        if (trailing != null) {
+            Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onTrailing), contentAlignment = Alignment.Center) {
+                Icon(trailing, "Copiar", tint = LabelBlue, modifier = Modifier.size(24.dp))
+            }
+        } else Spacer(Modifier.width(10.dp))
     }
 }
 
