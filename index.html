@@ -534,6 +534,14 @@ th.sort::after{color:var(--acc)}
     <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="avNewName" maxlength="40" placeholder="Nome da coluna" style="flex:1;min-width:200px">
     <button class="btn" id="avNewBtn">Criar coluna</button></div>
   </div>
+  <div class="card" id="avDrop"><h3>Enviar uma pasta do PC</h3>
+    <p class="note" style="margin-top:0">Escolha uma pasta: cada <b>subpasta</b> vira uma coluna com o nome dela, e as fotos soltas na pasta vão para uma coluna com o nome da pasta. Se a coluna já existe, as fotos entram nela. As fotos são cortadas em quadrado, reduzidas para 256×256 e guardadas no armazenamento do Supabase (só use imagens que você pode usar). Foto repetida é pulada. Também dá para arrastar a pasta ou as fotos para cá.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <label class="btn" style="cursor:pointer">Escolher pasta<input type="file" id="avFolder" webkitdirectory directory multiple hidden></label>
+      <label class="btn g" style="cursor:pointer">Escolher fotos soltas<input type="file" id="avFiles" accept="image/*" multiple hidden></label>
+    </div>
+    <div id="avProg" class="hidden" style="margin-top:12px"><div style="height:8px;border-radius:99px;background:#26263a;overflow:hidden"><div id="avBar" style="height:100%;width:0;background:var(--ac,#4a77f0);transition:width .2s"></div></div><p id="avProgTxt" class="note" style="margin:6px 0 0"></p></div>
+  </div>
   <div id="avGroups"><div class="empty">Carregando…</div></div>
 </section>
 
@@ -2335,11 +2343,12 @@ function renderAvatars(){
       <button class="btn s g" onclick="avMoveGroup(${g.id},1)" ${gi===avGroups.length-1?"disabled":""} title="Descer">↓</button>
       <button class="btn s g" onclick="avRename(${g.id})">Renomear</button>
       <button class="btn s g" onclick="avAddLink(${g.id})">Colar link</button>
+      <label class="btn s g" style="cursor:pointer" title="Enviar todas as fotos de uma pasta para esta coluna">Enviar pasta<input type="file" webkitdirectory directory multiple hidden onchange="avUpload(${g.id}, this)"></label>
       <button class="btn s" style="background:#e5484d" onclick="avDelGroup(${g.id})">Apagar coluna</button></div>
     <div class="avGrid">${g.avatar_images.map((im, ii) => `<div class="avItem"><img src="${esc(im.url)}" loading="lazy" alt="">
         <button onclick="avDelImg(${im.id})" title="Apagar foto">×</button>
         <span class="mv"><button onclick="avMoveImg(${g.id},${im.id},-1)" ${ii===0?"disabled":""} title="Para a esquerda">‹</button><button onclick="avMoveImg(${g.id},${im.id},1)" ${ii===g.avatar_images.length-1?"disabled":""} title="Para a direita">›</button></span></div>`).join("")}
-      <label class="avAdd" title="Adicionar fotos">+<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onchange="avUpload(${g.id}, this)"></label>
+      <label class="avAdd" title="Adicionar fotos">+<input type="file" accept="image/*" multiple hidden onchange="avUpload(${g.id}, this)"></label>
     </div></div>`).join("");
 }
 $("avNewBtn").onclick = async () => {
@@ -2356,9 +2365,11 @@ window.avRename = async id => {
 };
 window.avDelGroup = async id => {
   const g = avGroups.find(x => x.id === id);
-  if (!confirm(`Apagar a coluna "${g.name}" e as ${g.avatar_images.length} foto(s) dela? Quem já usa uma dessas fotos continua com ela.`)) return;
+  if (!confirm(`Apagar a coluna "${g.name}" e as ${g.avatar_images.length} foto(s) dela? Quem já usa uma dessas fotos fica sem ela.`)) return;
   const { error } = await sb.from("avatar_groups").delete().eq("id", id);
-  if (error) toast("Erro: " + error.message); else { toast("Coluna apagada", "ok"); loadAvatars(); }
+  if (error) { toast("Erro: " + error.message); return; }
+  await avRemoveFiles(g.avatar_images.map(im => im.url));
+  toast("Coluna apagada", "ok"); loadAvatars();
 };
 window.avMoveGroup = async (id, dir) => {
   const i = avGroups.findIndex(x => x.id === id), j = i + dir; if (j < 0 || j >= avGroups.length) return;
@@ -2374,10 +2385,20 @@ window.avMoveImg = async (gid, id, dir) => {
   loadAvatars();
 };
 window.avDelImg = async id => {
-  if (!confirm("Apagar esta foto? Quem já usa continua com ela.")) return;
+  if (!confirm("Apagar esta foto? Quem já usa fica sem ela.")) return;
+  const im = avGroups.flatMap(g => g.avatar_images).find(x => x.id === id);
   const { error } = await sb.from("avatar_images").delete().eq("id", id);
-  if (error) toast("Erro: " + error.message); else { toast("Foto apagada", "ok"); loadAvatars(); }
+  if (error) { toast("Erro: " + error.message); return; }
+  if (im) await avRemoveFiles([im.url]);
+  toast("Foto apagada", "ok"); loadAvatars();
 };
+// Fotos guardadas no armazenamento (bucket avatar-gallery, pasta g<coluna>/): apaga o arquivo junto.
+const AV_BUCKET = "avatar-gallery";
+async function avRemoveFiles(urls){
+  const mark = `/storage/v1/object/public/${AV_BUCKET}/`;
+  const paths = urls.filter(u => u.includes(mark)).map(u => decodeURIComponent(u.split(mark)[1].split("?")[0]));
+  if (paths.length) await sb.storage.from(AV_BUCKET).remove(paths).catch(() => undefined);
+}
 async function avInsert(gid, urls){
   const g = avGroups.find(x => x.id === gid);
   let pos = g.avatar_images.length ? Math.max(...g.avatar_images.map(x => x.position)) + 1 : 0;
@@ -2391,15 +2412,127 @@ window.avAddLink = async gid => {
 };
 window.avUpload = async (gid, input) => {
   const files = [...input.files]; input.value = ""; if (!files.length) return;
-  const big = files.find(f => f.size > 3*1024*1024); if (big) { toast(`"${big.name}" passa de 3 MB`); return; }
-  toast(`Enviando ${files.length} foto(s)…`);
-  try {
-    const urls = [];
-    for (const f of files) urls.push(await upAppearance(f, "perfil"));
-    await avInsert(gid, urls);
-    toast(`${urls.length} foto(s) enviada(s)`, "ok"); loadAvatars();
-  } catch (e) { toast("Erro ao enviar: " + (e.message || e)); }
+  const g = avGroups.find(x => x.id === gid);
+  await avImport([{ gid, name: g ? g.name : "", files }]);
 };
+const AV_SIZE = 256, AV_MAX = 2000;
+const isImg = f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(f.name);
+// Recorta no meio em quadrado e reduz para 256×256 (WEBP; JPEG se o navegador não fizer WEBP).
+async function avPrepare(file){
+  const bmp = await createImageBitmap(file);
+  const side = Math.min(bmp.width, bmp.height);
+  const c = document.createElement("canvas"); c.width = c.height = AV_SIZE;
+  const x = c.getContext("2d"); x.imageSmoothingQuality = "high";
+  x.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, AV_SIZE, AV_SIZE);
+  bmp.close?.();
+  let blob = await new Promise(r => c.toBlob(r, "image/webp", 0.88));
+  if (!blob || blob.type !== "image/webp") blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
+  if (!blob) throw new Error("não abriu");
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let hash;
+  if (crypto.subtle) hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].slice(0, 12).map(b => b.toString(16).padStart(2, "0")).join("");
+  else { // sem crypto.subtle (página fora de https): FNV-1a de 64 bits
+    let h = 0xcbf29ce484222325n; for (const b of bytes) { h ^= BigInt(b); h = (h * 0x100000001b3n) & 0xffffffffffffffffn; }
+    hash = h.toString(16).padStart(16, "0");
+  }
+  return { blob, hash, ext: blob.type === "image/webp" ? "webp" : "jpg" };
+}
+// Cada lote: { gid } de uma coluna existente ou { name } para criar/achar a coluna pelo nome.
+async function avImport(batches){
+  batches = batches.map(b => ({ ...b, files: b.files.filter(isImg) })).filter(b => b.files.length);
+  const total = batches.reduce((n, b) => n + b.files.length, 0);
+  if (!total) { toast("Nenhuma imagem encontrada (use JPG, PNG, WEBP ou GIF)"); return; }
+  if (total > AV_MAX) { toast(`São ${total} fotos; envie no máximo ${AV_MAX} por vez`); return; }
+  const prog = $("avProg"), bar = $("avBar"), txt = $("avProgTxt");
+  prog.classList.remove("hidden");
+  let done = 0, added = 0, skipped = 0, failed = 0, why = "";
+  const tick = () => { bar.style.width = `${Math.round(done / total * 100)}%`; txt.textContent = `Enviando ${done} de ${total}… (${added} novas, ${skipped} repetidas${failed ? `, ${failed} com erro` : ""})`; };
+  tick();
+  try {
+    for (const b of batches) {
+      let g = b.gid ? avGroups.find(x => x.id === b.gid) : avGroups.find(x => x.name.trim().toLowerCase() === b.name.trim().toLowerCase());
+      if (!g) {
+        const pos = avGroups.length ? Math.max(...avGroups.map(x => x.position)) + 1 : 0;
+        const { data, error } = await sb.from("avatar_groups").insert({ name: b.name.slice(0, 40) || "Fotos", position: pos }).select("id,name,position").single();
+        if (error) throw error;
+        g = { ...data, avatar_images: [] }; avGroups.push(g);
+      }
+      const have = new Set(g.avatar_images.map(im => im.url));
+      const urls = [];
+      const queue = b.files.toSorted((x, y) => x.name.localeCompare(y.name, "pt-BR", { numeric: true }));
+      const work = async () => {
+        while (queue.length) {
+          const f = queue.shift();
+          try {
+            const { blob, hash, ext } = await avPrepare(f);
+            const path = `g${g.id}/${hash}.${ext}`;
+            const url = sb.storage.from(AV_BUCKET).getPublicUrl(path).data.publicUrl;
+            if (have.has(url) || urls.includes(url)) { skipped++; continue; }
+            const { error } = await sb.storage.from(AV_BUCKET).upload(path, blob, { contentType: blob.type, cacheControl: "31536000", upsert: true });
+            if (error) throw error;
+            urls.push(url); added++;
+          } catch (e) { failed++; why = (e && e.message) || String(e); }
+          finally { done++; tick(); }
+        }
+      };
+      await Promise.all(Array.from({ length: 4 }, work));
+      if (urls.length) {
+        // Mantém a ordem dos nomes dos arquivos.
+        await avInsert(g.id, urls);
+        g.avatar_images.push(...urls.map(url => ({ url, position: 0, id: 0 })));
+      }
+    }
+    toast(`${added} foto(s) adicionada(s)${skipped ? `, ${skipped} repetida(s) pulada(s)` : ""}${failed ? `, ${failed} não abriram` : ""}`, failed ? "warn" : "ok");
+  } catch (e) {
+    toast("Erro ao enviar: " + (e.message || e), "err");
+  } finally {
+    txt.textContent = `Pronto: ${added} novas, ${skipped} repetidas${failed ? `, ${failed} não abriram (${why})` : ""}.`;
+    bar.style.width = "100%";
+    loadAvatars();
+  }
+}
+// Pasta escolhida: cada subpasta vira uma coluna; fotos soltas vão para a coluna com o nome da pasta.
+function avGroupByFolder(files){
+  const map = new Map();
+  for (const f of files) {
+    const parts = (f.webkitRelativePath || f._path || f.name).split("/").filter(Boolean);
+    const name = parts.length >= 3 ? parts[parts.length - 2] : parts.length === 2 ? parts[0] : "Fotos";
+    if (!map.has(name)) map.set(name, []);
+    map.get(name).push(f);
+  }
+  return [...map].map(([name, list]) => ({ name, files: list }));
+}
+$("avFolder").onchange = e => { const files = [...e.target.files]; e.target.value = ""; if (files.length) avImport(avGroupByFolder(files)); };
+$("avFiles").onchange = e => {
+  const files = [...e.target.files]; e.target.value = ""; if (!files.length) return;
+  const name = (prompt("Nome da coluna para estas fotos (se já existir, elas entram nela)", "Fotos") || "").trim();
+  if (name) avImport([{ name, files }]);
+};
+// Arrastar pasta ou fotos para o cartão.
+async function avReadEntry(entry, path){
+  if (entry.isFile) return [await new Promise((ok, no) => entry.file(f => { f._path = path + f.name; ok(f); }, no))];
+  const reader = entry.createReader(), out = [];
+  for (;;) {
+    const batch = await new Promise((ok, no) => reader.readEntries(ok, no));
+    if (!batch.length) break;
+    for (const e of batch) out.push(...await avReadEntry(e, path + entry.name + "/"));
+  }
+  return out;
+}
+const drop = $("avDrop");
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.style.outline = "2px dashed var(--ac,#4a77f0)"; }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, () => { drop.style.outline = ""; }));
+drop.addEventListener("drop", async e => {
+  e.preventDefault();
+  const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry?.()).filter(Boolean);
+  let files = [];
+  if (entries.length) for (const en of entries) files.push(...await avReadEntry(en, ""));
+  else files = [...e.dataTransfer.files];
+  if (!files.length) return;
+  const folder = entries.some(en => en.isDirectory);
+  if (folder) avImport(avGroupByFolder(files));
+  else { const name = (prompt("Nome da coluna para estas fotos", "Fotos") || "").trim(); if (name) avImport([{ name, files }]); }
+});
 
 // ---------- Botão de baixar (animes / filmes) ----------
 ["dlAnime","dlFilms"].forEach(id => $(id).onchange = async e => {
