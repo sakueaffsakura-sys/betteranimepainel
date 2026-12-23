@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://rexhwwqjmblsmwfyfnwo.supabase.co" crossorigin>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <style>
 :root{--bg:#0b0d12;--bg2:#10131a;--card:#151922;--card2:#1a1f2a;--line:#232a36;--line2:#2e3645;--txt:#e9ebf0;--mut:#8b93a5;
 --acc:#ff4d6d;--acc2:#7c5cff;--grad:linear-gradient(90deg,var(--acc),var(--acc2));--ok:#2ecc71;--warn:#f5a623;--r:12px}
@@ -256,6 +256,87 @@ body.loading::before{opacity:1;animation:netbar 1.1s ease-in-out infinite}
 .avAdd{width:84px;height:84px;border-radius:50%;border:2px dashed #6a6a80;display:flex;align-items:center;justify-content:center;font-size:34px;color:#b8b8c8;cursor:pointer}
 .avHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .avHead h3{margin:0 !important;flex:1;min-width:140px}
+
+/* ---------- Tema BetterAnime (azul do app e do site) ---------- */
+:root{--bg:#070910;--bg2:#0c1019;--card:#10141f;--card2:#161b28;--line:#1d2331;--line2:#283043;--txt:#e8ebf2;--mut:#8e97ac;
+--acc:#4a77f0;--acc2:#5aa0ff;--grad:linear-gradient(90deg,#3563e9,#4f8dff);--ok:#2ecc71;--warn:#f5a623;--danger:#e5484d}
+body{background:radial-gradient(900px 520px at 88% -12%,rgba(74,119,240,.16),transparent 60%),radial-gradient(700px 420px at -12% 112%,rgba(90,160,255,.08),transparent 60%),var(--bg);background-attachment:fixed}
+a{color:#8fb0ff}
+.badge{background:var(--danger)}
+input,textarea,select{background:#0a0e16;border-color:var(--line2)}
+input:focus,textarea:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(74,119,240,.22)}
+input[type=range]{accent-color:var(--acc);padding:0}.chk input{accent-color:var(--acc)}
+.btn{box-shadow:0 8px 20px -10px rgba(74,119,240,.85)}
+.btn.g{background:var(--card2);border-color:var(--line2)}.btn.g:hover{border-color:#3a4560}
+.btn.r{background:rgba(229,72,77,.12);color:#ff9a9d;border:1px solid rgba(229,72,77,.32)}.btn.r:hover{background:rgba(229,72,77,.2)}
+.card::before{background:linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.01) 40%,rgba(74,119,240,.14))}
+.stat::before{background:var(--grad)}
+.brand i{background:var(--grad);box-shadow:0 6px 18px rgba(74,119,240,.4)!important}
+.brand h1 span{background:linear-gradient(90deg,#6f9bff,#9cc2ff);-webkit-background-clip:text;background-clip:text}
+/* Menu lateral: mais compacto (cabe tudo em telas de 800 px), busca no topo e grupos por uso */
+.side{gap:4px;padding:16px 12px;background:linear-gradient(180deg,rgba(11,16,30,.96),rgba(8,10,16,.96))}
+.side .brand{padding:2px 8px 10px}
+.side nav{gap:1px;scrollbar-width:thin;scrollbar-color:#283043 transparent;margin-right:-6px;padding-right:6px}
+.ngroup{padding:12px 10px 4px;color:#5f6a80}
+.side nav button{padding:8px 10px;font-size:13.5px}
+.side nav button.on{background:linear-gradient(90deg,rgba(74,119,240,.24),rgba(74,119,240,.08));box-shadow:inset 3px 0 0 var(--acc),0 8px 22px -14px rgba(74,119,240,.9)}
+.side nav button.on .ic{color:#8fb0ff}
+.nhide{display:none!important}
+.nsearch{position:relative;margin:0 2px 2px}.nsearch .ic{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--mut)}
+.nsearch input{padding:8px 34px 8px 31px;font-size:13px;border-radius:9px;background:rgba(255,255,255,.03)}
+.nsearch input::-webkit-search-cancel-button{display:none}
+.nsearch kbd{position:absolute;right:8px;top:50%;transform:translateY(-50%);font:600 11px ui-monospace,monospace;color:var(--mut);border:1px solid var(--line2);border-radius:5px;padding:1px 6px}
+.meav{background:var(--grad)}
+.topbar{background:rgba(7,9,16,.8)}
+.chip{background:var(--card2)}
+/* O título da página já aparece na barra do topo: no corpo fica só a explicação e os botões. */
+main>section>.head>div>h2{display:none}
+main>section>.head p{font-size:13.5px;margin:0}
+/* Visão geral */
+.hero{background:linear-gradient(115deg,#0d1c46 0%,#13285a 42%,#0f1628 100%)}
+.hero::after{background:radial-gradient(circle at 30% 30%,rgba(90,160,255,.55),rgba(74,119,240,.35) 45%,transparent 70%)}
+.hero p{color:#b6c3e2}
+.k1::after{background:#4a77f0}.k3::after{background:#e5484d}
+.c1{background:rgba(74,119,240,.16);color:#8fb0ff}.c3{background:rgba(229,72,77,.15);color:#ff8f93}
+.rank{color:#9cbcff}.meter i{background:var(--grad)}
+th.sort::after{color:var(--acc)}
+.seg button.on{background:var(--acc);color:#fff}
+.tag.adm,.adm{background:rgba(74,119,240,.16);color:#9cbcff}
+/* Login */
+.lgart{background:linear-gradient(140deg,#0b1736,#0e1f4a 55%,#080b14)}
+.o1{background:#3563e9;opacity:.4}.o2{background:#5aa0ff;opacity:.3}.o3{background:#7c5cff;opacity:.22}
+.lgcopy h2 em{background:linear-gradient(90deg,#6f9bff,#9cc2ff);-webkit-background-clip:text;background-clip:text}
+.brand.big i{box-shadow:0 10px 28px rgba(74,119,240,.5)!important}
+/* Avisos rápidos */
+#toast.warn{border-color:rgba(245,166,35,.5);background:#2a1f0b;color:#ffd99a}
+#toast{max-width:min(560px,92vw);text-align:center;justify-content:center}
+/* Botões de salvar das páginas longas ficam sempre à vista */
+#lSave,#uBtn{position:sticky;bottom:18px;z-index:6;box-shadow:0 14px 34px -8px rgba(0,0,0,.85),0 8px 20px -10px rgba(74,119,240,.85)}
+/* Tela da obra */
+#oActions{display:flex;flex-wrap:wrap;gap:6px}#oActions .btn{margin:0}
+.ohead img{box-shadow:0 10px 30px rgba(0,0,0,.45)}
+/* Obra sem capa: um quadro com degradê em vez de um buraco preto */
+.ohead img:not([src]),.ohead img[src=""]{background:linear-gradient(160deg,#1b2a52,#0d1322);border:1px solid var(--line2)}
+/* Celular */
+@media (max-width:960px){
+  .bnav button.on{background:rgba(74,119,240,.18)}
+  #lSave,#uBtn{bottom:82px}
+}
+@media (max-width:720px){
+  /* Tabelas viram cartões: nada fica escondido para o lado. */
+  .tbl{border:0;background:none;overflow:visible}
+  .tbl table{min-width:0}
+  .tbl thead{display:none}
+  .tbl table,.tbl tbody,.tbl tr,.tbl td{display:block;width:100%}
+  .tbl tr{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+  .tbl tbody tr:nth-child(even) td,.tbl tbody tr:hover td{background:none}
+  .tbl td{border:0!important;padding:3px 0!important;white-space:normal!important;max-width:none!important;text-align:left!important;overflow:visible!important}
+  .tbl td:last-child{padding-top:8px!important}
+  .tbl td .btn.s{margin:2px 4px 2px 0}
+  .tbl td.empty{text-align:center!important;padding:18px 0!important}
+  .tbl tr:has(td.empty){background:none;border-style:dashed}
+  .side .nsearch kbd{display:none}
+}
 </style>
 </head>
 <body>
@@ -283,7 +364,8 @@ body.loading::before{opacity:1;animation:netbar 1.1s ease-in-out infinite}
 <div class="shell">
 <aside class="side" id="side">
   <div class="brand"><i>BA</i><h1>Better<span>Anime</span><small>Painel administrativo</small></h1></div>
-  <nav><div class="ngroup">Painel</div><button data-t="home" class="on"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Visão geral</span></button><button data-t="stats"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Estatísticas</span></button><div class="ngroup">Gestão</div><button data-t="users"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Usuários</span></button><button data-t="alerts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg><span>Avisos</span><span id="aBadge" class="badge hidden">0</span></button><button data-t="notif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>Notificações</span></button><button data-t="cmts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Comentários</span></button><button data-t="reports"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg><span>Reportes</span><span id="rBadge" class="badge hidden">0</span></button><div class="ngroup">App</div><button data-t="look"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-2-2s1-2 2-2h2a3 3 0 0 0 3-3"/></svg><span>Aparência</span></button><button data-t="avatars"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg><span>Fotos de perfil</span></button><button data-t="ads"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l2.5-6L12 15M8 13h3M15 9v6h1.5a2 2 0 0 0 0-6z"/></svg><span>Unity Ads</span></button><button data-t="intros"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg><span>Aberturas</span></button><button data-t="media"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg><span>Obras</span></button><button data-t="obra" style="display:none"><span>Obra</span></button><button data-t="catalog"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/><path d="M14.5 19.5l6-15"/></svg><span>Catálogo</span></button><div class="ngroup">Sistema</div><button data-t="keys"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg><span>Chaves</span></button><button data-t="upd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg><span>Atualização</span></button><button data-t="audit"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>Registro</span></button></nav>
+  <div class="nsearch"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="navQ" type="search" placeholder="Ir para…" aria-label="Buscar no menu" autocomplete="off"><kbd>/</kbd></div>
+  <nav><div class="ngroup">Painel</div><button data-t="home" class="on"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Visão geral</span></button><button data-t="stats"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Estatísticas</span></button><div class="ngroup">Conteúdo</div><button data-t="media"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg><span>Obras</span></button><button data-t="catalog"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/><path d="M14.5 19.5l6-15"/></svg><span>Catálogo</span></button><button data-t="intros"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg><span>Aberturas</span></button><div class="ngroup">Pessoas</div><button data-t="users"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Usuários</span></button><button data-t="notif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>Notificações</span></button><button data-t="alerts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg><span>Avisos</span><span id="aBadge" class="badge hidden">0</span></button><button data-t="reports"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg><span>Reportes</span><span id="rBadge" class="badge hidden">0</span></button><button data-t="cmts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Comentários</span></button><div class="ngroup">App e site</div><button data-t="look"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-2-2s1-2 2-2h2a3 3 0 0 0 3-3"/></svg><span>Aparência</span></button><button data-t="avatars"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg><span>Fotos de perfil</span></button><button data-t="ads"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l2.5-6L12 15M8 13h3M15 9v6h1.5a2 2 0 0 0 0-6z"/></svg><span>Unity Ads</span></button><button data-t="upd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg><span>Atualização</span></button><div class="ngroup">Sistema</div><button data-t="keys"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg><span>Chaves</span></button><button data-t="audit"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>Registro</span></button><button data-t="obra" style="display:none"><span>Obra</span></button></nav>
   <div class="me"><span class="meav" id="meAv">A</span><div class="meinfo"><b id="meName">Administrador</b><span id="who" class="mono"></span></div>
     <button class="iconbtn" id="out" title="Sair"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></button></div>
 </aside>
@@ -295,7 +377,7 @@ body.loading::before{opacity:1;animation:netbar 1.1s ease-in-out infinite}
 <main>
 <section id="t-home">
   <div class="hero"><div><h2 id="hello">Olá!</h2><p>Resumo do BetterAnime agora. Toque num cartão para abrir a seção.</p></div>
-    <div class="qa"><button class="btn" data-go="notif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg> Enviar aviso</button><button class="btn g" data-go="upd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg> Atualização</button><button class="btn g" data-go="look"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-2-2s1-2 2-2h2a3 3 0 0 0 3-3"/></svg> Aparência</button></div></div>
+    <div class="qa"><button class="btn" data-go="media"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg> Episódios e obras</button><button class="btn g" data-go="notif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg> Enviar aviso</button><button class="btn g" data-go="upd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg> Atualização</button><button class="btn g" data-go="look"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-2-2s1-2 2-2h2a3 3 0 0 0 3-3"/></svg> Aparência</button></div></div>
   <div class="kpis">
     <div class="kpi k1" data-go="users"><svg class="spark" id="spUsers" viewBox="0 0 100 30" preserveAspectRatio="none"></svg><span class="kic c1"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg></span><b id="kUsers">—</b><span>Usuários</span><small id="kUsersSub"></small></div>
     <div class="kpi k2" data-go="users"><span class="kic c2"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l2.5-6L12 15M8 13h3M15 9v6h1.5a2 2 0 0 0 0-6z"/></svg></span><b id="kVip">—</b><span>VIP ativos</span><small id="kVipSub"></small></div>
@@ -303,7 +385,7 @@ body.loading::before{opacity:1;animation:netbar 1.1s ease-in-out infinite}
     <div class="kpi k4" data-go="cmts"><svg class="spark" id="spCmts" viewBox="0 0 100 30" preserveAspectRatio="none"></svg><span class="kic c4"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></span><b id="kCmts">—</b><span>Comentários (24 h)</span><small id="kCmtsSub"></small></div>
   </div>
   <div class="card chart"><div class="ch"><div><h3>Atividade dos últimos 14 dias</h3><p class="sub">Novos usuários e comentários por dia</p></div>
-    <div class="legend"><span><i style="background:#8b6cff"></i>Usuários</span><span><i style="background:#ff5a7a"></i>Comentários</span></div></div>
+    <div class="legend"><span><i style="background:#4f8dff"></i>Usuários</span><span><i style="background:#ff5a7a"></i>Comentários</span></div></div>
     <div id="chart14" class="bars"></div></div>
   <div class="grid2">
     <div class="card"><div class="ch"><h3>Últimos avisos</h3><a href="#" data-go="alerts">Ver todos</a></div><div id="hAlerts" class="feed"></div></div>
@@ -525,7 +607,7 @@ body.loading::before{opacity:1;animation:netbar 1.1s ease-in-out infinite}
 <section id="t-catalog" class="hidden">
   <div class="head"><div><h2>Catálogo</h2><p>Bloqueie obras da API (somem do app e do site: listas, busca, lançamentos e a página da obra) e adicione obras que a API não tem. As mudanças aparecem em até 2 minutos.</p></div></div>
   <div class="card"><h3>Bloquear obra</h3>
-    <div class="row"><div><label>Nome da obra, link ou ID</label><input id="cQ" placeholder="Ex.: Naruto ou https://…/anime/eU7t5IvcNKU"></div></div>
+    <div class="row"><div><label>Nome da obra, link ou ID</label><input id="catQ" placeholder="Ex.: Naruto ou https://…/anime/eU7t5IvcNKU"></div></div>
     <button class="btn" id="cSearch">Procurar</button>
     <div id="cResults" class="mres"></div>
     <div id="cPick" class="hidden" style="margin-top:14px;border-top:1px solid var(--line2);padding-top:14px">
@@ -711,6 +793,7 @@ body.loading::before{opacity:1;animation:netbar 1.1s ease-in-out infinite}
 </dialog>
 <nav class="bnav" id="bnav"><button data-t="home" class="on"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Início</button><button data-t="users"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/></svg>Usuários</button><button data-t="media"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg>Obras</button><button data-t="notif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>Notificar</button><button data-menu="1"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Menu</button></nav><div id="toast"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <script>
 const SUPABASE_URL = "https://rexhwwqjmblsmwfyfnwo.supabase.co";
 const SUPABASE_KEY = "sb_publishable_cSHuHcGW0-zy9Wl4rA-15A_Nq4pNTkG";
@@ -740,8 +823,8 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { global: { fetch: 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // Avisos rápidos com cor: verde (ok), vermelho (erro) ou neutro; erro fica mais tempo na tela.
-const toast = (m, kind) => { const t=$("toast"); kind = kind || (/erro|inválid|falh|não foi|negad|error/i.test(m) ? "err" : /salv|criad|enviad|atualiz|copiad|apagad|removid/i.test(m) ? "ok" : "");
-  t.textContent=m; t.className = "show " + kind; clearTimeout(t._h); t._h=setTimeout(()=>t.className = kind, kind === "err" ? 5000 : 2600); };
+const toast = (m, kind) => { const t=$("toast"); kind = kind || (/fora do ar|demorou|indispon|tente de novo mais tarde/i.test(m) ? "warn" : /erro|inválid|falh|não foi|negad|error/i.test(m) ? "err" : /salv|criad|enviad|atualiz|copiad|apagad|removid|bloquead|marcad/i.test(m) ? "ok" : "");
+  t.textContent=m; t.className = "show " + kind; clearTimeout(t._h); t._h=setTimeout(()=>t.className = kind, kind === "err" || kind === "warn" ? 5000 : 2600); };
 const fmt = d => d ? new Date(d).toLocaleDateString("pt-BR") : "—";
 const toDate = d => d ? new Date(d).toISOString().slice(0,10) : "";
 const endOfDay = v => v ? new Date(v+"T23:59:59-03:00").toISOString() : null;
@@ -810,6 +893,34 @@ document.querySelectorAll(".side nav button").forEach(b => b.onclick = () => go(
 document.querySelectorAll("#bnav button").forEach(b => b.onclick = () => b.dataset.menu ? $("menuBtn").click() : go(b.dataset.t));
 document.addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (g) { e.preventDefault(); go(g.dataset.go); } });
 $("menuBtn").onclick = () => { $("side").classList.add("open"); $("scrim").classList.add("open"); };
+// Busca no menu: digite parte do nome (sem acento) e Enter abre a primeira opção. Atalho: tecla "/".
+const fold = v => String(v || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+function filterNav(){
+  const q = fold($("navQ").value); let first = null;
+  document.querySelectorAll(".side nav > *").forEach(el => {
+    if (el.classList.contains("ngroup")) return;
+    const hit = el.dataset.t !== "obra" && (!q || fold(el.textContent).includes(q));
+    el.classList.toggle("nhide", !hit); if (hit && !first) first = el;
+  });
+  document.querySelectorAll(".side nav .ngroup").forEach(g => {
+    let n = g.nextElementSibling, any = false;
+    while (n && !n.classList.contains("ngroup")) { if (!n.classList.contains("nhide")) any = true; n = n.nextElementSibling; }
+    g.classList.toggle("nhide", !any);
+  });
+  return first;
+}
+$("navQ").oninput = filterNav;
+$("navQ").onkeydown = e => {
+  if (e.key === "Enter") { const f = filterNav(); if (f) { go(f.dataset.t); $("navQ").value = ""; filterNav(); $("navQ").blur(); } }
+  if (e.key === "Escape") { $("navQ").value = ""; filterNav(); $("navQ").blur(); }
+};
+document.addEventListener("keydown", e => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "") || document.querySelector("dialog[open]");
+  if (!me || typing) return;
+  if (e.key === "/" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) {
+    e.preventDefault(); if (innerWidth <= 960) $("menuBtn").click(); $("navQ").focus();
+  }
+});
 $("scrim").onclick = () => { $("side").classList.remove("open"); $("scrim").classList.remove("open"); };
 
 // ---------- Visão geral ----------
@@ -832,9 +943,9 @@ function drawActivity(){
   const u = perDay(users, "created_at"), c = perDay(cmts, "created_at"), max = Math.max(1, ...u, ...c);
   const labels = [...Array(14)].map((_,i) => { const d = new Date(); d.setDate(d.getDate()-13+i); return d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}); });
   $("chart14").innerHTML = u.map((v,i) => `<div class="bc" title="${labels[i]}: ${v} usuário(s), ${c[i]} comentário(s)">
-    <div class="bp"><i style="height:${v*100/max}%;background:linear-gradient(#a58bff,#6d4dff)"></i><i style="height:${c[i]*100/max}%;background:linear-gradient(#ff7d95,#ff3d64)"></i></div>
+    <div class="bp"><i style="height:${v*100/max}%;background:linear-gradient(#86adff,#3d6df2)"></i><i style="height:${c[i]*100/max}%;background:linear-gradient(#ff7d95,#ff3d64)"></i></div>
     <span>${i%2 ? "" : labels[i]}</span></div>`).join("");
-  spark("spUsers", u, "#8b6cff"); spark("spCmts", c, "#2ecc71");
+  spark("spUsers", u, "#5b8cff"); spark("spCmts", c, "#2ecc71");
 }
 function renderHome(){
   const now = Date.now();
@@ -989,7 +1100,7 @@ async function loadStats(){
   const hrs = Array(24).fill(0); (data.hours || []).forEach(h => hrs[h.hour] = h.plays); const mh = Math.max(1, ...hrs);
   $("sHours").innerHTML = hrs.map((v,h) => `<div class="bc" title="${h}h: ${v}"><div class="bp"><i style="height:${v*100/mh}%;width:70%;max-width:12px;background:linear-gradient(#ffb36b,#ff6a3d)"></i></div><span>${h%3 ? "" : h+"h"}</span></div>`).join("");
   const act = data.active || [], ma = Math.max(1, ...act.map(a => a.users));
-  $("sActive").innerHTML = act.map(a => `<div class="bc" title="${a.day}: ${a.users}"><div class="bp"><i style="height:${a.users*100/ma}%;width:60%;max-width:16px;background:linear-gradient(#a58bff,#6d4dff)"></i></div><span>${a.day.slice(8)}/${a.day.slice(5,7)}</span></div>`).join("")
+  $("sActive").innerHTML = act.map(a => `<div class="bc" title="${a.day}: ${a.users}"><div class="bp"><i style="height:${a.users*100/ma}%;width:60%;max-width:16px;background:linear-gradient(#86adff,#3d6df2)"></i></div><span>${a.day.slice(8)}/${a.day.slice(5,7)}</span></div>`).join("")
     || '<div class="empty" style="grid-column:1/-1">Sem dados ainda.</div>';
   $("sActive").style.gridTemplateColumns = `repeat(${Math.max(act.length,1)},1fr)`;
 }
@@ -1710,7 +1821,7 @@ $("cbFilter").oninput = renderBlocks;
 
 let cFound = [];
 $("cSearch").onclick = async () => {
-  const v = $("cQ").value.trim(); if (!v) return toast("Digite o nome, o link ou o ID da obra");
+  const v = $("catQ").value.trim(); if (!v) return toast("Digite o nome, o link ou o ID da obra");
   const box = $("cResults"); box.innerHTML = '<p class="note">Procurando…</p>'; $("cPick").classList.add("hidden");
   try {
     const id = idFromInput(v);
@@ -1722,9 +1833,17 @@ $("cSearch").onclick = async () => {
     }
     box.innerHTML = cFound.map((a, i) => `<button onclick="pickBlock(${i})"><img src="${esc(a.poster_src || "")}" loading="lazy" alt=""><span>${esc(titleOf(a.titles))}${a.audio ? " · " + esc(a.audio) : ""}</span></button>`).join("")
       || '<p class="note">Nada encontrado (obras já bloqueadas não aparecem na busca).</p>';
-  } catch (e) { box.innerHTML = `<p class="note">${esc(e.message)}${idFromInput(v) ? " — ela pode já estar bloqueada." : ""}</p>`; }
+  } catch (e) {
+    const id = idFromInput(v);
+    // API fora do ar: com o link ou o ID dá para bloquear mesmo assim (o nome fica o que foi digitado).
+    if (id && !/não encontrado/i.test(e.message)) {
+      cFound = [{ id, titles: { BR: v.startsWith("http") ? id : v } }];
+      box.innerHTML = `<p class="note">${esc(e.message)} Dá para bloquear pelo ID mesmo assim:</p>`;
+      pickBlock(0);
+    } else box.innerHTML = `<p class="note">${esc(e.message)}${id ? " — ela pode já estar bloqueada." : ""}</p>`;
+  }
 };
-$("cQ").onkeydown = e => { if (e.key === "Enter") $("cSearch").click(); };
+$("catQ").onkeydown = e => { if (e.key === "Enter") $("cSearch").click(); };
 window.pickBlock = i => {
   cPicked = cFound[i]; if (!cPicked) return;
   $("cPickImg").src = cPicked.poster_src || ""; $("cPickTitle").textContent = titleOf(cPicked.titles);
