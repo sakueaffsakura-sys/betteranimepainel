@@ -2174,9 +2174,11 @@ window.delR = async id => { if (!confirm("Apagar este reporte?")) return; const 
 
 // ---------- Notificações ----------
 async function loadNotifs(){ loadedAt.notif = Date.now();
-  const { data } = await sb.from("notifications").select("*, profiles(email)").order("created_at",{ascending:false}).limit(100);
-  $("ntBody").innerHTML = (data||[]).map(n => `<tr><td>${new Date(n.created_at).toLocaleString("pt-BR")}</td><td><span class="tag ${n.kind==='vip'?'vip':'free'}">${n.kind}</span></td>
-    <td>${esc(n.about)}</td><td>${esc(n.message)}</td><td>${n.user_id ? esc(n.profiles?.email) : "Todos"}</td><td><button class="btn r s" onclick="delN(${n.id})">Apagar</button></td></tr>`).join("") || '<tr><td colspan="6" class="empty">Nenhuma notificação.</td></tr>';
+  // Cada conta só lê os avisos dela e os gerais; o painel vê todos por uma função só de admin.
+  const { data, error } = await sb.rpc("admin_notifications", { p_limit: 100 });
+  if (error) { $("ntBody").innerHTML = `<tr><td colspan="6" class="empty">Erro: ${esc(error.message)}</td></tr>`; return; }
+  $("ntBody").innerHTML = (data||[]).map(n => `<tr><td>${new Date(n.created_at).toLocaleString("pt-BR")}</td><td><span class="tag ${n.kind==='vip'?'vip':'free'}">${esc(n.kind)}</span></td>
+    <td>${esc(n.about)}</td><td>${esc(n.message)}</td><td>${n.user_id ? esc(n.email || n.name || "conta apagada") : "Todos"}</td><td><button class="btn r s" onclick="delN(${n.id})">Apagar</button></td></tr>`).join("") || '<tr><td colspan="6" class="empty">Nenhuma notificação.</td></tr>';
 }
 ["ntAbout","ntMsg"].forEach(id => $(id).addEventListener("input", () => {
   $(id+"C").textContent = $(id).value.length + "/" + $(id).maxLength;
@@ -2187,7 +2189,11 @@ $("ntBtn").onclick = async () => {
   const { error } = await sb.from("notifications").insert({ about:$("ntAbout").value.trim(), message:$("ntMsg").value.trim(), user_id:$("ntTo").value || null });
   if (error) return toast(error.message); toast("Enviada"); $("ntAbout").value = $("ntMsg").value = ""; loadNotifs();
 };
-window.delN = async id => { await sb.from("notifications").delete().eq("id", id); loadNotifs(); };
+window.delN = async id => {
+  if (!confirm("Apagar esta notificação?")) return;
+  const { error } = await sb.rpc("admin_delete_notification", { p_id: id });
+  if (error) return toast(error.message, "err"); toast("Notificação apagada", "ok"); loadNotifs();
+};
 
 // ---------- Aparência ----------
 let look = { bg_image_url:"", bg_dim:35, bg_stripe_color:"#1B3A6B", logo_url:"", seasonal_theme:"none", snow_amount:40 }, bgFile = null, logoFile = null;
