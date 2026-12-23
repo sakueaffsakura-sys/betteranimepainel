@@ -534,6 +534,22 @@ th.sort::after{color:var(--acc)}
     <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="avNewName" maxlength="40" placeholder="Nome da coluna" style="flex:1;min-width:200px">
     <button class="btn" id="avNewBtn">Criar coluna</button></div>
   </div>
+  <div class="card" id="avBulk"><h3>Adicionar em massa por link</h3>
+    <p class="note" style="margin-top:0">Escreva o nome da coluna (se ainda não existir, ela é criada) e cole os links das fotos embaixo, <b>um por linha</b>. Links repetidos ou que já estão na coluna são pulados. Só use imagens que você pode usar.</p>
+    <input id="avBulkName" maxlength="40" placeholder="Nome da coluna (ex.: Mochi)" list="avNames" autocomplete="off" style="width:100%">
+    <datalist id="avNames"></datalist>
+    <textarea id="avBulkLinks" rows="8" spellcheck="false" placeholder="https://exemplo.com/foto1.jpg&#10;https://exemplo.com/foto2.png&#10;https://exemplo.com/foto3.webp" style="margin-top:8px;width:100%;font-family:ui-monospace,Consolas,monospace;font-size:13px"></textarea>
+    <p id="avBulkCount" class="note" style="margin:6px 0 4px"></p>
+    <div class="chk"><input type="checkbox" id="avBulkCopy" checked><label for="avBulkCopy">Guardar uma cópia no Better Anime (corta em quadrado 256×256). Se o site da foto não deixar copiar, fica o link.</label></div>
+    <div class="chk"><input type="checkbox" id="avBulkSkip" checked><label for="avBulkSkip">Pular links que não abrem</label></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn" id="avBulkBtn">Adicionar fotos</button>
+      <button class="btn g" id="avBulkPrev">Ver prévia</button>
+      <button class="btn g" id="avBulkClear">Limpar</button>
+    </div>
+    <div id="avBulkProg" class="hidden" style="margin-top:12px"><div style="height:8px;border-radius:99px;background:#26263a;overflow:hidden"><div id="avBulkBar" style="height:100%;width:0;background:var(--ac,#4a77f0);transition:width .2s"></div></div><p id="avBulkTxt" class="note" style="margin:6px 0 0"></p></div>
+    <div id="avBulkGrid" class="avGrid" style="margin-top:12px"></div>
+  </div>
   <div class="card" id="avDrop"><h3>Enviar uma pasta do PC</h3>
     <p class="note" style="margin-top:0">Escolha uma pasta: cada <b>subpasta</b> vira uma coluna com o nome dela, e as fotos soltas na pasta vão para uma coluna com o nome da pasta. Se a coluna já existe, as fotos entram nela. As fotos são cortadas em quadrado, reduzidas para 256×256 e guardadas no armazenamento do Supabase (só use imagens que você pode usar). Foto repetida é pulada. Também dá para arrastar a pasta ou as fotos para cá.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -2375,13 +2391,15 @@ async function loadAvatars(){
   renderAvatars();
 }
 function renderAvatars(){
+  $("avNames").innerHTML = avGroups.map(g => `<option value="${esc(g.name)}"></option>`).join("");
+  avBulkCount();
   if (!avGroups.length) { $("avGroups").innerHTML = `<div class="card"><div class="empty">Nenhuma coluna ainda. Crie a primeira acima.</div></div>`; return; }
   $("avGroups").innerHTML = avGroups.map((g, gi) => `<div class="card">
     <div class="avHead"><h3>${esc(g.name)} <small style="color:var(--mut);font-weight:400">· ${g.avatar_images.length} foto(s)</small></h3>
       <button class="btn s g" onclick="avMoveGroup(${g.id},-1)" ${gi===0?"disabled":""} title="Subir">↑</button>
       <button class="btn s g" onclick="avMoveGroup(${g.id},1)" ${gi===avGroups.length-1?"disabled":""} title="Descer">↓</button>
       <button class="btn s g" onclick="avRename(${g.id})">Renomear</button>
-      <button class="btn s g" onclick="avAddLink(${g.id})">Colar link</button>
+      <button class="btn s g" onclick="avAddLink(${g.id})">Colar links</button>
       <label class="btn s g" style="cursor:pointer" title="Enviar todas as fotos de uma pasta para esta coluna">Enviar pasta<input type="file" webkitdirectory directory multiple hidden onchange="avUpload(${g.id}, this)"></label>
       <button class="btn s" style="background:#e5484d" onclick="avDelGroup(${g.id})">Apagar coluna</button></div>
     <div class="avGrid">${g.avatar_images.map((im, ii) => `<div class="avItem"><img src="${esc(im.url)}" loading="lazy" alt="">
@@ -2444,10 +2462,144 @@ async function avInsert(gid, urls){
   const { error } = await sb.from("avatar_images").insert(urls.map(url => ({ group_id: gid, url, position: pos++ })));
   if (error) throw error;
 }
-window.avAddLink = async gid => {
-  const url = (prompt("Cole o link da imagem (https://...)") || "").trim(); if (!url) return;
-  if (!/^https:\/\/\S+$/.test(url)) { toast("Link inválido: use https://"); return; }
-  try { await avInsert(gid, [url]); toast("Foto adicionada", "ok"); loadAvatars(); } catch (e) { toast("Erro: " + e.message); }
+// "Colar links" de uma coluna: abre o cartão de adicionar em massa já com o nome dela.
+window.avAddLink = gid => {
+  const g = avGroups.find(x => x.id === gid); if (!g) return;
+  $("avBulkName").value = g.name; avBulkCount();
+  $("avBulk").scrollIntoView({ behavior: "smooth", block: "start" });
+  setTimeout(() => $("avBulkLinks").focus(), 300);
+};
+
+// ---------- Adicionar em massa por link ----------
+const AV_BULK_MAX = 2000;
+// Um link por linha (aceita também separados por espaço ou vírgula). "www.site.com/x.jpg" vira https://; http:// vira https://.
+function avParseLinks(text){
+  const seen = new Set(), ok = [], bad = []; let dup = 0;
+  // Cada linha: os pedaços com ponto são links; uma linha só de palavras conta como inválida.
+  const tokens = [];
+  for (const line of text.split(/[\r\n]+/)) {
+    const parts = line.split(/[\s,;]+/).filter(Boolean), links = parts.filter(t => t.includes("."));
+    if (links.length) tokens.push(...links); else if (line.trim()) bad.push(line.trim());
+  }
+  for (let raw of tokens) {
+    raw = raw.trim().replace(/^["'<(]+|[">)]+$/g, ""); if (!raw) continue;
+    let u = raw;
+    if (/^\/\//.test(u)) u = "https:" + u;
+    else if (/^http:\/\//i.test(u)) u = "https://" + u.slice(7);
+    else if (!/^https:\/\//i.test(u)) u = "https://" + u;
+    let url;
+    try { url = new URL(u); } catch { bad.push(raw); continue; }
+    if (url.protocol !== "https:" || !url.hostname.includes(".")) { bad.push(raw); continue; }
+    const href = url.href;
+    if (seen.has(href)) { dup++; continue; }
+    seen.add(href); ok.push(href);
+  }
+  return { ok, bad, dup };
+}
+function avBulkTarget(){
+  const name = $("avBulkName").value.trim();
+  return avGroups.find(x => x.name.trim().toLowerCase() === name.toLowerCase()) || null;
+}
+function avBulkCount(){
+  const el = $("avBulkCount"); if (!el) return;
+  const { ok, bad, dup } = avParseLinks($("avBulkLinks").value);
+  const g = avBulkTarget(), have = new Set(g ? g.avatar_images.map(im => im.url) : []);
+  const inCol = ok.filter(u => have.has(u)).length;
+  const name = $("avBulkName").value.trim();
+  if (!ok.length && !bad.length) { el.textContent = name ? (g ? `Coluna "${g.name}" (${g.avatar_images.length} foto(s)). Cole os links embaixo.` : `A coluna "${name}" será criada.`) : ""; return; }
+  el.textContent = `${ok.length - inCol} link(s) novo(s)` + (inCol ? ` · ${inCol} já na coluna` : "") + (dup ? ` · ${dup} repetido(s)` : "")
+    + (bad.length ? ` · ${bad.length} inválido(s)` : "") + (name ? (g ? ` → coluna "${g.name}"` : ` → nova coluna "${name}"`) : "");
+}
+$("avBulkLinks").addEventListener("input", avBulkCount);
+$("avBulkName").addEventListener("input", avBulkCount);
+$("avBulkClear").onclick = () => { $("avBulkLinks").value = ""; $("avBulkGrid").innerHTML = ""; $("avBulkProg").classList.add("hidden"); avBulkCount(); };
+
+// A foto abre? (carrega a imagem, até 15 s)
+function avProbe(url){
+  return new Promise(res => {
+    const im = new Image(); let done = false;
+    const end = ok => { if (!done) { done = true; clearTimeout(t); res(ok && im.naturalWidth > 0); } };
+    const t = setTimeout(() => end(false), 15000);
+    im.onload = () => end(true); im.onerror = () => end(false);
+    im.referrerPolicy = "no-referrer"; im.src = url;
+  });
+}
+// Copia a foto para o armazenamento (precisa que o site dela permita); null se não deu.
+async function avCopy(url, gid){
+  try {
+    const r = await fetch(url, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" });
+    if (!r.ok) return null;
+    const blob = await r.blob();
+    if (blob.size > 15 * 1024 * 1024) return null;
+    const { blob: out, hash, ext } = await avPrepare(new File([blob], "foto", { type: blob.type || "image/jpeg" }));
+    const path = `g${gid}/${hash}.${ext}`;
+    const pub = sb.storage.from(AV_BUCKET).getPublicUrl(path).data.publicUrl;
+    const { error } = await sb.storage.from(AV_BUCKET).upload(path, out, { contentType: out.type, cacheControl: "31536000", upsert: true });
+    return error ? null : pub;
+  } catch { return null; }
+}
+async function avPool(items, n, fn){
+  const queue = items.map((x, i) => [x, i]);
+  await Promise.all(Array.from({ length: Math.min(n, queue.length) }, async () => {
+    while (queue.length) { const [x, i] = queue.shift(); await fn(x, i); }
+  }));
+}
+$("avBulkPrev").onclick = async () => {
+  const { ok } = avParseLinks($("avBulkLinks").value);
+  if (!ok.length) { toast("Cole pelo menos um link de foto"); return; }
+  const list = ok.slice(0, 300);
+  $("avBulkGrid").innerHTML = list.map((u, i) => `<div class="avItem" id="avPv${i}" title="${esc(u)}"><img src="${esc(u)}" referrerpolicy="no-referrer" loading="lazy" alt="" onerror="this.style.borderColor='#e5484d';this.style.opacity='.35';this.parentNode.title='Não abriu: '+this.parentNode.title"></div>`).join("")
+    + (ok.length > list.length ? `<p class="note" style="width:100%">Prévia das primeiras ${list.length} de ${ok.length}.</p>` : "");
+};
+$("avBulkBtn").onclick = async () => {
+  const btn = $("avBulkBtn");
+  const name = $("avBulkName").value.trim();
+  if (!name) { toast("Escreva o nome da coluna"); $("avBulkName").focus(); return; }
+  const { ok, bad } = avParseLinks($("avBulkLinks").value);
+  if (!ok.length) { toast(bad.length ? "Nenhum link válido (use links de imagem, um por linha)" : "Cole pelo menos um link de foto"); return; }
+  if (ok.length > AV_BULK_MAX) { toast(`São ${ok.length} links; adicione no máximo ${AV_BULK_MAX} por vez`); return; }
+  const copy = $("avBulkCopy").checked, skip = $("avBulkSkip").checked;
+  btn.disabled = true;
+  const prog = $("avBulkProg"), bar = $("avBulkBar"), txt = $("avBulkTxt"); prog.classList.remove("hidden");
+  let done = 0, copied = 0, linked = 0, broken = 0, already = 0;
+  const tick = () => { bar.style.width = `${Math.round(done / ok.length * 100)}%`; txt.textContent = `Conferindo ${done} de ${ok.length}… (${copied + linked} prontas${broken ? `, ${broken} não abriram` : ""}${already ? `, ${already} já estavam` : ""})`; };
+  tick();
+  try {
+    let g = avBulkTarget();
+    if (!g) {
+      const pos = avGroups.length ? Math.max(...avGroups.map(x => x.position)) + 1 : 0;
+      const { data, error } = await sb.from("avatar_groups").insert({ name: name.slice(0, 40), position: pos }).select("id,name,position").single();
+      if (error) throw error;
+      g = { ...data, avatar_images: [] }; avGroups.push(g);
+    }
+    const have = new Set(g.avatar_images.map(im => im.url));
+    const result = new Array(ok.length).fill(null);
+    await avPool(ok, 6, async (url, i) => {
+      try {
+        if (have.has(url)) { already++; return; }
+        if (copy) {
+          const pub = await avCopy(url, g.id);
+          if (pub) { if (have.has(pub)) already++; else { result[i] = pub; copied++; } return; }
+        }
+        if (skip && !(await avProbe(url))) { broken++; return; }
+        result[i] = url; linked++;
+      } finally { done++; tick(); }
+    });
+    // Mantém a ordem em que os links foram colados; tira cópias iguais.
+    const urls = [...new Set(result.filter(Boolean))].filter(u => !have.has(u));
+    for (let k = 0; k < urls.length; k += 500) await avInsert(g.id, urls.slice(k, k + 500)).then(() => g.avatar_images.push(...urls.slice(k, k + 500).map(url => ({ url, position: 0, id: 0 }))));
+    const msg = `${urls.length} foto(s) adicionada(s) em "${g.name}"` + (copied && copy ? ` (${copied} copiadas, ${linked} como link)` : "")
+      + (broken ? `, ${broken} não ${broken === 1 ? "abriu" : "abriram"}` : "") + (already ? `, ${already} já ${already === 1 ? "estava" : "estavam"} na coluna` : "") + (bad.length ? `, ${bad.length} link(s) inválido(s)` : "");
+    txt.textContent = "Pronto: " + msg + ".";
+    toast(msg, broken || bad.length ? "warn" : "ok");
+    if (urls.length) { $("avBulkLinks").value = ""; $("avBulkGrid").innerHTML = ""; }
+  } catch (e) {
+    toast("Erro ao adicionar: " + (e.message || e), "err");
+    txt.textContent = "Erro: " + (e.message || e);
+  } finally {
+    bar.style.width = "100%"; btn.disabled = false;
+    loadAvatars();
+  }
 };
 window.avUpload = async (gid, input) => {
   const files = [...input.files]; input.value = ""; if (!files.length) return;
