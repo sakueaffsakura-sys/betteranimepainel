@@ -133,8 +133,10 @@ fun CloudGate(content: @Composable () -> Unit) {
 @Composable
 private fun NotificationsDialog(context: Context) {
     val prefs = remember { context.getSharedPreferences("cloud_notices", Context.MODE_PRIVATE) }
-    val key = "last_" + (Cloud.userId ?: "")
-    val queue = remember { mutableStateListOf<Cloud.Notice>() }
+    val uid = Cloud.userId
+    val key = "last_" + (uid ?: "")
+    // A fila é de cada conta: trocar de conta no mesmo celular não mostra os avisos da conta anterior.
+    val queue = remember(uid) { mutableStateListOf<Cloud.Notice>() }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(Cloud.userId) {
         var lastProfile = 0L
@@ -144,7 +146,16 @@ private fun NotificationsDialog(context: Context) {
             if (System.currentTimeMillis() - lastProfile > 5 * 60_000L) { AppState.refreshProfile(); lastProfile = System.currentTimeMillis() }
             val last = prefs.getLong(key, 0L)
             runCatching { Cloud.notificationsAfter(last) }.onSuccess { list ->
-                list.filter { n -> queue.none { it.id == n.id } }.forEach { queue.add(it) }
+                if (Cloud.userId != uid) return@onSuccess
+                val firstTime = !prefs.contains(key)
+                val weekAgo = System.currentTimeMillis() - 7 * 24 * 3_600_000L
+                // Aviso de VIP só para quem ainda é VIP; numa conta recém-entrada, só os avisos da última semana.
+                val (show, skip) = list.partition { n ->
+                    (n.kind != "vip" || AppState.isVip) && (!firstTime || n.createdAt == 0L || n.createdAt >= weekAgo)
+                }
+                if (skip.isNotEmpty() && show.isEmpty()) prefs.edit().putLong(key, maxOf(last, skip.maxOf { it.id })).apply()
+                else if (firstTime && show.isEmpty()) prefs.edit().putLong(key, last).apply()
+                show.filter { n -> queue.none { it.id == n.id } }.forEach { queue.add(it) }
             }
             delay(60_000L)
         }
