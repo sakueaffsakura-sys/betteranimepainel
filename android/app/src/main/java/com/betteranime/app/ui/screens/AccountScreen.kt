@@ -203,7 +203,7 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                                 fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(16.dp))
                             // Números: Seguindo, Seguidores e episódios assistidos.
-                            Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 Stat(card?.following, "Seguindo") { com.betteranime.app.ui.SiteNav.open("/amigos") }
                                 Stat(card?.followers, "Seguidores") { com.betteranime.app.ui.SiteNav.open("/amigos") }
                                 Stat(AppState.watched.values.sumOf { it.size }, "Assistidos") { com.betteranime.app.ui.SiteNav.history() }
@@ -222,9 +222,9 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                                 }
                                 Spacer(Modifier.height(6.dp))
                             }
-                            Box(Modifier.size(116.dp)) {
+                            Box(Modifier.size(104.dp)) {
                                 Box(
-                                    Modifier.size(116.dp).clip(CircleShape).border(3.dp, AvatarRing, CircleShape).background(Color(0xFF1C1B22))
+                                    Modifier.size(104.dp).clip(CircleShape).border(3.dp, AvatarRing, CircleShape).background(Color(0xFF1C1B22))
                                         .clickable(enabled = !uploading) { showGallery = true },
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -383,8 +383,8 @@ private fun StatusChip() {
 private fun Stat(value: Int?, label: String, onClick: () -> Unit) {
     Column(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 2.dp)) {
         Text(value?.let { java.text.NumberFormat.getIntegerInstance(java.util.Locale("pt", "BR")).format(it) } ?: "–",
-            color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = Color(0xFFB9BCCB), fontSize = 14.sp)
+            color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, color = Color(0xFFB9BCCB), fontSize = 13.sp, maxLines = 1, softWrap = false)
     }
 }
 
