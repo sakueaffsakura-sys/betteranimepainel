@@ -32,6 +32,9 @@ import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PersonAddAlt
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.onSizeChanged
@@ -106,7 +109,9 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
     var editMenu by remember { mutableStateOf(false) }
     var headerPx by remember { mutableIntStateOf(0) }
     // Proporção do banner (largura/altura), para a capa acompanhar o tamanho da imagem, GIF ou vídeo.
-    var bannerRatio by remember(AppState.bannerUrl) { mutableStateOf<Float?>(null) }
+    var bannerRatio by remember(AppState.bannerUrl) { mutableStateOf(knownBannerRatio(AppState.bannerUrl)) }
+    // Som do banner em vídeo: começa ligado toda vez; o botão de som silencia só agora.
+    var muted by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val nameFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     // Avisos ainda não vistos (o número no sino).
@@ -144,13 +149,14 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
             // A capa segue o tamanho do banner (como no TikTok): banner largo = capa baixa; alto = capa alta.
             val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
             val coverH = (bannerRatio?.let { screenW / it } ?: 300f).coerceIn(250f, 560f).dp
+            val coverPx = with(androidx.compose.ui.platform.LocalDensity.current) { coverH.roundToPx() }
             Box(Modifier.fillMaxWidth().onSizeChanged { headerPx = it.height }) {
                 val art = com.betteranime.app.data.Appearance.background
                 Box(Modifier.fillMaxWidth().height(coverH)) {
                     // Capa: o banner escolhido (imagem, GIF ou vídeo com som); sem banner, a imagem de fundo do app.
                     if (AppState.bannerUrl.isNotBlank())
-                        BannerArt(AppState.bannerUrl, Modifier.matchParentSize(), sound = !showBanners && !showGallery,
-                            onRatio = { bannerRatio = it })
+                        BannerArt(AppState.bannerUrl, Modifier.matchParentSize(), sound = !muted && !showBanners && !showGallery,
+                            active = !showBanners && scroll.value < coverPx, onRatio = { bannerRatio = it })
                     else if (art != null) Image(remember(art) { art.asImageBitmap() }, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
                     else Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(CoverTop, CoverMid))))
                     Box(Modifier.matchParentSize().background(Brush.verticalGradient(
@@ -174,7 +180,20 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                                 MenuRow(Icons.Outlined.Public, "Ver meu perfil público") {
                                     editMenu = false; Cloud.userId?.let { com.betteranime.app.ui.SiteNav.open("/u/$it") }
                                 }
+                                MenuRow(Icons.Outlined.Share, "Compartilhar meu perfil") {
+                                    editMenu = false
+                                    Cloud.userId?.let { id ->
+                                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                            .putExtra(android.content.Intent.EXTRA_TEXT, "Me segue no Better Anime: https://betteranime.org/u/$id")
+                                        runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartilhar perfil")) }
+                                    }
+                                }
                             }
+                        }
+                        if (isVideoBanner(AppState.bannerUrl)) {
+                            Spacer(Modifier.width(10.dp))
+                            RoundButton(if (muted) Icons.AutoMirrored.Outlined.VolumeOff else Icons.AutoMirrored.Outlined.VolumeUp,
+                                if (muted) "Ligar o som do banner" else "Tirar o som do banner") { muted = !muted }
                         }
                         if (AppState.isVip) {
                             Spacer(Modifier.width(10.dp))
@@ -206,8 +225,9 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                                 if (card?.verified == true) { Spacer(Modifier.width(6.dp)); VerifiedBadge(22.dp) }
                                 Icon(Icons.Filled.ArrowDropDown, "Trocar perfil", tint = Color.White, modifier = Modifier.size(30.dp))
                             }
-                            Text("@" + AppState.email.substringBefore('@').ifBlank { AppState.displayName }, color = Color(0xFFB9BCCB),
-                                fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val handle = "@" + AppState.email.substringBefore('@').ifBlank { AppState.displayName }
+                            Text(handle, color = Color(0xFFB9BCCB), fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { copy("Usuário", handle) })
                             Spacer(Modifier.height(16.dp))
                             // Números: Seguindo, Seguidores e episódios assistidos.
                             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -216,13 +236,9 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                                 Stat(AppState.watched.values.sumOf { it.size }, "Assistidos") { com.betteranime.app.ui.SiteNav.history() }
                             }
                         }
-                        // Foto com o "+" para trocar e o balão (Boas festas no Natal, VIP para quem é VIP).
+                        // Foto com o "+" para trocar e o balão VIP para quem é VIP.
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            val bubble = when {
-                                com.betteranime.app.data.Appearance.seasonal == "natal" -> "Boas festas"
-                                AppState.isVip -> "VIP 👑"
-                                else -> null
-                            }
+                            val bubble = if (AppState.isVip) "VIP 👑" else null
                             if (bubble != null) {
                                 Box(Modifier.offset(x = 6.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xF2EEF0F7)).padding(horizontal = 14.dp, vertical = 7.dp)) {
                                     Text(bubble, color = Color(0xFF1B1D2A), fontSize = 14.sp, fontWeight = FontWeight.Medium)
