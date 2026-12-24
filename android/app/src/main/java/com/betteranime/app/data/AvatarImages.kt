@@ -61,6 +61,32 @@ object ImageDisk {
 /** Banners do perfil (imagens largas, 3:1): cache pequeno e reduzidas para a largura da tela. */
 object BannerImages {
     private val cache = LruCache<String, Bitmap>(10)
+    private val animatedUrls = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    /** GIF ou WebP com animação? (pelo começo do arquivo) */
+    private fun isAnimated(b: ByteArray): Boolean {
+        if (b.size > 4 && b[0] == 'G'.code.toByte() && b[1] == 'I'.code.toByte() && b[2] == 'F'.code.toByte()) return true
+        if (b.size > 21 && String(b, 0, 4, Charsets.ISO_8859_1) == "RIFF" && String(b, 8, 4, Charsets.ISO_8859_1) == "WEBP" &&
+            String(b, 12, 4, Charsets.ISO_8859_1) == "VP8X") return (b[20].toInt() and 0x02) != 0
+        return false
+    }
+
+    /**
+     * Banner animado (Android 9+): devolve uma animação nova a cada chamada (cada tela anima a sua).
+     * Null quando a imagem não é animada ou o aparelho não anima: aí vale a imagem parada de [load].
+     */
+    suspend fun animated(url: String): android.graphics.drawable.Drawable? = withContext(Dispatchers.IO) {
+        if (android.os.Build.VERSION.SDK_INT < 28 || !url.startsWith("https://") || animatedUrls[url] == false) return@withContext null
+        runCatching {
+            val bytes = ImageDisk.bytes(url, 12 * 1024 * 1024) ?: return@runCatching null
+            if (!isAnimated(bytes)) { animatedUrls[url] = false; return@runCatching null }
+            val d = android.graphics.ImageDecoder.decodeDrawable(android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes))) { decoder, info, _ ->
+                val w = info.size.width; val h = info.size.height
+                if (w > 900 && h > 0) decoder.setTargetSize(900, (h * 900L / w).toInt().coerceAtLeast(1))
+            }
+            if (d is android.graphics.drawable.AnimatedImageDrawable) { animatedUrls[url] = true; d } else { animatedUrls[url] = false; null }
+        }.getOrNull()
+    }
     private val failed = java.util.concurrent.ConcurrentHashMap<String, Long>()
     fun peek(url: String): Bitmap? = if (url.startsWith("https://")) cache.get(url) else null
     suspend fun load(url: String): Bitmap? = withContext(Dispatchers.IO) {

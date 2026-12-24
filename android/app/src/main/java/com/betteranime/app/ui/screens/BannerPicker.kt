@@ -40,11 +40,29 @@ private val Picked = Color(0xFF2A4CF0)
 @Composable
 internal fun BannerArt(url: String, modifier: Modifier = Modifier) {
     var bitmap by remember(url) { mutableStateOf(BannerImages.peek(url)) }
-    LaunchedEffect(url) { if (bitmap == null && url.startsWith("https://")) bitmap = BannerImages.load(url) }
+    var anim by remember(url) { mutableStateOf<android.graphics.drawable.Drawable?>(null) }
+    LaunchedEffect(url) {
+        if (!url.startsWith("https://")) return@LaunchedEffect
+        // GIF/WebP animado: anima (Android 9+); senão, a imagem parada.
+        BannerImages.animated(url)?.let { anim = it; return@LaunchedEffect }
+        if (bitmap == null) bitmap = BannerImages.load(url)
+    }
+    DisposableEffect(anim) {
+        onDispose { if (android.os.Build.VERSION.SDK_INT >= 28) (anim as? android.graphics.drawable.AnimatedImageDrawable)?.stop() }
+    }
     val b = bitmap
+    val a = anim
     val fallback = com.betteranime.app.data.Appearance.background
     Box(modifier.background(Color(0xFF1C1D27))) {
         when {
+            a != null -> androidx.compose.ui.viewinterop.AndroidView(
+                factory = { ctx -> android.widget.ImageView(ctx).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP } },
+                update = { view ->
+                    if (view.drawable !== a) view.setImageDrawable(a)
+                    if (android.os.Build.VERSION.SDK_INT >= 28) (a as? android.graphics.drawable.AnimatedImageDrawable)?.start()
+                },
+                modifier = Modifier.matchParentSize()
+            )
             b != null -> Image(remember(b) { b.asImageBitmap() }, "Banner", Modifier.matchParentSize(), contentScale = ContentScale.Crop)
             url.isBlank() && fallback != null -> Image(remember(fallback) { fallback.asImageBitmap() }, "Capa padrão", Modifier.matchParentSize(), contentScale = ContentScale.Crop)
             url.isBlank() -> Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0xFF1B2450), Color(0xFF12121A)))))

@@ -85,6 +85,8 @@ private fun BetterAnimeContent(nav: AppNavigator) {
     val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
     SiteNav.open = { path -> nav.push(Route.Site(path)) }
     SiteNav.replace = { path -> nav.replaceTop(Route.Site(path)) }
+    SiteNav.notices = { nav.push(Route.Notices) }
+    SiteNav.history = { nav.push(Route.History) }
     // Veio de uma notificação de convite: abre a sala (depois de entrar na conta).
     val pendingPath = SiteNav.pending
     LaunchedEffect(pendingPath, AppState.signedIn, AppState.choosingProfile) {
@@ -159,6 +161,7 @@ private fun BetterAnimeContent(nav: AppNavigator) {
                 Route.Films -> AnimeListScreen(openMenu, openSearch, openAnime, films = true)
                 Route.Calendar -> CalendarScreen(openMenu, openSearch, onOpenRemote = { nav.push(Route.OnlineDetail(CatalogRef(it.title, it.path))) })
                 Route.History -> HistoryScreen(openMenu, openSearch, resume)
+                Route.Notices -> com.betteranime.app.ui.screens.NoticesScreen(onBack = { nav.back(route) })
                 Route.Search -> SearchScreen(onBack = { nav.back(route) }, onOpenAnime = openAnime)
                 Route.Account -> AccountScreen(openMenu, openSearch)
                 Route.Settings -> SettingsScreen(openMenu, openSearch, onDownloads = { nav.push(Route.Downloads) })

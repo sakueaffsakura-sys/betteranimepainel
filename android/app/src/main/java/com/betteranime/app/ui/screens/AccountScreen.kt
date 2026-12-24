@@ -27,6 +27,14 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Wallpaper
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Face
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.PersonAddAlt
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
@@ -95,6 +103,13 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
     var askDelete by remember { mutableStateOf(false) }
     var showGallery by remember { mutableStateOf(false) }
     var showBanners by remember { mutableStateOf(false) }
+    var editMenu by remember { mutableStateOf(false) }
+    var headerPx by remember { mutableIntStateOf(0) }
+    val scroll = rememberScrollState()
+    val nameFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    // Avisos ainda não vistos (o número no sino).
+    var unread by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Cloud.userId) { unread = com.betteranime.app.data.NoticeStore.unread(context) }
     var savingBanner by remember { mutableStateOf(false) }
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
 
@@ -122,47 +137,77 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize().background(BAColors.Background)) {
-        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
-            // ---------- Capa: imagem de fundo do app, nome, @, foto e números ----------
-            Box(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(scroll).navigationBarsPadding()) {
+            // ---------- Capa no modelo de perfil: banner (anima GIF), botões redondos, nome, números e foto ----------
+            Box(Modifier.fillMaxWidth().onSizeChanged { headerPx = it.height }) {
                 val art = com.betteranime.app.data.Appearance.background
                 Box(Modifier.matchParentSize()) {
-                    // Capa: o banner escolhido; sem banner, a imagem de fundo do app.
+                    // Capa: o banner escolhido; sem banner, a imagem de fundo do app (ou o azul do app).
                     if (AppState.bannerUrl.isNotBlank()) BannerArt(AppState.bannerUrl, Modifier.matchParentSize())
                     else if (art != null) Image(remember(art) { art.asImageBitmap() }, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
                     else Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(CoverTop, CoverMid))))
                     Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-                        0f to BAColors.Background.copy(alpha = 0.55f), 0.35f to BAColors.Background.copy(alpha = 0.25f),
-                        0.75f to BAColors.Background.copy(alpha = 0.75f), 1f to BAColors.Background)))
+                        0f to BAColors.Background.copy(alpha = 0.35f), 0.3f to Color.Transparent,
+                        0.62f to BAColors.Background.copy(alpha = 0.55f), 1f to BAColors.Background)))
                 }
                 Column(Modifier.fillMaxWidth()) {
-                    BATopBar(onMenu, onSearch, transparent = true)
-                    // Trocar o banner da capa (galeria do painel).
-                    Row(
-                        Modifier.padding(start = 18.dp).height(34.dp).clip(RoundedCornerShape(17.dp)).background(Color(0x8C0B0C14))
-                            .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(17.dp)).clickable(enabled = !savingBanner) { showBanners = true }
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (savingBanner) CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
-                        else Icon(Icons.Outlined.Wallpaper, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Banner", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    // Topo: editar, VIP | avisos, adicionar amigo, menu.
+                    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Box {
+                            RoundButton(Icons.Outlined.Edit, "Editar perfil") { editMenu = true }
+                            androidx.compose.material3.DropdownMenu(expanded = editMenu, onDismissRequest = { editMenu = false },
+                                containerColor = Color(0xFF1E2030)) {
+                                MenuRow(Icons.Outlined.Wallpaper, "Trocar banner") { editMenu = false; showBanners = true }
+                                MenuRow(Icons.Outlined.Face, "Trocar foto") { editMenu = false; showGallery = true }
+                                MenuRow(Icons.Filled.Person, "Editar nome") {
+                                    editMenu = false
+                                    scope.launch { scroll.animateScrollTo(headerPx); runCatching { nameFocus.requestFocus() } }
+                                }
+                                MenuRow(Icons.Outlined.Public, "Ver meu perfil público") {
+                                    editMenu = false; Cloud.userId?.let { com.betteranime.app.ui.SiteNav.open("/u/$it") }
+                                }
+                            }
+                        }
+                        if (AppState.isVip) {
+                            Spacer(Modifier.width(10.dp))
+                            Box(Modifier.size(34.dp).clip(CircleShape).background(Brush.verticalGradient(listOf(Color(0xFFFFD45C), Color(0xFFE2A21B))))
+                                .border(2.dp, Color(0xFFFFF1B8), CircleShape).clickable { toast(AppState.vipUntil?.let { "VIP até " + dateBR(it) } ?: "Conta VIP") },
+                                contentAlignment = Alignment.Center) { Text("👑", fontSize = 16.sp) }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Box {
+                            RoundButton(Icons.Outlined.Notifications, "Avisos") { com.betteranime.app.ui.SiteNav.notices() }
+                            if (unread > 0) Box(Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 2.dp).clip(RoundedCornerShape(6.dp))
+                                .background(Color.White).padding(horizontal = 5.dp, vertical = 1.dp)) {
+                                Text(if (unread > 99) "99+" else unread.toString(), color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        RoundButton(Icons.Outlined.PersonAddAlt, "Adicionar amigos") { com.betteranime.app.ui.SiteNav.open("/amigos") }
+                        Spacer(Modifier.width(10.dp))
+                        RoundButton(Icons.Filled.Menu, "Menu", onClick = onMenu)
                     }
-                    Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.Bottom) {
-                        Column(Modifier.weight(1f).padding(bottom = 18.dp)) {
+                    Spacer(Modifier.height(56.dp))
+                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.Bottom) {
+                        Column(Modifier.weight(1f)) {
                             // Nome do perfil em uso; a setinha troca de perfil.
                             Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { AppState.choosingProfile = true }.padding(end = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
-                                Text(AppState.profileName.ifBlank { AppState.displayName }, color = Color.White, fontSize = 30.sp,
-                                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                Text(AppState.profileName.ifBlank { AppState.displayName }, color = Color.White, fontSize = 31.sp,
+                                    fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                                 if (card?.verified == true) { Spacer(Modifier.width(6.dp)); VerifiedBadge(22.dp) }
                                 Icon(Icons.Filled.ArrowDropDown, "Trocar perfil", tint = Color.White, modifier = Modifier.size(30.dp))
                             }
-                            Text("@" + AppState.email.substringBefore('@').ifBlank { AppState.displayName }, color = Color(0xFFC9CBD6),
+                            Text("@" + AppState.email.substringBefore('@').ifBlank { AppState.displayName }, color = Color(0xFFB9BCCB),
                                 fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(10.dp))
-                            StatusChip()
+                            Spacer(Modifier.height(16.dp))
+                            // Números: Seguindo, Seguidores e episódios assistidos.
+                            Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
+                                Stat(card?.following, "Seguindo") { com.betteranime.app.ui.SiteNav.open("/amigos") }
+                                Stat(card?.followers, "Seguidores") { com.betteranime.app.ui.SiteNav.open("/amigos") }
+                                Stat(AppState.watched.values.sumOf { it.size }, "Assistidos") { com.betteranime.app.ui.SiteNav.history() }
+                            }
                         }
                         // Foto com o "+" para trocar e o balão (Boas festas no Natal, VIP para quem é VIP).
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -172,14 +217,14 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                                 else -> null
                             }
                             if (bubble != null) {
-                                Box(Modifier.offset(x = 10.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xF2E9ECF6)).padding(horizontal = 14.dp, vertical = 7.dp)) {
+                                Box(Modifier.offset(x = 6.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xF2EEF0F7)).padding(horizontal = 14.dp, vertical = 7.dp)) {
                                     Text(bubble, color = Color(0xFF1B1D2A), fontSize = 14.sp, fontWeight = FontWeight.Medium)
                                 }
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(6.dp))
                             }
-                            Box(Modifier.size(118.dp)) {
+                            Box(Modifier.size(116.dp)) {
                                 Box(
-                                    Modifier.size(118.dp).clip(CircleShape).border(3.dp, AvatarRing, CircleShape).background(Color(0xFF1C1B22))
+                                    Modifier.size(116.dp).clip(CircleShape).border(3.dp, AvatarRing, CircleShape).background(Color(0xFF1C1B22))
                                         .clickable(enabled = !uploading) { showGallery = true },
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -187,19 +232,20 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                                     if (uploading) CircularProgressIndicator(Modifier.size(30.dp), color = Color.White, strokeWidth = 2.5.dp)
                                 }
                                 Box(
-                                    Modifier.align(Alignment.BottomEnd).size(36.dp).clip(CircleShape).background(PlusBlue)
+                                    Modifier.align(Alignment.BottomEnd).size(34.dp).clip(CircleShape).background(PlusBlue)
                                         .border(2.dp, BAColors.Background, CircleShape).clickable(enabled = !uploading) { showGallery = true },
                                     contentAlignment = Alignment.Center
-                                ) { Icon(Icons.Filled.Add, "Trocar foto", tint = Color.White, modifier = Modifier.size(24.dp)) }
+                                ) { Icon(Icons.Filled.Add, "Trocar foto", tint = Color.White, modifier = Modifier.size(22.dp)) }
                             }
                         }
                     }
-                    // Seguindo | Seguidores: abre a tela de amigos.
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(IntrinsicSize.Min),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Stat(card?.following, "Seguindo", Modifier.weight(1f)) { com.betteranime.app.ui.SiteNav.open("/amigos") }
-                        Box(Modifier.width(1.dp).height(46.dp).background(Color(0x40FFFFFF)))
-                        Stat(card?.followers, "Seguidores", Modifier.weight(1f)) { com.betteranime.app.ui.SiteNav.open("/amigos") }
+                    Row(Modifier.padding(start = 20.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        StatusChip()
+                        if (savingBanner) {
+                            Spacer(Modifier.width(10.dp))
+                            CircularProgressIndicator(Modifier.size(14.dp), color = Color.White, strokeWidth = 2.dp)
+                            Text("  Salvando banner…", color = Color(0xFFB9BCCB), fontSize = 12.sp)
+                        }
                     }
                 }
             }
@@ -209,7 +255,8 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
                 Spacer(Modifier.height(24.dp))
                 Label(Icons.Filled.Person, "Usuário")
-                Field(name, { name = it.take(30) }, "Nome de usuário", trailing = Icons.Outlined.ContentCopy, onTrailing = { copy("Nome", name) })
+                Field(name, { name = it.take(30) }, "Nome de usuário", trailing = Icons.Outlined.ContentCopy, onTrailing = { copy("Nome", name) },
+                    focus = nameFocus)
                 Spacer(Modifier.height(22.dp))
                 Label(Icons.Filled.Email, buildAnnotatedString { append("Email "); withStyle(SpanStyle(color = LabelDim)) { append("(não editável)") } })
                 Field(AppState.email, {}, "Email", readOnly = true, trailing = Icons.Outlined.ContentCopy, onTrailing = { copy("Email", AppState.email) })
@@ -333,14 +380,31 @@ private fun StatusChip() {
 }
 
 @Composable
-private fun Stat(value: Int?, label: String, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally) {
+private fun Stat(value: Int?, label: String, onClick: () -> Unit) {
+    Column(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 2.dp)) {
         Text(value?.let { java.text.NumberFormat.getIntegerInstance(java.util.Locale("pt", "BR")).format(it) } ?: "–",
-            color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = Color(0xFFE2E4EE), fontSize = 16.sp)
+            color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Color(0xFFB9BCCB), fontSize = 14.sp)
     }
 }
+
+/** Botão redondo translúcido do topo do perfil. */
+@Composable
+private fun RoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0x73101018)).border(1.dp, Color(0x33FFFFFF), CircleShape)
+        .clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, label, tint = Color.White, modifier = Modifier.size(23.dp))
+    }
+}
+
+@Composable
+private fun MenuRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, onClick: () -> Unit) {
+    androidx.compose.material3.DropdownMenuItem(
+        text = { Text(text, color = Color.White, fontSize = 15.sp) },
+        leadingIcon = { Icon(icon, null, tint = LabelBlue) }, onClick = onClick)
+}
+
+private fun dateBR(ms: Long) = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("pt", "BR")).format(java.util.Date(ms))
 
 @Composable
 private fun Label(icon: androidx.compose.ui.graphics.vector.ImageVector, text: androidx.compose.ui.text.AnnotatedString) {
@@ -373,7 +437,8 @@ private fun Field(
     value: String, onChange: (String) -> Unit, hint: String,
     leading: androidx.compose.ui.graphics.vector.ImageVector? = null,
     password: Boolean = false, readOnly: Boolean = false,
-    trailing: androidx.compose.ui.graphics.vector.ImageVector? = null, onTrailing: () -> Unit = {}
+    trailing: androidx.compose.ui.graphics.vector.ImageVector? = null, onTrailing: () -> Unit = {},
+    focus: androidx.compose.ui.focus.FocusRequester? = null
 ) {
     Row(
         Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(14.dp)).background(if (readOnly) ReadOnlyBg else FieldBg)
@@ -388,7 +453,8 @@ private fun Field(
             if (value.isEmpty()) Text(hint, color = HintText, fontSize = 16.sp)
             BasicTextField(
                 value = value, onValueChange = onChange, readOnly = readOnly, singleLine = true,
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint },
+                modifier = Modifier.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
+                    .semantics { contentDescription = hint },
                 textStyle = TextStyle(color = FieldText, fontSize = 17.sp),
                 cursorBrush = SolidColor(Color.White),
                 visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
