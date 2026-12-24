@@ -275,6 +275,7 @@ object AppState {
         email = p.getString("email", "") ?: ""
         vipUntil = p.getLong("vip", 0L).takeIf { it > 0 }
         avatarUrl = p.getString("avatar", "") ?: ""
+        bannerUrl = p.getString("banner", "") ?: ""
         helpMore = p.getBoolean("help_more", false)
         displayName = p.getString("name", "Visitante") ?: "Visitante"
         slideAutoPlay = p.getBoolean("slides", true)
@@ -303,6 +304,15 @@ object AppState {
     var email by mutableStateOf(""); private set
     var vipUntil by mutableStateOf<Long?>(null); private set
     var avatarUrl by mutableStateOf(""); private set
+    /** Capa do perfil (banner da galeria do painel); vazio = imagem padrão do app. */
+    var bannerUrl by mutableStateOf(""); private set
+    /** Troca o banner do perfil. Retorna erro ou null. */
+    suspend fun setBanner(url: String): String? = runCatching {
+        Cloud.setBanner(url); bannerUrl = url; prefs?.edit()?.putString("banner", url)?.apply()
+    }.exceptionOrNull()?.let { e ->
+        val m = e.message.orEmpty()
+        if ("galeria" in m) "Esse banner não está mais disponível." else "Sem conexão. Tente de novo."
+    }
     /** "Ajudar mais": o usuário aceita anúncio a cada 3 episódios (em vez de 5) para apoiar o app. */
     var helpMore by mutableStateOf(false); private set
     /** Links das redes vindos do painel (discord, facebook, instagram, twitter, site). */
@@ -312,8 +322,8 @@ object AppState {
 
     private fun applyProfile(p: Cloud.Profile) {
         displayName = p.name.ifBlank { p.email.substringBefore('@') }; email = p.email; vipUntil = p.validityMillis
-        avatarUrl = p.avatarUrl
-        prefs?.edit()?.putString("email", email)?.putLong("vip", vipUntil ?: 0L)?.putString("avatar", avatarUrl)?.putString("name", displayName)?.apply()
+        avatarUrl = p.avatarUrl; bannerUrl = p.bannerUrl
+        prefs?.edit()?.putString("banner", bannerUrl)?.putString("email", email)?.putLong("vip", vipUntil ?: 0L)?.putString("avatar", avatarUrl)?.putString("name", displayName)?.apply()
     }
 
     /** Cria a conta no Supabase do painel e entra. Retorna a mensagem de erro, ou null. */
@@ -385,7 +395,8 @@ object AppState {
         prefs?.edit()?.remove("lib_changed")?.remove("lib_owner")?.remove("profiles")?.remove("profile_id")?.apply()
         profiles.clear(); profileId = null; choosingProfile = false; profilesChecked = false
         appContext?.let { NotifyWorker.cancel(it) }
-        Ads.reset(); signedIn = false; vipUntil = null; email = ""; avatarUrl = ""; Cloud.clear(); persist() }
+        Ads.reset(); signedIn = false; vipUntil = null; email = ""; avatarUrl = ""; bannerUrl = ""
+        prefs?.edit()?.remove("banner")?.apply(); Cloud.clear(); persist() }
     fun updateSlideAutoPlay(value: Boolean) { slideAutoPlay = value; persist() }
     fun isFavorite(ref: CatalogRef) = favorites.any { it.path == ref.path }
     fun isCompleted(ref: CatalogRef) = completed.any { it.path == ref.path }

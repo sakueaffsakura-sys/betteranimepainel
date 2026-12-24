@@ -15,7 +15,9 @@ object Cloud {
     const val URL_BASE = "https://rexhwwqjmblsmwfyfnwo.supabase.co"
     const val KEY = "sb_publishable_cSHuHcGW0-zy9Wl4rA-15A_Nq4pNTkG"
 
-    data class Profile(val id: String, val name: String, val email: String, val validityMillis: Long?, val avatarUrl: String = "") {
+    data class Profile(val id: String, val name: String, val email: String, val validityMillis: Long?, val avatarUrl: String = "",
+                       /** Capa do perfil escolhida na galeria de banners do painel ("" = imagem padrão do app). */
+                       val bannerUrl: String = "") {
         val isVip get() = validityMillis != null && validityMillis > System.currentTimeMillis()
     }
     data class Notice(val id: Long, val about: String, val message: String, val kind: String, val createdAt: Long = 0L)
@@ -116,12 +118,27 @@ object Cloud {
 
     suspend fun profile(): Profile = withContext(Dispatchers.IO) {
         ensureToken()
-        val arr = JSONArray(http("GET", "/rest/v1/profiles?select=id,name,email,validity,avatar_url&id=eq.$userId"))
+        val arr = JSONArray(http("GET", "/rest/v1/profiles?select=id,name,email,validity,avatar_url,banner_url&id=eq.$userId"))
         if (arr.length() == 0) throw SessionInvalid("Conta não encontrada.")
         val o = arr.getJSONObject(0)
         Profile(o.getString("id"), o.optString("name"), o.optString("email"),
             o.optString("validity").takeIf { it.isNotBlank() && it != "null" }?.let { parseTime(it) },
-            o.optString("avatar_url").takeIf { it.startsWith("https://") }.orEmpty())
+            o.optString("avatar_url").takeIf { it.startsWith("https://") }.orEmpty(),
+            o.optString("banner_url").takeIf { it.startsWith("https://") }.orEmpty())
+    }
+
+    // ---------- Banners do perfil (galeria do painel) ----------
+    /** Banners liberados no painel, na ordem de lá. */
+    suspend fun bannerGallery(): List<String> = withContext(Dispatchers.IO) {
+        val arr = JSONArray(http("GET", "/rest/v1/profile_banners?select=url&active=eq.true&order=position.asc,id.asc", auth = false))
+        (0 until arr.length()).mapNotNull { arr.getJSONObject(it).optString("url").takeIf { u -> u.startsWith("https://") } }.distinct()
+    }
+
+    /** Troca a capa do perfil ("" volta para a imagem padrão do app). */
+    suspend fun setBanner(url: String) = withContext(Dispatchers.IO) {
+        ensureToken()
+        http("PATCH", "/rest/v1/profiles?id=eq.$userId", JSONObject().put("banner_url", url).toString(), prefer = "return=minimal")
+        Unit
     }
 
     // ---------- Pedido de avaliação (RatePrompt) ----------
