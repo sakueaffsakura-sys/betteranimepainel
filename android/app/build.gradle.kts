@@ -30,7 +30,14 @@ android {
         }
     }
     buildTypes {
+        // Versão de teste (Run no Android Studio): app separado "BA Teste", instala ao lado do app do Play.
+        debug {
+            applicationIdSuffix = ".teste"
+            versionNameSuffix = "-teste"
+            manifestPlaceholders["appLabel"] = "BA Teste"
+        }
         release {
+            manifestPlaceholders["appLabel"] = "Better Anime"
             if (System.getenv("BA_KEYSTORE") != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true

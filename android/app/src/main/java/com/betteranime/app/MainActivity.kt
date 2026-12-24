@@ -32,9 +32,23 @@ class MainActivity : ComponentActivity() {
         com.betteranime.app.data.ArtCache.onTrimMemory(level)
     }
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        takeOpenPath(intent)
+    }
+
+    /** Notificação de convite: guarda a sala para o app abrir assim que estiver pronto. */
+    private fun takeOpenPath(intent: android.content.Intent?) {
+        val path = intent?.getStringExtra(com.betteranime.app.data.NotifyWorker.EXTRA_OPEN) ?: return
+        intent.removeExtra(com.betteranime.app.data.NotifyWorker.EXTRA_OPEN)
+        if (Regex("^/sala/[0-9a-f-]{36}$").matches(path)) com.betteranime.app.ui.SiteNav.pending = path
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) takeOpenPath(intent)
         com.betteranime.app.data.ContentFilter.init(this)
+        com.betteranime.app.data.ImageDisk.init(this)
         com.betteranime.app.data.AppState.initialize(this)
         com.betteranime.app.data.HomeCatalog.warmUp(this)
         com.betteranime.app.data.Ads.init(this)

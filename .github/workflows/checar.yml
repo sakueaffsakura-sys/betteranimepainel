@@ -14,4 +14,4 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "9.9.4" }
       - working-directory: android
-        run: gradle :app:compileDebugKotlin --no-daemon
+        run: gradle :app:assembleDebug --no-daemon

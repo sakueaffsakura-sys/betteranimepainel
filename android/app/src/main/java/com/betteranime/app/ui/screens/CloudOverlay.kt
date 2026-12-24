@@ -151,7 +151,8 @@ private fun NotificationsDialog(context: Context) {
                 val weekAgo = System.currentTimeMillis() - 7 * 24 * 3_600_000L
                 // Aviso de VIP só para quem ainda é VIP; numa conta recém-entrada, só os avisos da última semana.
                 val (show, skip) = list.partition { n ->
-                    (n.kind != "vip" || AppState.isVip) && (!firstTime || n.createdAt == 0L || n.createdAt >= weekAgo)
+                    (n.kind != "vip" || AppState.isVip) && !n.stale && (n.kind != "sala" || n.roomLink != null) &&
+                        (!firstTime || n.createdAt == 0L || n.createdAt >= weekAgo)
                 }
                 if (skip.isNotEmpty() && show.isEmpty()) prefs.edit().putLong(key, maxOf(last, skip.maxOf { it.id })).apply()
                 else if (firstTime && show.isEmpty()) prefs.edit().putLong(key, last).apply()
@@ -161,6 +162,20 @@ private fun NotificationsDialog(context: Context) {
         }
     }
     val n = queue.firstOrNull() ?: return
+    fun done() { prefs.edit().putLong(key, maxOf(prefs.getLong(key, 0L), n.id)).apply(); queue.removeAt(0) }
+    // Convite de amigo: Entrar abre a sala dentro do app.
+    n.roomLink?.let { link ->
+        AlertDialog(
+            onDismissRequest = {},
+            icon = { Text("🍿", fontSize = 34.sp) },
+            title = { Text(n.about, fontWeight = FontWeight.Bold) },
+            text = { Text(n.message) },
+            confirmButton = { TextButton(onClick = { done(); com.betteranime.app.ui.SiteNav.open(link) }) { Text("Entrar", fontWeight = FontWeight.Bold) } },
+            dismissButton = { TextButton(onClick = { done() }) { Text("Agora não") } },
+            properties = DialogProperties(dismissOnClickOutside = false)
+        )
+        return
+    }
     val vip = n.kind == "vip"
     val crown: (@Composable () -> Unit)? = if (vip) { { Text("👑", fontSize = 34.sp) } } else null
     AlertDialog(
@@ -169,10 +184,7 @@ private fun NotificationsDialog(context: Context) {
         title = { Text(n.about, fontWeight = FontWeight.Bold, color = if (vip) Color(0xFFF5C542) else Color.Unspecified) },
         text = { Text(n.message) },
         confirmButton = {
-            TextButton(onClick = {
-                prefs.edit().putLong(key, maxOf(prefs.getLong(key, 0L), n.id)).apply()
-                queue.removeAt(0)
-            }) { Text("OK") }
+            TextButton(onClick = { done() }) { Text("OK") }
         },
         properties = DialogProperties(dismissOnClickOutside = false)
     )
