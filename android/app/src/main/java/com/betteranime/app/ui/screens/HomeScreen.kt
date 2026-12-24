@@ -307,6 +307,7 @@ fun HomeScreen(
                 }
                 Spacer(Modifier.height(24.dp))
             }
+            }
         }
     }
 }
@@ -315,8 +316,7 @@ fun HomeScreen(
 @Composable
 private fun ReleaseEpisodeArt(release: OnlineRelease, ref: CatalogRef?, modifier: Modifier, refreshEpoch: Int) {
     val context = LocalContext.current
-    var image by remember(
-            }ref?.path, release.season, release.episode, release.episodeId, release.episodeImageUrl) {
+    var image by remember(ref?.path, release.season, release.episode, release.episodeId, release.episodeImageUrl) {
         mutableStateOf(release.episodeImageUrl.ifBlank {
             ref?.let { EpisodeArtworkSource.snapshot(context, it, release.season, release.episode, release.episodeId) }.orEmpty()
         })
