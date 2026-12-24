@@ -255,6 +255,14 @@ body.loading::before{opacity:1;animation:netbar 1.1s ease-in-out infinite}
 .avItem .mv button{position:static;width:22px;height:22px;line-height:22px;background:#33334a;font-size:12px}
 .avAdd{width:84px;height:84px;border-radius:50%;border:2px dashed #6a6a80;display:flex;align-items:center;justify-content:center;font-size:34px;color:#b8b8c8;cursor:pointer}
 .avHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.bnGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:6px}
+.bnItem{background:#0c1019;border:1px solid var(--line2,#283043);border-radius:12px;overflow:hidden}
+.bnItem img{display:block;width:100%;aspect-ratio:3/1;object-fit:cover;background:#1c1c26}
+.bnItem.off img{opacity:.35;filter:grayscale(1)}
+.bnItem .bnBar{display:flex;align-items:center;gap:6px;padding:8px 10px;flex-wrap:wrap}
+.bnItem .bnBar span{flex:1;min-width:90px;font-size:12px;color:var(--mut,#8e97ac)}
+.bnDrop{border:2px dashed #3a4157;border-radius:12px;padding:18px;text-align:center;color:var(--mut,#8e97ac)}
+.bnDrop.over{border-color:var(--acc,#4a77f0);background:rgba(74,119,240,.08)}
 .avHead h3{margin:0 !important;flex:1;min-width:140px}
 
 /* ---------- Tema BetterAnime (azul do app e do site) ---------- */
@@ -365,7 +373,7 @@ th.sort::after{color:var(--acc)}
 <aside class="side" id="side">
   <div class="brand"><i>BA</i><h1>Better<span>Anime</span><small>Painel administrativo</small></h1></div>
   <div class="nsearch"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="navQ" type="search" placeholder="Ir para…" aria-label="Buscar no menu" autocomplete="off"><kbd>/</kbd></div>
-  <nav><div class="ngroup">Painel</div><button data-t="home" class="on"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Visão geral</span></button><button data-t="stats"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Estatísticas</span></button><div class="ngroup">Conteúdo</div><button data-t="media"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg><span>Obras</span></button><button data-t="catalog"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/><path d="M14.5 19.5l6-15"/></svg><span>Catálogo</span></button><button data-t="intros"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg><span>Aberturas</span></button><div class="ngroup">Pessoas</div><button data-t="users"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Usuários</span></button><button data-t="notif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>Notificações</span></button><button data-t="alerts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg><span>Avisos</span><span id="aBadge" class="badge hidden">0</span></button><button data-t="reports"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg><span>Reportes</span><span id="rBadge" class="badge hidden">0</span></button><button data-t="cmts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Comentários</span></button><div class="ngroup">App e site</div><button data-t="look"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-2-2s1-2 2-2h2a3 3 0 0 0 3-3"/></svg><span>Aparência</span></button><button data-t="avatars"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg><span>Fotos de perfil</span></button><button data-t="ads"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l2.5-6L12 15M8 13h3M15 9v6h1.5a2 2 0 0 0 0-6z"/></svg><span>Unity Ads</span></button><button data-t="upd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg><span>Atualização</span></button><div class="ngroup">Sistema</div><button data-t="keys"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg><span>Chaves</span></button><button data-t="audit"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>Registro</span></button><button data-t="obra" style="display:none"><span>Obra</span></button></nav>
+  <nav><div class="ngroup">Painel</div><button data-t="home" class="on"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Visão geral</span></button><button data-t="stats"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Estatísticas</span></button><div class="ngroup">Conteúdo</div><button data-t="media"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg><span>Obras</span></button><button data-t="catalog"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/><path d="M14.5 19.5l6-15"/></svg><span>Catálogo</span></button><button data-t="intros"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg><span>Aberturas</span></button><div class="ngroup">Pessoas</div><button data-t="users"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Usuários</span></button><button data-t="notif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>Notificações</span></button><button data-t="alerts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg><span>Avisos</span><span id="aBadge" class="badge hidden">0</span></button><button data-t="reports"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg><span>Reportes</span><span id="rBadge" class="badge hidden">0</span></button><button data-t="cmts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Comentários</span></button><div class="ngroup">App e site</div><button data-t="look"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-2-2s1-2 2-2h2a3 3 0 0 0 3-3"/></svg><span>Aparência</span></button><button data-t="avatars"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg><span>Fotos de perfil</span></button><button data-t="banners"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M2.5 15l5-4 4 3 3-2 7 5"/><circle cx="16.5" cy="9.5" r="1.3"/></svg><span>Banners</span></button><button data-t="ads"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l2.5-6L12 15M8 13h3M15 9v6h1.5a2 2 0 0 0 0-6z"/></svg><span>Unity Ads</span></button><button data-t="upd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg><span>Atualização</span></button><div class="ngroup">Sistema</div><button data-t="keys"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg><span>Chaves</span></button><button data-t="audit"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>Registro</span></button><button data-t="obra" style="display:none"><span>Obra</span></button></nav>
   <div class="me"><span class="meav" id="meAv">A</span><div class="meinfo"><b id="meName">Administrador</b><span id="who" class="mono"></span></div>
     <button class="iconbtn" id="out" title="Sair"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></button></div>
 </aside>
@@ -528,6 +536,27 @@ th.sort::after{color:var(--acc)}
   </div>
 </section>
 
+<section id="t-banners" class="hidden">
+  <div class="head"><div><h2>Banners do perfil</h2><p>Os banners que estão aqui aparecem para todos escolherem como capa do perfil (no app: Conta → Banner). Banner oculto some da lista, mas quem já usa continua com ele; banner apagado sai dos perfis.</p></div></div>
+  <div class="card"><h3>Enviar do PC</h3>
+    <p class="note" style="margin-top:0">Imagens largas ficam melhores. O painel corta no formato do banner (3:1) e salva com 1500×500. Fotos repetidas são puladas.</p>
+    <div class="bnDrop" id="bnDrop">Arraste as imagens aqui ou
+      <label class="btn" style="cursor:pointer;margin-left:6px">Escolher imagens<input type="file" id="bnFiles" accept="image/*" multiple hidden></label>
+    </div>
+  </div>
+  <div class="card"><h3>Adicionar por link</h3>
+    <p class="note" style="margin-top:0">Cole os links das imagens, <b>um por linha</b>. Só use imagens que você pode usar.</p>
+    <textarea id="bnLinks" rows="5" spellcheck="false" placeholder="https://exemplo.com/banner1.jpg&#10;https://exemplo.com/banner2.png" style="width:100%;font-family:ui-monospace,Consolas,monospace;font-size:13px"></textarea>
+    <p id="bnCount" class="note" style="margin:6px 0 4px"></p>
+    <div class="chk"><input type="checkbox" id="bnCopy" checked><label for="bnCopy">Guardar uma cópia no Better Anime (corta em 3:1, 1500×500). Se o site da imagem não deixar copiar, fica o link.</label></div>
+    <div class="chk"><input type="checkbox" id="bnSkip" checked><label for="bnSkip">Pular links que não abrem</label></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="bnAddLinks">Adicionar banners</button><button class="btn g" id="bnClear">Limpar</button></div>
+  </div>
+  <div id="bnProg" class="card hidden"><div style="height:8px;border-radius:99px;background:#26263a;overflow:hidden"><div id="bnBar" style="height:100%;width:0;background:var(--acc,#4a77f0);transition:width .2s"></div></div><p id="bnTxt" class="note" style="margin:6px 0 0"></p></div>
+  <div class="card"><div class="avHead"><h3>Banners disponíveis <span id="bnTotal" class="note"></span></h3><button class="btn s g" id="bnReload">Atualizar</button></div>
+    <div id="bnGrid" class="bnGrid"><div class="empty">Carregando…</div></div>
+  </div>
+</section>
 <section id="t-avatars" class="hidden">
   <div class="head"><div><h2>Fotos de perfil</h2><p>As pessoas só podem escolher as fotos que estão aqui. Crie colunas (por exemplo "Mochi", "MotiScan") e coloque as fotos em cada uma. No app, cada coluna vira uma linha na tela "Escolha uma foto", na mesma ordem desta página.</p></div></div>
   <div class="card"><h3>Nova coluna</h3>
@@ -903,7 +932,7 @@ async function boot(){
 // Dados de cada aba: carrega na primeira visita e atualiza se tiver mais de 1 minuto.
 const LOADERS = { stats: () => loadStats(), audit: () => loadAudit(), intros: () => loadIntros(), reports: () => loadReports(),
   media: () => loadMedia(), catalog: () => loadCatalog(), notif: () => loadNotifs(), cmts: () => loadComments(),
-  users: () => loadUsers(), alerts: () => loadAlerts(), avatars: () => loadAvatars() };
+  users: () => loadUsers(), alerts: () => loadAlerts(), avatars: () => loadAvatars(), banners: () => loadBanners() };
 const loadedAt = {};
 function ensure(t, force){
   const f = LOADERS[t]; if (!f || !me) return;
@@ -911,7 +940,7 @@ function ensure(t, force){
   loadedAt[t] = Date.now(); f();
 }
 
-const TABS = ["home","stats","users","alerts","notif","cmts","reports","look","avatars","intros","media","obra","catalog","ads","keys","upd","audit"];
+const TABS = ["home","stats","users","alerts","notif","cmts","reports","look","avatars","banners","intros","media","obra","catalog","ads","keys","upd","audit"];
 function go(t){
   const b = document.querySelector(`.side nav button[data-t="${t}"]`); if (!b) return;
   document.querySelectorAll(".side nav button").forEach(x => x.classList.toggle("on", x===b));
@@ -2390,6 +2419,157 @@ boot();
 
 // ---------- Fotos de perfil (colunas) ----------
 let avGroups = [];
+// ---------- Banners do perfil ----------
+const BN_BUCKET = "banner-gallery", BN_W = 1500, BN_H = 500, BN_MAX = 300;
+let banners = [];
+async function loadBanners(){
+  const [{ data, error }, used] = await Promise.all([
+    sb.from("profile_banners").select("id,url,title,position,active,created_at").order("position").order("id"),
+    sb.from("profiles").select("banner_url").neq("banner_url", "").limit(10000)
+  ]);
+  if (error) { $("bnGrid").innerHTML = `<div class="empty">Erro: ${esc(error.message)}</div>`; return; }
+  banners = data || [];
+  const uses = {}; for (const r of used.data || []) uses[r.banner_url] = (uses[r.banner_url] || 0) + 1;
+  $("bnTotal").textContent = banners.length ? `(${banners.length}, ${banners.filter(b => b.active).length} visíveis)` : "";
+  $("bnGrid").innerHTML = banners.map((b, i) => `<div class="bnItem ${b.active ? "" : "off"}">
+      <img src="${esc(b.url)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+      <div class="bnBar"><span>${uses[b.url] ? `${uses[b.url]} conta(s) usando` : "Ninguém usando"}${b.active ? "" : " · oculto"}</span>
+        <button class="btn s g" title="Mover para a esquerda" ${i ? "" : "disabled"} onclick="bnMove(${b.id},-1)">◀</button>
+        <button class="btn s g" title="Mover para a direita" ${i < banners.length - 1 ? "" : "disabled"} onclick="bnMove(${b.id},1)">▶</button>
+        <button class="btn s g" onclick="bnToggle(${b.id})">${b.active ? "Ocultar" : "Mostrar"}</button>
+        <button class="btn s r" onclick="bnDel(${b.id})">Apagar</button></div></div>`).join("")
+    || '<div class="empty">Nenhum banner ainda. Envie imagens do PC ou cole links acima.</div>';
+}
+$("bnReload").onclick = () => loadBanners();
+window.bnMove = async (id, dir) => {
+  const i = banners.findIndex(b => b.id === id), j = i + dir; if (i < 0 || j < 0 || j >= banners.length) return;
+  const list = banners.slice(); [list[i], list[j]] = [list[j], list[i]];
+  for (const [k, b] of list.entries()) {
+    if (b.position === k) continue;
+    const { error } = await sb.from("profile_banners").update({ position: k }).eq("id", b.id);
+    if (error) return toast(error.message, "err");
+  }
+  loadBanners();
+};
+window.bnToggle = async id => {
+  const b = banners.find(x => x.id === id); if (!b) return;
+  const { error } = await sb.from("profile_banners").update({ active: !b.active }).eq("id", id);
+  if (error) return toast(error.message, "err"); toast(b.active ? "Banner oculto" : "Banner visível", "ok"); loadBanners();
+};
+window.bnDel = async id => {
+  const b = banners.find(x => x.id === id); if (!b) return;
+  if (!confirm("Apagar este banner? Quem usa volta para a capa padrão.")) return;
+  const { error } = await sb.from("profile_banners").delete().eq("id", id);
+  if (error) return toast(error.message, "err");
+  const mine = sb.storage.from(BN_BUCKET).getPublicUrl("x").data.publicUrl.replace(/x$/, "");
+  if (b.url.startsWith(mine)) await sb.storage.from(BN_BUCKET).remove([b.url.slice(mine.length)]);
+  toast("Banner apagado", "ok"); loadBanners();
+};
+// Corta no meio em 3:1 e salva 1500×500 (webp; jpg se o navegador não fizer webp).
+async function bnPrepare(file){
+  const bmp = await createImageBitmap(file);
+  let sw = bmp.width, sh = Math.round(bmp.width / 3);
+  if (sh > bmp.height) { sh = bmp.height; sw = sh * 3; }
+  const c = document.createElement("canvas"); c.width = BN_W; c.height = BN_H;
+  const x = c.getContext("2d"); x.imageSmoothingQuality = "high";
+  x.drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2, sw, sh, 0, 0, BN_W, BN_H);
+  bmp.close?.();
+  let blob = await new Promise(r => c.toBlob(r, "image/webp", 0.86));
+  if (!blob || blob.type !== "image/webp") blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.88));
+  if (!blob) throw new Error("não abriu");
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let hash;
+  if (crypto.subtle) hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].slice(0, 12).map(b => b.toString(16).padStart(2, "0")).join("");
+  else { let h = 0xcbf29ce484222325n; for (const b of bytes) { h ^= BigInt(b); h = (h * 0x100000001b3n) & 0xffffffffffffffffn; } hash = h.toString(16).padStart(16, "0"); }
+  return { blob, hash, ext: blob.type === "image/webp" ? "webp" : "jpg" };
+}
+async function bnUpload(file){
+  const { blob, hash, ext } = await bnPrepare(file);
+  const path = `${hash}.${ext}`;
+  const { error } = await sb.storage.from(BN_BUCKET).upload(path, blob, { contentType: blob.type, cacheControl: "31536000", upsert: true });
+  if (error) throw error;
+  return sb.storage.from(BN_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+function bnProgress(done, total, text){
+  $("bnProg").classList.remove("hidden");
+  $("bnBar").style.width = `${total ? Math.round(done / total * 100) : 100}%`; $("bnTxt").textContent = text;
+}
+// Salva no fim da lista, na ordem, sem repetir o que já existe.
+async function bnSave(urls){
+  await loadBanners();
+  const have = new Set(banners.map(b => b.url));
+  const fresh = [...new Set(urls)].filter(u => u && !have.has(u));
+  let pos = banners.length ? Math.max(...banners.map(b => b.position)) + 1 : 0;
+  if (fresh.length) {
+    const { error } = await sb.from("profile_banners").insert(fresh.map(url => ({ url, position: pos++ })));
+    if (error) throw error;
+  }
+  return { added: fresh.length, repeated: urls.length - fresh.length };
+}
+async function bnImportFiles(files){
+  files = [...files].filter(isImg);
+  if (!files.length) return toast("Nenhuma imagem (use JPG, PNG, WEBP ou GIF)");
+  if (files.length > BN_MAX) return toast(`Envie no máximo ${BN_MAX} por vez`);
+  let done = 0, failed = 0; const urls = new Array(files.length).fill(null);
+  bnProgress(0, files.length, `Enviando 0 de ${files.length}…`);
+  await avPool(files, 3, async (f, i) => {
+    try { urls[i] = await bnUpload(f); } catch { failed++; }
+    done++; bnProgress(done, files.length, `Enviando ${done} de ${files.length}…${failed ? ` (${failed} com erro)` : ""}`);
+  });
+  try {
+    const { added, repeated } = await bnSave(urls.filter(Boolean));
+    const msg = `${added} banner(s) adicionado(s)` + (repeated ? `, ${repeated} repetido(s)` : "") + (failed ? `, ${failed} não abriram` : "");
+    bnProgress(1, 1, "Pronto: " + msg + "."); toast(msg, failed ? "warn" : "ok");
+  } catch (e) { bnProgress(1, 1, "Erro: " + e.message); toast("Erro: " + e.message, "err"); }
+  loadBanners();
+}
+$("bnFiles").onchange = e => { const f = e.target.files; if (f?.length) bnImportFiles(f); e.target.value = ""; };
+const bnDrop = $("bnDrop");
+bnDrop.addEventListener("dragover", e => { e.preventDefault(); bnDrop.classList.add("over"); });
+bnDrop.addEventListener("dragleave", () => bnDrop.classList.remove("over"));
+bnDrop.addEventListener("drop", e => { e.preventDefault(); bnDrop.classList.remove("over"); if (e.dataTransfer?.files?.length) bnImportFiles(e.dataTransfer.files); });
+function bnCountLinks(){
+  const { ok, bad, dup } = avParseLinks($("bnLinks").value);
+  const have = new Set(banners.map(b => b.url)), inList = ok.filter(u => have.has(u)).length;
+  $("bnCount").textContent = !ok.length && !bad.length ? "" : `${ok.length - inList} link(s) novo(s)` + (inList ? ` · ${inList} já na lista` : "")
+    + (dup ? ` · ${dup} repetido(s)` : "") + (bad.length ? ` · ${bad.length} inválido(s)` : "");
+}
+$("bnLinks").addEventListener("input", bnCountLinks);
+$("bnClear").onclick = () => { $("bnLinks").value = ""; bnCountLinks(); };
+$("bnAddLinks").onclick = async () => {
+  const { ok, bad } = avParseLinks($("bnLinks").value);
+  if (!ok.length) return toast(bad.length ? "Nenhum link válido (um link de imagem por linha)" : "Cole pelo menos um link");
+  if (ok.length > BN_MAX) return toast(`Adicione no máximo ${BN_MAX} por vez`);
+  const copy = $("bnCopy").checked, skip = $("bnSkip").checked, btn = $("bnAddLinks");
+  btn.disabled = true;
+  const have = new Set(banners.map(b => b.url)), urls = new Array(ok.length).fill(null);
+  let done = 0, copied = 0, linked = 0, broken = 0, already = 0;
+  const tick = () => bnProgress(done, ok.length, `Conferindo ${done} de ${ok.length}…${broken ? ` (${broken} não ${broken === 1 ? "abriu" : "abriram"})` : ""}`);
+  tick();
+  await avPool(ok, 4, async (url, i) => {
+    try {
+      if (have.has(url)) { already++; return; }
+      if (copy) {
+        try {
+          const r = await fetch(url, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" });
+          if (r.ok) { const blob = await r.blob(); if (blob.size <= 20 * 1024 * 1024) { urls[i] = await bnUpload(new File([blob], "banner", { type: blob.type || "image/jpeg" })); copied++; return; } }
+        } catch {}
+      }
+      if (skip && !(await avProbe(url))) { broken++; return; }
+      urls[i] = url; linked++;
+    } finally { done++; tick(); }
+  });
+  try {
+    const { added, repeated } = await bnSave(urls.filter(Boolean));
+    const msg = `${added} banner(s) adicionado(s)` + (copy && copied ? ` (${copied} copiados, ${linked} como link)` : "")
+      + (repeated + already ? `, ${repeated + already} já estavam` : "")
+      + (broken ? `, ${broken} não ${broken === 1 ? "abriu" : "abriram"}` : "") + (bad.length ? `, ${bad.length} inválido(s)` : "");
+    bnProgress(1, 1, "Pronto: " + msg + "."); toast(msg, broken || bad.length ? "warn" : "ok");
+    if (added) { $("bnLinks").value = ""; bnCountLinks(); }
+  } catch (e) { bnProgress(1, 1, "Erro: " + e.message); toast("Erro: " + e.message, "err"); }
+  btn.disabled = false; loadBanners();
+};
+
 async function loadAvatars(){
   const { data, error } = await sb.from("avatar_groups").select("id,name,position,avatar_images(id,url,position)").order("position").order("id");
   if (error) { $("avGroups").innerHTML = `<div class="empty">Erro: ${esc(error.message)}</div>`; return; }
