@@ -88,11 +88,54 @@ object BannerImages {
         }.onFailure { android.util.Log.w("BannerImages", "GIF não animou: $url", it) }.getOrNull()
     }
 
+    private fun videoKey(url: String) =
+        java.security.MessageDigest.getInstance("SHA-256").digest(url.toByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
+
+    /** Capa (um quadro) e proporção de um banner em vídeo. */
+    class VideoInfo(val poster: Bitmap?, val ratio: Float?)
+    private val videoInfos = LruCache<String, VideoInfo>(16)
+    fun peekVideo(url: String): VideoInfo? = videoInfos.get(url)
+
+    /**
+     * Um quadro do vídeo e o tamanho dele, sem baixar o vídeo todo (lê só o começo pela internet) — serve de
+     * capa enquanto o vídeo carrega e de miniatura na galeria. Fica guardado no celular (cache).
+     */
+    suspend fun videoInfo(context: android.content.Context, url: String): VideoInfo? = withContext(Dispatchers.IO) {
+        videoInfos.get(url)?.let { return@withContext it }
+        runCatching {
+            val dir = java.io.File(context.cacheDir, "perfil_video").apply { mkdirs() }
+            val key = videoKey(url)
+            val jpg = java.io.File(dir, "$key.jpg"); val meta = java.io.File(dir, "$key.ratio")
+            if (jpg.isFile && meta.isFile) {
+                val info = VideoInfo(BitmapFactory.decodeFile(jpg.path), meta.readText().toFloatOrNull())
+                videoInfos.put(url, info); return@runCatching info
+            }
+            val r = android.media.MediaMetadataRetriever()
+            try {
+                val local = java.io.File(dir, "$key.mp4")
+                if (local.isFile && local.length() > 0) r.setDataSource(local.path) else r.setDataSource(url, HashMap())
+                var w = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                var h = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                val rot = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+                if (rot == 90 || rot == 270) { val t = w; w = h; h = t }
+                val ratio = if (w > 0 && h > 0) w.toFloat() / h else null
+                val tw = if (w > 0) minOf(w, 720) else 720
+                val th = if (w > 0 && h > 0) (tw.toLong() * h / w).toInt().coerceAtLeast(1) else 405
+                val frame = runCatching {
+                    r.getScaledFrameAtTime(400_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, tw, th)
+                }.getOrNull() ?: runCatching { r.frameAtTime }.getOrNull()
+                frame?.let { b -> jpg.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 82, it) } }
+                ratio?.let { meta.writeText(it.toString()) }
+                VideoInfo(frame, ratio).also { videoInfos.put(url, it) }
+            } finally { runCatching { r.release() } }
+        }.onFailure { android.util.Log.w("BannerImages", "capa do vídeo não saiu: $url", it) }.getOrNull()
+    }
+
     /** Banner em vídeo: baixa uma vez para o celular (até 35 MB) e toca do arquivo. Guarda os 3 últimos. */
     suspend fun videoFile(context: android.content.Context, url: String): java.io.File? = withContext(Dispatchers.IO) {
         runCatching {
             val dir = java.io.File(context.cacheDir, "perfil_video").apply { mkdirs() }
-            val key = java.security.MessageDigest.getInstance("SHA-256").digest(url.toByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
+            val key = videoKey(url)
             val file = java.io.File(dir, "$key.mp4")
             if (file.isFile && file.length() > 0) { file.setLastModified(System.currentTimeMillis()); return@runCatching file }
             val c = URL(url).openConnection() as HttpURLConnection

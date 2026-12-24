@@ -6,6 +6,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +36,7 @@ import com.betteranime.app.ui.SiteNav
 import com.betteranime.app.ui.theme.BAColors
 
 /** Avisos da conta: VIP, convites dos amigos para salas e avisos gerais do Better Anime. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun NoticesScreen(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
@@ -41,14 +44,16 @@ fun NoticesScreen(onBack: () -> Unit) {
     var list by remember { mutableStateOf<List<Cloud.Notice>?>(null) }
     var failed by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
-    var seenBefore by remember { mutableLongStateOf(NoticeStore.lastSeen(context)) }
+    // O que já tinha sido visto ao abrir a tela: os mais novos ficam com o pontinho até sair daqui.
+    val seenBefore = remember { NoticeStore.lastSeen(context) }
+    var refreshing by remember { mutableStateOf(false) }
     LaunchedEffect(attempt) {
         failed = false
         runCatching { Cloud.recentNotices() }.onSuccess { l ->
             list = l.filter { it.kind != "vip" || AppState.isVip || System.currentTimeMillis() - it.createdAt < 30L * 86_400_000 }
-            seenBefore = NoticeStore.lastSeen(context)
             l.maxOfOrNull { it.id }?.let { NoticeStore.markSeen(context, it) }
-        }.onFailure { failed = true }
+        }.onFailure { if (list == null) failed = true }
+        refreshing = false
     }
     Box(Modifier.fillMaxSize().background(BAColors.Background)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -57,13 +62,16 @@ fun NoticesScreen(onBack: () -> Unit) {
                 Text("Avisos", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
             val l = list
+            // Puxar para baixo busca avisos novos.
+            androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = refreshing,
+                onRefresh = { refreshing = true; attempt++ }, modifier = Modifier.fillMaxSize()) {
             when {
                 l == null && !failed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = BAColors.AccentLight) }
                 l == null -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Text("Não foi possível carregar os avisos.", color = BAColors.TextDim)
                     TextButton(onClick = { attempt++ }) { Text("Tentar de novo", color = BAColors.AccentLight) }
                 }
-                l.isEmpty() -> Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                l.isEmpty() -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Icon(Icons.Outlined.NotificationsNone, null, tint = BAColors.TextDim, modifier = Modifier.size(48.dp))
                     Spacer(Modifier.height(10.dp))
                     Text("Nenhum aviso por enquanto.", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -74,6 +82,7 @@ fun NoticesScreen(onBack: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(l, key = { it.id }) { n -> NoticeCard(n, isNew = n.id > seenBefore) }
                 }
+            }
             }
         }
     }

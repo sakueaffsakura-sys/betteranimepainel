@@ -77,7 +77,7 @@ import com.betteranime.app.ui.components.StripedScreen
 import com.betteranime.app.ui.theme.BAColors
 import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     onMenu: () -> Unit,
@@ -90,9 +90,15 @@ fun HomeScreen(
     val posterWidth = ((screenWidth - 50.dp) / 3f).coerceIn(85.dp, 150.dp)
     val releaseWidth = ((screenWidth - 30.dp) * 0.77f).coerceIn(190.dp, 360.dp)
     val bannerHeight = ((screenWidth - 30.dp) * 0.565f).coerceIn(130.dp, 260.dp)
+    var pulling by remember { mutableStateOf(false) }
+    var pullTick by remember { mutableIntStateOf(0) }
     StripedScreen {
         Column(Modifier.fillMaxSize()) {
             BATopBar(onMenu, onSearch)
+            // Puxar para baixo atualiza lançamentos, populares e banners na hora.
+            androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+                isRefreshing = pulling, onRefresh = { pulling = true; pullTick++ }, modifier = Modifier.fillMaxSize()
+            ) {
             Column(
                 Modifier
                     .fillMaxSize()
@@ -121,6 +127,13 @@ fun HomeScreen(
                             delay(120_000)
                         } else delay(5_000)
                     }
+                }
+                LaunchedEffect(pullTick) {
+                    if (pullTick == 0) return@LaunchedEffect
+                    try {
+                        runCatching { HomeCatalog.refresh(context.applicationContext) }.getOrNull()?.let { if (it != catalog) catalog = it }
+                        refreshEpoch++
+                    } finally { pulling = false; catalogLoading = false }
                 }
                 LaunchedEffect(catalog.banners, catalog.popular) {
                     ArtCache.prefetch(context.applicationContext, (catalog.banners + catalog.popular).map { it.imageUrl })
@@ -302,7 +315,8 @@ fun HomeScreen(
 @Composable
 private fun ReleaseEpisodeArt(release: OnlineRelease, ref: CatalogRef?, modifier: Modifier, refreshEpoch: Int) {
     val context = LocalContext.current
-    var image by remember(ref?.path, release.season, release.episode, release.episodeId, release.episodeImageUrl) {
+    var image by remember(
+            }ref?.path, release.season, release.episode, release.episodeId, release.episodeImageUrl) {
         mutableStateOf(release.episodeImageUrl.ifBlank {
             ref?.let { EpisodeArtworkSource.snapshot(context, it, release.season, release.episode, release.episodeId) }.orEmpty()
         })
