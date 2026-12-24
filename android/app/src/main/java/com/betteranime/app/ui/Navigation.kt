@@ -30,7 +30,10 @@ object SiteNav {
     /** Troca a tela atual (ex.: o player vira a sala recém-criada). */
     var replace: (String) -> Unit = {}
     /** Página a abrir quando o app ficar pronto (ex.: tocou na notificação de convite). */
-    var pending by androidx.compose.runtime.mutableStateOf<String?>(null)
+    private val pendingState = androidx.compose.runtime.mutableStateOf<String?>(null)
+    var pending: String?
+        get() = pendingState.value
+        set(v) { pendingState.value = v }
 }
 
 /**
