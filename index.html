@@ -257,8 +257,8 @@ body.loading::before{opacity:1;animation:netbar 1.1s ease-in-out infinite}
 .avHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .bnGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:6px}
 .bnItem{background:#0c1019;border:1px solid var(--line2,#283043);border-radius:12px;overflow:hidden}
-.bnItem img{display:block;width:100%;aspect-ratio:3/1;object-fit:cover;background:#1c1c26}
-.bnItem.off img{opacity:.35;filter:grayscale(1)}
+.bnItem img,.bnItem video{display:block;width:100%;aspect-ratio:3/1;object-fit:cover;background:#1c1c26}
+.bnItem.off img,.bnItem.off video{opacity:.35;filter:grayscale(1)}
 .bnItem .bnBar{display:flex;align-items:center;gap:6px;padding:8px 10px;flex-wrap:wrap}
 .bnItem .bnBar span{flex:1;min-width:90px;font-size:12px;color:var(--mut,#8e97ac)}
 .bnDrop{border:2px dashed #3a4157;border-radius:12px;padding:18px;text-align:center;color:var(--mut,#8e97ac)}
@@ -539,13 +539,13 @@ th.sort::after{color:var(--acc)}
 <section id="t-banners" class="hidden">
   <div class="head"><div><h2>Banners do perfil</h2><p>Os banners que estão aqui aparecem para todos escolherem como capa do perfil (no app: Conta → Banner). Banner oculto some da lista, mas quem já usa continua com ele; banner apagado sai dos perfis.</p></div></div>
   <div class="card"><h3>Enviar do PC</h3>
-    <p class="note" style="margin-top:0">Imagens largas ficam melhores. O painel corta no formato do banner (3:1) e salva com 1500×500. <b>GIFs animados</b> vão do jeito que estão (até 8 MB) para continuar animando. Fotos repetidas são puladas.</p>
+    <p class="note" style="margin-top:0">Imagens largas ficam melhores. O painel corta no formato do banner (3:1) e salva com 1500×500. <b>GIFs animados</b> e <b>vídeos MP4</b> (com som, até 30 MB) vão do jeito que estão, sem cortar — no app a capa se ajusta ao tamanho de cada um. Repetidos são pulados.</p>
     <div class="bnDrop" id="bnDrop">Arraste as imagens aqui ou
-      <label class="btn" style="cursor:pointer;margin-left:6px">Escolher imagens<input type="file" id="bnFiles" accept="image/*" multiple hidden></label>
+      <label class="btn" style="cursor:pointer;margin-left:6px">Escolher imagens ou vídeos<input type="file" id="bnFiles" accept="image/*,video/mp4,video/webm" multiple hidden></label>
     </div>
   </div>
   <div class="card"><h3>Adicionar por link</h3>
-    <p class="note" style="margin-top:0">Cole os links das imagens, <b>um por linha</b>. Só use imagens que você pode usar.</p>
+    <p class="note" style="margin-top:0">Cole os links das imagens, GIFs ou vídeos MP4, <b>um por linha</b>. Só use o que você pode usar.</p>
     <textarea id="bnLinks" rows="5" spellcheck="false" placeholder="https://exemplo.com/banner1.jpg&#10;https://exemplo.com/banner2.png" style="width:100%;font-family:ui-monospace,Consolas,monospace;font-size:13px"></textarea>
     <p id="bnCount" class="note" style="margin:6px 0 4px"></p>
     <div class="chk"><input type="checkbox" id="bnCopy" checked><label for="bnCopy">Guardar uma cópia no Better Anime (corta em 3:1, 1500×500). Se o site da imagem não deixar copiar, fica o link.</label></div>
@@ -2432,7 +2432,7 @@ async function loadBanners(){
   const uses = {}; for (const r of used.data || []) uses[r.banner_url] = (uses[r.banner_url] || 0) + 1;
   $("bnTotal").textContent = banners.length ? `(${banners.length}, ${banners.filter(b => b.active).length} visíveis)` : "";
   $("bnGrid").innerHTML = banners.map((b, i) => `<div class="bnItem ${b.active ? "" : "off"}">
-      <img src="${esc(b.url)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+      ${bnIsVideoUrl(b.url) ? `<video src="${esc(b.url)}" muted loop autoplay playsinline preload="metadata"></video>` : `<img src="${esc(b.url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`}
       <div class="bnBar"><span>${uses[b.url] ? `${uses[b.url]} conta(s) usando` : "Ninguém usando"}${b.active ? "" : " · oculto"}</span>
         <button class="btn s g" title="Mover para a esquerda" ${i ? "" : "disabled"} onclick="bnMove(${b.id},-1)">◀</button>
         <button class="btn s g" title="Mover para a direita" ${i < banners.length - 1 ? "" : "disabled"} onclick="bnMove(${b.id},1)">▶</button>
@@ -2483,6 +2483,8 @@ async function bnPrepare(file){
   else { let h = 0xcbf29ce484222325n; for (const b of bytes) { h ^= BigInt(b); h = (h * 0x100000001b3n) & 0xffffffffffffffffn; } hash = h.toString(16).padStart(16, "0"); }
   return { blob, hash, ext: blob.type === "image/webp" ? "webp" : "jpg" };
 }
+const bnIsVideoUrl = u => /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(u);
+const bnIsVideoFile = f => /^video\//.test(f.type) || /\.(mp4|webm|m4v)$/i.test(f.name);
 // GIF e WebP animado vão do jeito que estão (cortar no canvas tiraria a animação).
 async function bnIsAnimated(file){
   const head = new Uint8Array(await file.slice(0, 64 * 1024).arrayBuffer());
@@ -2496,6 +2498,17 @@ async function bnHash(bytes){
   let h = 0xcbf29ce484222325n; for (const b of bytes) { h ^= BigInt(b); h = (h * 0x100000001b3n) & 0xffffffffffffffffn; } return h.toString(16).padStart(16, "0");
 }
 async function bnUpload(file){
+  // Vídeo (MP4/WebM): vai inteiro, com o som.
+  if (bnIsVideoFile(file)) {
+    if (file.size > 30 * 1024 * 1024) throw new Error("vídeo maior que 30 MB");
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const webm = /webm/i.test(file.type) || /\.webm$/i.test(file.name);
+    const type = webm ? "video/webm" : "video/mp4";
+    const path = `${await bnHash(bytes)}.${webm ? "webm" : "mp4"}`;
+    const { error } = await sb.storage.from(BN_BUCKET).upload(path, new Blob([bytes], { type }), { contentType: type, cacheControl: "31536000", upsert: true });
+    if (error) throw error;
+    return sb.storage.from(BN_BUCKET).getPublicUrl(path).data.publicUrl;
+  }
   const anim = await bnIsAnimated(file);
   if (anim) {
     if (file.size > 8 * 1024 * 1024) throw new Error("GIF maior que 8 MB");
@@ -2529,8 +2542,8 @@ async function bnSave(urls){
   return { added: fresh.length, repeated: urls.length - fresh.length };
 }
 async function bnImportFiles(files){
-  files = [...files].filter(isImg);
-  if (!files.length) return toast("Nenhuma imagem (use JPG, PNG, WEBP ou GIF)");
+  files = [...files].filter(f => isImg(f) || bnIsVideoFile(f));
+  if (!files.length) return toast("Nenhuma imagem ou vídeo (use JPG, PNG, WEBP, GIF ou MP4)");
   if (files.length > BN_MAX) return toast(`Envie no máximo ${BN_MAX} por vez`);
   let done = 0, failed = 0; const urls = new Array(files.length).fill(null);
   bnProgress(0, files.length, `Enviando 0 de ${files.length}…`);
@@ -2550,6 +2563,17 @@ const bnDrop = $("bnDrop");
 bnDrop.addEventListener("dragover", e => { e.preventDefault(); bnDrop.classList.add("over"); });
 bnDrop.addEventListener("dragleave", () => bnDrop.classList.remove("over"));
 bnDrop.addEventListener("drop", e => { e.preventDefault(); bnDrop.classList.remove("over"); if (e.dataTransfer?.files?.length) bnImportFiles(e.dataTransfer.files); });
+// O vídeo abre? (carrega só o começo, até 15 s)
+function bnProbeVideo(url){
+  return new Promise(res => {
+    const v = document.createElement("video"); let done = false;
+    const end = ok => { if (!done) { done = true; clearTimeout(t); v.removeAttribute("src"); v.load(); res(ok); } };
+    const t = setTimeout(() => end(false), 15000);
+    v.muted = true; v.preload = "metadata";
+    v.onloadedmetadata = () => end(v.videoWidth > 0); v.onerror = () => end(false);
+    v.src = url;
+  });
+}
 function bnCountLinks(){
   const { ok, bad, dup } = avParseLinks($("bnLinks").value);
   const have = new Set(banners.map(b => b.url)), inList = ok.filter(u => have.has(u)).length;
@@ -2571,6 +2595,10 @@ $("bnAddLinks").onclick = async () => {
   await avPool(ok, 4, async (url, i) => {
     try {
       if (have.has(url)) { already++; return; }
+      if (bnIsVideoUrl(url)) {
+        if (skip && !(await bnProbeVideo(url))) { broken++; return; }
+        urls[i] = url; linked++; return;
+      }
       if (copy) {
         try {
           const r = await fetch(url, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" });
