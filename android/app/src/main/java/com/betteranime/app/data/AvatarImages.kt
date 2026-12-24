@@ -78,14 +78,34 @@ object BannerImages {
     suspend fun animated(url: String): android.graphics.drawable.Drawable? = withContext(Dispatchers.IO) {
         if (android.os.Build.VERSION.SDK_INT < 28 || !url.startsWith("https://") || animatedUrls[url] == false) return@withContext null
         runCatching {
-            val bytes = ImageDisk.bytes(url, 12 * 1024 * 1024) ?: return@runCatching null
+            val bytes = ImageDisk.bytes(url, 25 * 1024 * 1024) ?: return@runCatching null
             if (!isAnimated(bytes)) { animatedUrls[url] = false; return@runCatching null }
             val d = android.graphics.ImageDecoder.decodeDrawable(android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes))) { decoder, info, _ ->
                 val w = info.size.width; val h = info.size.height
                 if (w > 900 && h > 0) decoder.setTargetSize(900, (h * 900L / w).toInt().coerceAtLeast(1))
             }
             if (d is android.graphics.drawable.AnimatedImageDrawable) { animatedUrls[url] = true; d } else { animatedUrls[url] = false; null }
-        }.getOrNull()
+        }.onFailure { android.util.Log.w("BannerImages", "GIF não animou: $url", it) }.getOrNull()
+    }
+
+    /** Banner em vídeo: baixa uma vez para o celular (até 35 MB) e toca do arquivo. Guarda os 3 últimos. */
+    suspend fun videoFile(context: android.content.Context, url: String): java.io.File? = withContext(Dispatchers.IO) {
+        runCatching {
+            val dir = java.io.File(context.cacheDir, "perfil_video").apply { mkdirs() }
+            val key = java.security.MessageDigest.getInstance("SHA-256").digest(url.toByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
+            val file = java.io.File(dir, "$key.mp4")
+            if (file.isFile && file.length() > 0) { file.setLastModified(System.currentTimeMillis()); return@runCatching file }
+            val c = URL(url).openConnection() as HttpURLConnection
+            c.connectTimeout = 10_000; c.readTimeout = 20_000; c.instanceFollowRedirects = true
+            val tmp = java.io.File(dir, "$key.tmp")
+            c.inputStream.use { input -> tmp.outputStream().use { out ->
+                val buf = ByteArray(64 * 1024); var total = 0L
+                while (true) { val n = input.read(buf); if (n < 0) break; total += n; require(total <= 35L * 1024 * 1024); out.write(buf, 0, n) }
+            } }
+            tmp.renameTo(file)
+            dir.listFiles { f -> f.name.endsWith(".mp4") }?.sortedByDescending { it.lastModified() }?.drop(3)?.forEach { it.delete() }
+            file
+        }.onFailure { android.util.Log.w("BannerImages", "vídeo do banner não baixou: $url", it) }.getOrNull()
     }
     private val failed = java.util.concurrent.ConcurrentHashMap<String, Long>()
     fun peek(url: String): Bitmap? = if (url.startsWith("https://")) cache.get(url) else null
@@ -94,7 +114,7 @@ object BannerImages {
         cache.get(url)?.let { return@withContext it }
         failed[url]?.let { if (System.currentTimeMillis() - it < 60_000) return@withContext null }
         runCatching {
-            val bytes = ImageDisk.bytes(url, 12 * 1024 * 1024)!!
+            val bytes = ImageDisk.bytes(url, 25 * 1024 * 1024)!!
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
             var sample = 1
