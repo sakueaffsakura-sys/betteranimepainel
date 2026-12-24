@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
@@ -93,6 +94,8 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
     var uploading by remember { mutableStateOf(false) }
     var askDelete by remember { mutableStateOf(false) }
     var showGallery by remember { mutableStateOf(false) }
+    var showBanners by remember { mutableStateOf(false) }
+    var savingBanner by remember { mutableStateOf(false) }
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
 
     // Atualiza nome/VIP/foto ao abrir a tela.
@@ -124,7 +127,9 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
             Box(Modifier.fillMaxWidth()) {
                 val art = com.betteranime.app.data.Appearance.background
                 Box(Modifier.matchParentSize()) {
-                    if (art != null) Image(remember(art) { art.asImageBitmap() }, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+                    // Capa: o banner escolhido; sem banner, a imagem de fundo do app.
+                    if (AppState.bannerUrl.isNotBlank()) BannerArt(AppState.bannerUrl, Modifier.matchParentSize())
+                    else if (art != null) Image(remember(art) { art.asImageBitmap() }, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
                     else Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(CoverTop, CoverMid))))
                     Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                         0f to BAColors.Background.copy(alpha = 0.55f), 0.35f to BAColors.Background.copy(alpha = 0.25f),
@@ -132,7 +137,19 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                 }
                 Column(Modifier.fillMaxWidth()) {
                     BATopBar(onMenu, onSearch, transparent = true)
-                    Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 30.dp), verticalAlignment = Alignment.Bottom) {
+                    // Trocar o banner da capa (galeria do painel).
+                    Row(
+                        Modifier.padding(start = 18.dp).height(34.dp).clip(RoundedCornerShape(17.dp)).background(Color(0x8C0B0C14))
+                            .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(17.dp)).clickable(enabled = !savingBanner) { showBanners = true }
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (savingBanner) CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+                        else Icon(Icons.Outlined.Wallpaper, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Banner", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    }
+                    Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.Bottom) {
                         Column(Modifier.weight(1f).padding(bottom = 18.dp)) {
                             // Nome do perfil em uso; a setinha troca de perfil.
                             Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { AppState.choosingProfile = true }.padding(end = 4.dp),
@@ -241,6 +258,18 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
         }
     }
 
+    // Banners da capa: só os liberados no painel.
+    if (showBanners) androidx.compose.ui.window.Dialog(onDismissRequest = { showBanners = false },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        BannerPickerScreen(AppState.bannerUrl, onPick = { url ->
+            showBanners = false; savingBanner = true
+            scope.launch {
+                val error = AppState.setBanner(url)
+                savingBanner = false
+                toast(error ?: if (url.isBlank()) "Capa padrão de volta" else "Banner atualizado")
+            }
+        }, onBack = { showBanners = false })
+    }
     // Fotos de perfil: só as liberadas no painel (por colunas).
     if (showGallery) androidx.compose.ui.window.Dialog(onDismissRequest = { showGallery = false },
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
