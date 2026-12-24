@@ -175,6 +175,18 @@ object Cloud {
         ensureToken(); http("PATCH", "/rest/v1/profiles?id=eq.$userId", JSONObject().put("name", name).toString())
     }
 
+    /** Os últimos avisos da conta (gerais e dela), do mais novo para o mais antigo: a tela Avisos. */
+    suspend fun recentNotices(limit: Int = 40): List<Notice> = withContext(Dispatchers.IO) {
+        ensureToken()
+        val uid = userId ?: return@withContext emptyList()
+        val arr = JSONArray(http("GET", "/rest/v1/notifications?select=id,about,message,kind,user_id,created_at,link" +
+            "&or=(user_id.is.null,user_id.eq.$uid)&order=id.desc&limit=$limit"))
+        (0 until arr.length()).map { arr.getJSONObject(it) }
+            .filter { o -> o.isNull("user_id") || o.optString("user_id") == uid }
+            .map { Notice(it.getLong("id"), it.optString("about"), it.optString("message"), it.optString("kind"),
+                parseTime(it.optString("created_at")) ?: 0L, it.optString("link")) }
+    }
+
     /** Avisos novos para esta conta: os gerais (para todos) e os dela. Nunca os de outra conta (ex.: o VIP de outra pessoa). */
     suspend fun notificationsAfter(lastId: Long): List<Notice> = withContext(Dispatchers.IO) {
         ensureToken()

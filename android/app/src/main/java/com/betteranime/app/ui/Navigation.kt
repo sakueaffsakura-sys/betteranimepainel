@@ -14,6 +14,8 @@ sealed interface Route {
     data object Films : Route
     data object Calendar : Route
     data object History : Route
+    /** Avisos da conta (VIP, convites para sala, avisos gerais). */
+    data object Notices : Route
     data object Search : Route
     data object Account : Route
     data object Settings : Route
@@ -29,6 +31,10 @@ object SiteNav {
     var open: (String) -> Unit = {}
     /** Troca a tela atual (ex.: o player vira a sala recém-criada). */
     var replace: (String) -> Unit = {}
+    /** Abre a tela Avisos. */
+    var notices: () -> Unit = {}
+    /** Abre o Histórico. */
+    var history: () -> Unit = {}
     /** Página a abrir quando o app ficar pronto (ex.: tocou na notificação de convite). */
     private val pendingState = androidx.compose.runtime.mutableStateOf<String?>(null)
     var pending: String?
