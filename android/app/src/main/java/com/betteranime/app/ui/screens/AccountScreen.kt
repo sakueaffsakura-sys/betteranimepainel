@@ -105,6 +105,8 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
     var showBanners by remember { mutableStateOf(false) }
     var editMenu by remember { mutableStateOf(false) }
     var headerPx by remember { mutableIntStateOf(0) }
+    // Proporção do banner (largura/altura), para a capa acompanhar o tamanho da imagem, GIF ou vídeo.
+    var bannerRatio by remember(AppState.bannerUrl) { mutableStateOf<Float?>(null) }
     val scroll = rememberScrollState()
     val nameFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     // Avisos ainda não vistos (o número no sino).
@@ -139,18 +141,23 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
     Box(Modifier.fillMaxSize().background(BAColors.Background)) {
         Column(Modifier.fillMaxSize().imePadding().verticalScroll(scroll).navigationBarsPadding()) {
             // ---------- Capa no modelo de perfil: banner (anima GIF), botões redondos, nome, números e foto ----------
+            // A capa segue o tamanho do banner (como no TikTok): banner largo = capa baixa; alto = capa alta.
+            val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+            val coverH = (bannerRatio?.let { screenW / it } ?: 300f).coerceIn(250f, 560f).dp
             Box(Modifier.fillMaxWidth().onSizeChanged { headerPx = it.height }) {
                 val art = com.betteranime.app.data.Appearance.background
-                Box(Modifier.matchParentSize()) {
-                    // Capa: o banner escolhido; sem banner, a imagem de fundo do app (ou o azul do app).
-                    if (AppState.bannerUrl.isNotBlank()) BannerArt(AppState.bannerUrl, Modifier.matchParentSize())
+                Box(Modifier.fillMaxWidth().height(coverH)) {
+                    // Capa: o banner escolhido (imagem, GIF ou vídeo com som); sem banner, a imagem de fundo do app.
+                    if (AppState.bannerUrl.isNotBlank())
+                        BannerArt(AppState.bannerUrl, Modifier.matchParentSize(), sound = !showBanners && !showGallery,
+                            onRatio = { bannerRatio = it })
                     else if (art != null) Image(remember(art) { art.asImageBitmap() }, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
                     else Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(CoverTop, CoverMid))))
                     Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-                        0f to BAColors.Background.copy(alpha = 0.35f), 0.3f to Color.Transparent,
-                        0.62f to BAColors.Background.copy(alpha = 0.55f), 1f to BAColors.Background)))
+                        0f to BAColors.Background.copy(alpha = 0.35f), 0.25f to Color.Transparent,
+                        0.6f to BAColors.Background.copy(alpha = 0.45f), 1f to BAColors.Background)))
                 }
-                Column(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().heightIn(min = coverH), verticalArrangement = Arrangement.SpaceBetween) {
                     // Topo: editar, VIP | avisos, adicionar amigo, menu.
                     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
@@ -188,7 +195,7 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                         Spacer(Modifier.width(10.dp))
                         RoundButton(Icons.Filled.Menu, "Menu", onClick = onMenu)
                     }
-                    Spacer(Modifier.height(56.dp))
+                    Column(Modifier.fillMaxWidth().padding(top = 40.dp)) {
                     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.Bottom) {
                         Column(Modifier.weight(1f)) {
                             // Nome do perfil em uso; a setinha troca de perfil.
@@ -203,7 +210,7 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                                 fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(16.dp))
                             // Números: Seguindo, Seguidores e episódios assistidos.
-                            Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 Stat(card?.following, "Seguindo") { com.betteranime.app.ui.SiteNav.open("/amigos") }
                                 Stat(card?.followers, "Seguidores") { com.betteranime.app.ui.SiteNav.open("/amigos") }
                                 Stat(AppState.watched.values.sumOf { it.size }, "Assistidos") { com.betteranime.app.ui.SiteNav.history() }
@@ -222,9 +229,9 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                                 }
                                 Spacer(Modifier.height(6.dp))
                             }
-                            Box(Modifier.size(116.dp)) {
+                            Box(Modifier.size(104.dp)) {
                                 Box(
-                                    Modifier.size(116.dp).clip(CircleShape).border(3.dp, AvatarRing, CircleShape).background(Color(0xFF1C1B22))
+                                    Modifier.size(104.dp).clip(CircleShape).border(3.dp, AvatarRing, CircleShape).background(Color(0xFF1C1B22))
                                         .clickable(enabled = !uploading) { showGallery = true },
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -246,6 +253,7 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                             CircularProgressIndicator(Modifier.size(14.dp), color = Color.White, strokeWidth = 2.dp)
                             Text("  Salvando banner…", color = Color(0xFFB9BCCB), fontSize = 12.sp)
                         }
+                    }
                     }
                 }
             }
@@ -383,8 +391,8 @@ private fun StatusChip() {
 private fun Stat(value: Int?, label: String, onClick: () -> Unit) {
     Column(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 2.dp)) {
         Text(value?.let { java.text.NumberFormat.getIntegerInstance(java.util.Locale("pt", "BR")).format(it) } ?: "–",
-            color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = Color(0xFFB9BCCB), fontSize = 14.sp)
+            color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, color = Color(0xFFB9BCCB), fontSize = 13.sp, maxLines = 1, softWrap = false)
     }
 }
 

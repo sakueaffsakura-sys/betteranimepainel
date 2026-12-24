@@ -25,6 +25,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -36,38 +39,118 @@ import com.betteranime.app.ui.theme.BAColors
 
 private val Picked = Color(0xFF2A4CF0)
 
-/** Imagem de um banner (3:1). Sem link: a imagem de fundo do app, como na capa padrão. */
+/** Banner em vídeo? (MP4/WebM pelo link) */
+internal fun isVideoBanner(url: String) = Regex("\\.(mp4|webm|mov|m4v)(\\?|#|$)", RegexOption.IGNORE_CASE).containsMatchIn(url)
+
+/**
+ * Um banner: imagem, GIF/WebP animado (anima no Android 9+) ou vídeo MP4 (com som quando [sound]).
+ * Sem link: a imagem de fundo do app, como na capa padrão. [onRatio] avisa a proporção (largura/altura)
+ * para a capa se ajustar ao tamanho do banner.
+ */
 @Composable
-internal fun BannerArt(url: String, modifier: Modifier = Modifier) {
+internal fun BannerArt(url: String, modifier: Modifier = Modifier, sound: Boolean = false, onRatio: (Float) -> Unit = {}) {
+    if (isVideoBanner(url)) { BannerVideo(url, modifier, sound, onRatio); return }
     var bitmap by remember(url) { mutableStateOf(BannerImages.peek(url)) }
     var anim by remember(url) { mutableStateOf<android.graphics.drawable.Drawable?>(null) }
+    val latestRatio by rememberUpdatedState(onRatio)
     LaunchedEffect(url) {
         if (!url.startsWith("https://")) return@LaunchedEffect
         // GIF/WebP animado: anima (Android 9+); senão, a imagem parada.
-        BannerImages.animated(url)?.let { anim = it; return@LaunchedEffect }
+        BannerImages.animated(url)?.let { d ->
+            anim = d
+            if (d.intrinsicHeight > 0) latestRatio(d.intrinsicWidth.toFloat() / d.intrinsicHeight)
+            return@LaunchedEffect
+        }
         if (bitmap == null) bitmap = BannerImages.load(url)
-    }
-    DisposableEffect(anim) {
-        onDispose { if (android.os.Build.VERSION.SDK_INT >= 28) (anim as? android.graphics.drawable.AnimatedImageDrawable)?.stop() }
+        bitmap?.let { if (it.height > 0) latestRatio(it.width.toFloat() / it.height) }
     }
     val b = bitmap
     val a = anim
     val fallback = com.betteranime.app.data.Appearance.background
     Box(modifier.background(Color(0xFF1C1D27))) {
         when {
-            a != null -> androidx.compose.ui.viewinterop.AndroidView(
-                factory = { ctx -> android.widget.ImageView(ctx).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP } },
-                update = { view ->
-                    if (view.drawable !== a) view.setImageDrawable(a)
-                    if (android.os.Build.VERSION.SDK_INT >= 28) (a as? android.graphics.drawable.AnimatedImageDrawable)?.start()
-                },
-                modifier = Modifier.matchParentSize()
-            )
+            a != null -> AnimatedArt(a, Modifier.matchParentSize())
             b != null -> Image(remember(b) { b.asImageBitmap() }, "Banner", Modifier.matchParentSize(), contentScale = ContentScale.Crop)
             url.isBlank() && fallback != null -> Image(remember(fallback) { fallback.asImageBitmap() }, "Capa padrão", Modifier.matchParentSize(), contentScale = ContentScale.Crop)
             url.isBlank() -> Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0xFF1B2450), Color(0xFF12121A)))))
             else -> CircularProgressIndicator(Modifier.align(Alignment.Center).size(22.dp), color = BAColors.AccentLight, strokeWidth = 2.dp)
         }
+    }
+}
+
+/** Desenha o GIF animado no Canvas a cada quadro (preenche e corta as sobras, como a foto). */
+@Composable
+private fun AnimatedArt(d: android.graphics.drawable.Drawable, modifier: Modifier) {
+    var frame by remember { mutableLongStateOf(0L) }
+    DisposableEffect(d) {
+        if (android.os.Build.VERSION.SDK_INT >= 28) (d as? android.graphics.drawable.AnimatedImageDrawable)?.apply { repeatCount = android.graphics.drawable.AnimatedImageDrawable.REPEAT_INFINITE; start() }
+        onDispose { if (android.os.Build.VERSION.SDK_INT >= 28) (d as? android.graphics.drawable.AnimatedImageDrawable)?.stop() }
+    }
+    LaunchedEffect(d) { while (true) androidx.compose.runtime.withFrameMillis { frame = it } }
+    androidx.compose.foundation.Canvas(modifier) {
+        frame // lê o quadro: redesenha a cada quadro
+        val iw = d.intrinsicWidth.coerceAtLeast(1); val ih = d.intrinsicHeight.coerceAtLeast(1)
+        val scale = maxOf(size.width / iw, size.height / ih)
+        val dw = iw * scale; val dh = ih * scale
+        val left = (size.width - dw) / 2; val top = (size.height - dh) / 2
+        clipRect {
+            drawIntoCanvas { c ->
+                d.setBounds(left.toInt(), top.toInt(), (left + dw).toInt(), (top + dh).toInt())
+                d.draw(c.nativeCanvas)
+            }
+        }
+    }
+}
+
+/** Banner em vídeo: baixa, toca em loop e preenche a capa. Pausa com o app em segundo plano. */
+@Composable
+private fun BannerVideo(url: String, modifier: Modifier, sound: Boolean, onRatio: (Float) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var file by remember(url) { mutableStateOf<java.io.File?>(null) }
+    var failed by remember(url) { mutableStateOf(false) }
+    val latestRatio by rememberUpdatedState(onRatio)
+    LaunchedEffect(url) { file = BannerImages.videoFile(context, url); failed = file == null }
+    Box(modifier.background(Color(0xFF1C1D27))) {
+        val f = file
+        if (f == null) {
+            if (!failed) CircularProgressIndicator(Modifier.align(Alignment.Center).size(22.dp), color = BAColors.AccentLight, strokeWidth = 2.dp)
+            return@Box
+        }
+        val player = remember(f) {
+            androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply {
+                setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(androidx.media3.common.C.USAGE_MEDIA)
+                    .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE).build(), sound)
+                setMediaItem(androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(f)))
+                repeatMode = androidx.media3.common.Player.REPEAT_MODE_ALL
+                addListener(object : androidx.media3.common.Player.Listener {
+                    override fun onVideoSizeChanged(v: androidx.media3.common.VideoSize) {
+                        if (v.width > 0 && v.height > 0) latestRatio(v.width * v.pixelWidthHeightRatio / v.height)
+                    }
+                })
+                prepare(); playWhenReady = true
+            }
+        }
+        LaunchedEffect(player, sound) { player.volume = if (sound) 1f else 0f }
+        val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+        DisposableEffect(player, lifecycle) {
+            val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+                when (e) {
+                    androidx.lifecycle.Lifecycle.Event.ON_STOP -> player.pause()
+                    androidx.lifecycle.Lifecycle.Event.ON_START -> player.play()
+                    else -> Unit
+                }
+            }
+            lifecycle.addObserver(obs)
+            onDispose { lifecycle.removeObserver(obs); player.release() }
+        }
+        androidx.compose.ui.viewinterop.AndroidView(
+            factory = { ctx ->
+                (android.view.LayoutInflater.from(ctx).inflate(com.betteranime.app.R.layout.ba_banner_video, null, false) as androidx.media3.ui.PlayerView)
+                    .apply { this.player = player }
+            },
+            update = { it.player = player },
+            modifier = Modifier.matchParentSize()
+        )
     }
 }
 
@@ -97,7 +180,7 @@ fun BannerPickerScreen(selected: String, onPick: (String) -> Unit, onBack: () ->
                         contentAlignment = Alignment.Center) { Icon(Icons.Filled.Close, "Fechar", tint = Color.White, modifier = Modifier.size(20.dp)) }
                 }
                 Spacer(Modifier.height(12.dp))
-                BannerArt(chosen, Modifier.fillMaxWidth().aspectRatio(3f).clip(RoundedCornerShape(12.dp)))
+                BannerArt(chosen, Modifier.fillMaxWidth().aspectRatio(3f).clip(RoundedCornerShape(12.dp)), sound = true)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(22.dp)).border(2.dp, Picked, RoundedCornerShape(22.dp))
