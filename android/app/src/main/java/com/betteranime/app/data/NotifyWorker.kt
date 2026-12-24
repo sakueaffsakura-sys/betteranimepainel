@@ -40,7 +40,7 @@ class NotifyWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val list = runCatching { Cloud.notificationsAfter(last) }.getOrElse { return Result.retry() }
         if (list.isEmpty()) return Result.success()
         if (last == 0L) { prefs.edit().putLong(pushedKey, list.maxOf { it.id }).apply(); return Result.success() }
-        list.takeLast(5).forEach { show(ctx, it) }
+        list.filter { !it.stale }.takeLast(5).forEach { show(ctx, it) }
         prefs.edit().putLong(pushedKey, list.maxOf { it.id }).apply()
         return Result.success()
     }
@@ -97,16 +97,21 @@ class NotifyWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         fun cancel(context: Context) = WorkManager.getInstance(context).cancelUniqueWork(WORK)
 
         private fun show(ctx: Context, n: Cloud.Notice) =
-            showRaw(ctx, n.id.toInt(), if (n.kind == "vip") "👑 ${n.about}" else n.about, n.message)
+            showRaw(ctx, n.id.toInt(), when (n.kind) { "vip" -> "👑 ${n.about}"; "sala" -> "🍿 ${n.about}"; else -> n.about },
+                if (n.roomLink != null) "${n.message}\nToque para entrar na sala." else n.message, n.roomLink)
 
-        fun showRaw(ctx: Context, id: Int, title: String, message: String) {
+        /** Caminho do site que o app abre ao tocar na notificação (convite de sala). */
+        const val EXTRA_OPEN = "open_path"
+
+        fun showRaw(ctx: Context, id: Int, title: String, message: String, openPath: String? = null) {
             if (Build.VERSION.SDK_INT >= 33 &&
                 ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
             val nm = ctx.getSystemService(NotificationManager::class.java)
             if (nm.getNotificationChannel(CHANNEL) == null)
                 nm.createNotificationChannel(NotificationChannel(CHANNEL, "Avisos do Better Anime", NotificationManager.IMPORTANCE_DEFAULT))
-            val open = PendingIntent.getActivity(ctx, 0,
-                Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            val open = PendingIntent.getActivity(ctx, if (openPath != null) id else 0,
+                Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    .apply { if (openPath != null) putExtra(EXTRA_OPEN, openPath) },
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val notif = NotificationCompat.Builder(ctx, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_ba)

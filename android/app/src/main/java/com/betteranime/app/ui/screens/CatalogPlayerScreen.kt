@@ -392,8 +392,8 @@ private fun EpisodeVideo(
         PlaybackIssue.CATALOG_UNAVAILABLE -> "Catálogo indisponível ou não verificado."
         PlaybackIssue.EPISODE_NOT_FOUND -> "Episódio não encontrado na temporada."
         PlaybackIssue.EPISODE_MISMATCH -> "Identificação do episódio divergente."
-        PlaybackIssue.API_UNAVAILABLE -> "A API não confirmou a mídia deste episódio."
-        PlaybackIssue.NO_ONLINE_STREAM -> "Sem mídia online neste momento."
+        PlaybackIssue.API_UNAVAILABLE -> "A fonte deste episódio não respondeu agora. Tente de novo em alguns minutos."
+        PlaybackIssue.NO_ONLINE_STREAM -> "Este episódio ainda não está disponível online."
         PlaybackIssue.SOURCE_NOT_ALLOWED -> "Fonte de mídia não autorizada."
         PlaybackIssue.NOT_CONFIGURED -> "Fonte de mídia não configurada."
         null -> if (availability?.sources?.isNotEmpty() == true && asset == null) "Idioma selecionado indisponível." else "Mídia indisponível"
@@ -531,7 +531,7 @@ private fun EpisodeVideo(
                         .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode
                     error = when (exception.errorCodeName) {
                         "ERROR_CODE_IO_BAD_HTTP_STATUS" -> when (httpCode) {
-                            401, 403 -> "Servidor de mídia não autorizou a reprodução."
+                            401, 403 -> "A fonte bloqueou o vídeo agora. Tente o outro idioma ou de novo mais tarde."
                             404, 410 -> "Mídia não encontrada no servidor."
                             429 -> "Limite de solicitações do servidor."
                             else -> "Servidor recusou ou não entregou a mídia."
@@ -795,9 +795,15 @@ private fun EpisodeVideo(
                     }
                     Text("T${episode.season} • EP ${episode.number} • $language",
                         color = Color(0xFFB8B8C0), fontSize = 10.sp)
+                    // Outro idioma disponível: um toque para tentar nele.
+                    val otherLanguage = availability?.sources?.map { it.language }?.distinct()?.firstOrNull { !it.equals(language, true) }
                     Row {
                         TextButton(onClick = ::retry, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
                             Text("Tentar novamente", color = Color(0xFF9AAAF0), fontSize = 12.sp)
+                        }
+                        if (otherLanguage != null) TextButton(onClick = { onLanguage(otherLanguage, 0L) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                            Text("Ver $otherLanguage", color = Color(0xFF9AE6B4), fontSize = 12.sp)
                         }
                         TextButton(onClick = {
                             onReportError(listOfNotNull(error ?: unavailableReason, availability?.diagnostic,

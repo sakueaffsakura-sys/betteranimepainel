@@ -12,6 +12,52 @@ import java.net.URL
  * Fotos de perfil (galeria do painel, foto antiga da conta no Cloudinary/Supabase ou link colado no painel).
  * Cache em memória por link: trocar a foto mostra a nova na hora, sem fechar o app.
  */
+/**
+ * Fotos de perfil e banners guardados no celular (pasta de cache, até ~40 MB): abrem na hora e não gastam
+ * internet de novo. O link muda quando a imagem muda (galeria com o hash no nome, foto enviada com ?v=).
+ */
+object ImageDisk {
+    private var dir: java.io.File? = null
+    private const val MAX_BYTES = 40L * 1024 * 1024
+    fun init(context: android.content.Context) { if (dir == null) dir = java.io.File(context.cacheDir, "perfil_img").apply { mkdirs() } }
+    private fun file(url: String): java.io.File? = dir?.let { d ->
+        val key = java.security.MessageDigest.getInstance("SHA-256").digest(url.toByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
+        java.io.File(d, key)
+    }
+    fun read(url: String): ByteArray? = runCatching {
+        file(url)?.takeIf { it.isFile && it.length() > 0 }?.let { f -> f.setLastModified(System.currentTimeMillis()); f.readBytes() }
+    }.getOrNull()
+    fun write(url: String, bytes: ByteArray) {
+        runCatching {
+            val f = file(url) ?: return
+            val tmp = java.io.File(f.path + ".tmp"); tmp.writeBytes(bytes); tmp.renameTo(f)
+            prune()
+        }
+    }
+    private fun prune() {
+        val files = dir?.listFiles()?.filter { it.isFile } ?: return
+        var total = files.sumOf { it.length() }
+        if (total <= MAX_BYTES) return
+        for (f in files.sortedBy { it.lastModified() }) { if (total <= MAX_BYTES * 3 / 4) break; total -= f.length(); f.delete() }
+    }
+    /** Do celular, ou baixa (até [limit] bytes) e guarda. */
+    fun bytes(url: String, limit: Int): ByteArray? {
+        read(url)?.let { return it }
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 8000; c.readTimeout = 12000; c.instanceFollowRedirects = true
+        val bytes = c.inputStream.use { input ->
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(16 * 1024); var total = 0
+            while (true) { val n = input.read(buf); if (n < 0) break; total += n; require(total <= limit); out.write(buf, 0, n) }
+            out.toByteArray()
+        }
+        // Só guarda se for imagem de verdade.
+        val ok = BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, it) }.outWidth > 0
+        if (ok) write(url, bytes)
+        return bytes
+    }
+}
+
 /** Banners do perfil (imagens largas, 3:1): cache pequeno e reduzidas para a largura da tela. */
 object BannerImages {
     private val cache = LruCache<String, Bitmap>(10)
@@ -22,14 +68,7 @@ object BannerImages {
         cache.get(url)?.let { return@withContext it }
         failed[url]?.let { if (System.currentTimeMillis() - it < 60_000) return@withContext null }
         runCatching {
-            val c = URL(url).openConnection() as HttpURLConnection
-            c.connectTimeout = 8000; c.readTimeout = 12000; c.instanceFollowRedirects = true
-            val bytes = c.inputStream.use { input ->
-                val out = java.io.ByteArrayOutputStream()
-                val buf = ByteArray(16 * 1024); var total = 0
-                while (true) { val n = input.read(buf); if (n < 0) break; total += n; require(total <= 12 * 1024 * 1024); out.write(buf, 0, n) }
-                out.toByteArray()
-            }
+            val bytes = ImageDisk.bytes(url, 12 * 1024 * 1024)!!
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
             var sample = 1
@@ -50,14 +89,7 @@ object AvatarImages {
         cache.get(url)?.let { return@withContext it }
         failed[url]?.let { if (System.currentTimeMillis() - it < 60_000) return@withContext null }
         runCatching {
-            val c = URL(url).openConnection() as HttpURLConnection
-            c.connectTimeout = 8000; c.readTimeout = 10000; c.instanceFollowRedirects = true
-            val bytes = c.inputStream.use { input ->
-                val out = java.io.ByteArrayOutputStream()
-                val buf = ByteArray(16 * 1024); var total = 0
-                while (true) { val n = input.read(buf); if (n < 0) break; total += n; require(total <= 6 * 1024 * 1024); out.write(buf, 0, n) }
-                out.toByteArray()
-            }
+            val bytes = ImageDisk.bytes(url, 6 * 1024 * 1024)!!
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
             var sample = 1

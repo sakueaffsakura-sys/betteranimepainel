@@ -20,7 +20,13 @@ object Cloud {
                        val bannerUrl: String = "") {
         val isVip get() = validityMillis != null && validityMillis > System.currentTimeMillis()
     }
-    data class Notice(val id: Long, val about: String, val message: String, val kind: String, val createdAt: Long = 0L)
+    data class Notice(val id: Long, val about: String, val message: String, val kind: String, val createdAt: Long = 0L,
+                      /** Para onde o aviso leva (ex.: "/sala/<id>" num convite para assistir junto). */
+                      val link: String = "") {
+        /** Convite de amigo para uma sala (vale por 3 horas). */
+        val roomLink: String? get() = link.takeIf { kind == "sala" && Regex("^/sala/[0-9a-f-]{36}$").matches(it) }
+        val stale: Boolean get() = kind == "sala" && createdAt > 0 && System.currentTimeMillis() - createdAt > 3 * 3_600_000L
+    }
     data class Config(
         val unityGameId: String, val unityAdUnit: String, val unityTest: Boolean,
         val latestVersion: Int, val updateRequired: Boolean, val updateNotice: String, val apkUrl: String,
@@ -173,12 +179,12 @@ object Cloud {
     suspend fun notificationsAfter(lastId: Long): List<Notice> = withContext(Dispatchers.IO) {
         ensureToken()
         val uid = userId ?: return@withContext emptyList()
-        val arr = JSONArray(http("GET", "/rest/v1/notifications?select=id,about,message,kind,user_id,created_at&id=gt.$lastId" +
+        val arr = JSONArray(http("GET", "/rest/v1/notifications?select=id,about,message,kind,user_id,created_at,link&id=gt.$lastId" +
             "&or=(user_id.is.null,user_id.eq.$uid)&order=id.asc&limit=20"))
         (0 until arr.length()).map { arr.getJSONObject(it) }
             .filter { o -> o.isNull("user_id") || o.optString("user_id") == uid }
             .map { Notice(it.getLong("id"), it.optString("about"), it.optString("message"), it.optString("kind"),
-                parseTime(it.optString("created_at")) ?: 0L) }
+                parseTime(it.optString("created_at")) ?: 0L, it.optString("link")) }
     }
 
     suspend fun config(): Config = withContext(Dispatchers.IO) {

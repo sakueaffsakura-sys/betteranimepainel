@@ -85,6 +85,14 @@ private fun BetterAnimeContent(nav: AppNavigator) {
     val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
     SiteNav.open = { path -> nav.push(Route.Site(path)) }
     SiteNav.replace = { path -> nav.replaceTop(Route.Site(path)) }
+    // Veio de uma notificação de convite: abre a sala (depois de entrar na conta).
+    val pendingPath = SiteNav.pending
+    LaunchedEffect(pendingPath, AppState.signedIn, AppState.choosingProfile) {
+        if (pendingPath != null && AppState.signedIn && !AppState.choosingProfile) {
+            SiteNav.pending = null
+            nav.push(Route.Site(pendingPath))
+        }
+    }
     // "Online" para os amigos enquanto o app está aberto (na página do site, o próprio site avisa).
     OnlineHeartbeat(paused = route is Route.Site)
     if (route is Route.Site) {
