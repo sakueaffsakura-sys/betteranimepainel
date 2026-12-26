@@ -17,7 +17,7 @@ object Cloud {
 
     data class Profile(val id: String, val name: String, val email: String, val validityMillis: Long?, val avatarUrl: String = "",
                        /** Capa do perfil escolhida na galeria de banners do painel ("" = imagem padrão do app). */
-                       val bannerUrl: String = "") {
+                       val bannerUrl: String = "", val isAdmin: Boolean = false) {
         val isVip get() = validityMillis != null && validityMillis > System.currentTimeMillis()
     }
     data class Notice(val id: Long, val about: String, val message: String, val kind: String, val createdAt: Long = 0L,
@@ -36,7 +36,9 @@ object Cloud {
         val seasonalTheme: String = "none", val snowAmount: Int = 40,
         /** "break": episódio em card ao lado de um banner grande; "interstitial": anúncio de tela cheia. */
         val adFormat: String = "break", val adBreakSeconds: Int = 10,
-        val downloadsAnime: Boolean = false, val downloadsFilms: Boolean = false
+        val downloadsAnime: Boolean = false, val downloadsFilms: Boolean = false,
+        /** Modo manutenção (painel): o app mostra a mensagem e não deixa usar (menos administradores). */
+        val maintenance: Boolean = false, val maintenanceMessage: String = ""
     )
     open class CloudError(msg: String, val status: Int = 0) : Exception(msg)
     /** Sessão realmente inválida (conta apagada, refresh recusado). Só isso encerra o login. */
@@ -124,13 +126,13 @@ object Cloud {
 
     suspend fun profile(): Profile = withContext(Dispatchers.IO) {
         ensureToken()
-        val arr = JSONArray(http("GET", "/rest/v1/profiles?select=id,name,email,validity,avatar_url,banner_url&id=eq.$userId"))
+        val arr = JSONArray(http("GET", "/rest/v1/profiles?select=id,name,email,validity,avatar_url,banner_url,is_admin&id=eq.$userId"))
         if (arr.length() == 0) throw SessionInvalid("Conta não encontrada.")
         val o = arr.getJSONObject(0)
         Profile(o.getString("id"), o.optString("name"), o.optString("email"),
             o.optString("validity").takeIf { it.isNotBlank() && it != "null" }?.let { parseTime(it) },
             o.optString("avatar_url").takeIf { it.startsWith("https://") }.orEmpty(),
-            o.optString("banner_url").takeIf { it.startsWith("https://") }.orEmpty())
+            o.optString("banner_url").takeIf { it.startsWith("https://") }.orEmpty(), o.optBoolean("is_admin"))
     }
 
     // ---------- Banners do perfil (galeria do painel) ----------
@@ -175,6 +177,13 @@ object Cloud {
     suspend fun startVipTrial(): String = withContext(Dispatchers.IO) {
         ensureToken()
         http("POST", "/rest/v1/rpc/start_vip_trial", "{}", prefer = "").trim().trim('"')
+    }
+
+    /** "O que você quer no app?": ideia, pedido de anime ou problema (vai para o painel). */
+    suspend fun sendSuggestion(kind: String, body: String) = withContext(Dispatchers.IO) {
+        ensureToken()
+        http("POST", "/rest/v1/suggestions", JSONObject().put("user_id", userId).put("kind", kind).put("body", body.trim().take(600)).toString())
+        Unit
     }
 
     /** Código de parceiro: usa um (uma vez por conta). Devolve "" ou o motivo de não aceitar. */
@@ -263,7 +272,8 @@ object Cloud {
             }, o.optInt("help_more_every", 3),
             o.optString("seasonal_theme", "none"), o.optInt("snow_amount", 40),
             o.optString("ad_format", "break").ifBlank { "break" }, o.optInt("ad_break_seconds", 10),
-            o.optBoolean("downloads_anime", false), o.optBoolean("downloads_films", false))
+            o.optBoolean("downloads_anime", false), o.optBoolean("downloads_films", false),
+            o.optBoolean("maintenance", false), o.optString("maintenance_message"))
     }
 
     /** Troca a senha: confirma a senha atual entrando de novo e então grava a nova. */

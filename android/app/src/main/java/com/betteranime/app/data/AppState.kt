@@ -303,6 +303,8 @@ object AppState {
     }
     var email by mutableStateOf(""); private set
     var vipUntil by mutableStateOf<Long?>(null); private set
+    /** Administrador (passa pelo modo manutenção para testar). */
+    var isAdmin by mutableStateOf(false); private set
     var avatarUrl by mutableStateOf(""); private set
     /** Capa do perfil (banner da galeria do painel); vazio = imagem padrão do app. */
     var bannerUrl by mutableStateOf(""); private set
@@ -322,7 +324,7 @@ object AppState {
 
     private fun applyProfile(p: Cloud.Profile) {
         displayName = p.name.ifBlank { p.email.substringBefore('@') }; email = p.email; vipUntil = p.validityMillis
-        avatarUrl = p.avatarUrl; bannerUrl = p.bannerUrl
+        avatarUrl = p.avatarUrl; bannerUrl = p.bannerUrl; isAdmin = p.isAdmin
         prefs?.edit()?.putString("banner", bannerUrl)?.putString("email", email)?.putLong("vip", vipUntil ?: 0L)?.putString("avatar", avatarUrl)?.putString("name", displayName)?.apply()
     }
 
