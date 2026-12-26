@@ -94,12 +94,17 @@ private fun NoticeCard(n: Cloud.Notice, isNew: Boolean) {
     val (emoji, ring) = when (n.kind) {
         "vip" -> "👑" to Color(0xFFF5C542)
         "sala" -> "🍿" to Color(0xFF2A4CF0)
+        "social" -> "👥" to Color(0xFF34D399)
         else -> "📣" to Color(0xFF6E95F5)
     }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (isNew) Color(0xFF171B2E) else Color(0xFF15161F))
             .border(1.dp, if (isNew) Color(0x552A4CF0) else Color(0x14FFFFFF), RoundedCornerShape(14.dp))
-            .then(if (room != null) Modifier.clickable { SiteNav.open(room) } else Modifier).padding(14.dp),
+            .then(when {
+                room != null -> Modifier.clickable { SiteNav.open(room) }
+                n.profileLink != null -> Modifier.clickable { SiteNav.open(n.profileLink!!) }
+                else -> Modifier
+            }).padding(14.dp),
         verticalAlignment = Alignment.Top
     ) {
         Box(Modifier.size(42.dp).clip(CircleShape).background(ring.copy(alpha = 0.16f)).border(1.5.dp, ring.copy(alpha = 0.6f), CircleShape),

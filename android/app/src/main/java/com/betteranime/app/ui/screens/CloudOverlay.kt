@@ -3,6 +3,7 @@ package com.betteranime.app.ui.screens
 import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -100,6 +101,31 @@ fun CloudGate(content: @Composable () -> Unit) {
 
     content()
 
+    // Novidades: depois de atualizar o app, mostra uma vez o que mudou nesta versão.
+    val versionPrefs = remember { context.getSharedPreferences("versao", Context.MODE_PRIVATE) }
+    var showNews by remember {
+        val seen = versionPrefs.getInt("vista", 0)
+        if (seen == 0) versionPrefs.edit().putInt("vista", BuildConfig.VERSION_CODE).apply()
+        mutableStateOf(seen in 1 until BuildConfig.VERSION_CODE)
+    }
+    if (showNews && !required) {
+        AlertDialog(
+            onDismissRequest = { showNews = false; versionPrefs.edit().putInt("vista", BuildConfig.VERSION_CODE).apply() },
+            containerColor = Color(0xFF1E2030),
+            title = { Text("Novidades da versão ${BuildConfig.VERSION_NAME.substringBefore('-')}", color = Color.White) },
+            text = {
+                Column(Modifier.heightIn(max = 380.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                    WHATS_NEW.forEach { Text("• $it", color = Color(0xFFD5D8E4), fontSize = 14.sp, modifier = Modifier.padding(vertical = 3.dp)) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showNews = false; versionPrefs.edit().putInt("vista", BuildConfig.VERSION_CODE).apply() }) {
+                    Text("Legal!", color = com.betteranime.app.ui.theme.BAColors.AccentLight)
+                }
+            }
+        )
+    }
+
     if ((outdated || playAvailable) && !dismissedOptional && !PlayUpdate.downloaded && PlayUpdate.progress == null) {
         AlertDialog(
             onDismissRequest = { dismissedOptional = true },
@@ -161,7 +187,8 @@ private fun NotificationsDialog(context: Context) {
                 val weekAgo = System.currentTimeMillis() - 7 * 24 * 3_600_000L
                 // Aviso de VIP só para quem ainda é VIP; numa conta recém-entrada, só os avisos da última semana.
                 val (show, skip) = list.partition { n ->
-                    (n.kind != "vip" || AppState.isVip) && !n.stale && (n.kind != "sala" || n.roomLink != null) &&
+                    // Avisos sociais (resposta, novo seguidor) vão só para Avisos e notificação, sem janela.
+                    n.kind != "social" && (n.kind != "vip" || AppState.isVip) && !n.stale && (n.kind != "sala" || n.roomLink != null) &&
                         (!firstTime || n.createdAt == 0L || n.createdAt >= weekAgo)
                 }
                 if (skip.isNotEmpty() && show.isEmpty()) prefs.edit().putLong(key, maxOf(last, skip.maxOf { it.id })).apply()
@@ -253,3 +280,17 @@ private fun MaintenanceScreen(message: String, onRetry: () -> Unit) {
         }
     }
 }
+
+/** O que mudou nesta versão (aparece uma vez depois de atualizar). */
+private val WHATS_NEW = listOf(
+    "Tela VIP: planos, teste grátis, código VIP de sorteio e histórico",
+    "Nível e conquistas na sua Conta",
+    "Comentários com respostas, curtidas e aviso de spoiler",
+    "Ranking de quem mais assiste e convite para amigos",
+    "Filtros na pesquisa, busca por voz e \"Surpreenda-me\"",
+    "Top 10 nos populares e selo NOVO nos episódios",
+    "Avisos quando alguém responde ou segue você",
+    "Economia de dados, aviso de sem internet e vídeo que continua quando a internet volta",
+    "Barra de volume e timer para desligar no player",
+    "Funciona em TV Android, pelo controle remoto",
+)
