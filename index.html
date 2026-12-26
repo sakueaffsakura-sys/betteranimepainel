@@ -455,6 +455,8 @@ th.sort::after{color:var(--acc)}
   <div class="toolbar"><input id="rQ" placeholder="Filtrar por anime, usuário ou detalhe">
     <select id="rFilter" style="max-width:180px"><option value="aberto">Em aberto</option><option value="all">Todos</option><option value="resolvido">Resolvidos</option></select></div>
   <div class="card" style="padding:0"><div class="tbl" style="border:0"><table><thead><tr><th>Data e hora</th><th>Usuário</th><th>Anime / episódio</th><th>Motivo</th><th>Detalhes</th><th></th></tr></thead><tbody id="rBody"></tbody></table></div></div>
+  <div class="card"><div class="ch"><h3>Denúncias de usuários</h3><span class="note" style="margin:0">enviadas pelo menu ⋯ do perfil</span></div>
+    <div class="tbl"><table><thead><tr><th>Data</th><th>Denunciado</th><th>Motivo</th><th>Detalhes</th><th>Quem denunciou</th><th></th></tr></thead><tbody id="urBody"></tbody></table></div></div>
   <div class="card"><div class="ch"><h3>Episódios mais bem avaliados</h3></div>
     <div class="tbl"><table><thead><tr><th>Anime</th><th>Episódio</th><th>Amei</th><th>Gostei</th><th>Não gostei</th><th>Total</th></tr></thead><tbody id="rtBody"></tbody></table></div>
     <p class="note">Cada conta dá uma nota por episódio (pode trocar ou tirar). Ordenado por avaliações positivas.</p></div>
@@ -2447,7 +2449,25 @@ window.delC = async id => { if (!confirm("Apagar este comentário?")) return; co
 // ---------- Reportes e avaliações ----------
 const REASONS = { nao_carrega:"Não carrega", travando:"Travando", audio_legenda:"Áudio/legenda", episodio_errado:"Episódio errado", qualidade:"Qualidade ruim", outro:"Outro" };
 let reps = [];
-async function loadReports(){ loadedAt.reports = Date.now();
+const UR_REASON = { spam: "Spam", ofensivo: "Ofensivo", falso: "Conta falsa", conteudo: "Conteúdo impróprio", outro: "Outro" };
+let userReps = [];
+async function loadUserReports(){
+  const { data, error } = await sb.rpc("admin_user_reports"); if (error) return;
+  userReps = data || [];
+  $("urBody").innerHTML = userReps.map((r, i) => `<tr style="${r.status === "resolvido" ? "opacity:.55" : ""}"><td style="white-space:nowrap">${new Date(r.created_at).toLocaleString("pt-BR")}</td>
+      <td>${esc(r.reported_name)}${r.reported_email ? `<div class="note" style="margin:0">${esc(r.reported_email)}</div>` : ""}${r.total > 1 ? ` <span class="tag adm">${r.total} denúncias</span>` : ""}</td>
+      <td><span class="tag">${esc(UR_REASON[r.reason] || r.reason)}</span></td><td style="font-size:12px;color:var(--mut);max-width:320px">${esc(r.details || "—")}</td>
+      <td>${esc(r.reporter_name)}</td>
+      <td style="white-space:nowrap"><a class="btn g" style="margin:0" target="_blank" rel="noopener" href="https://betteranime.org/u/${esc(r.reported)}">Ver perfil</a>
+        ${r.status === "aberto" ? `<button class="btn g" data-urdone="${i}" style="margin:0">Resolver</button>` : ""}</td></tr>`).join("")
+    || '<tr><td colspan="6" class="empty">Nenhuma denúncia.</td></tr>';
+}
+$("urBody").addEventListener("click", async e => {
+  const b = e.target.closest("[data-urdone]"); if (!b) return;
+  const { error } = await sb.from("user_reports").update({ status: "resolvido" }).eq("id", userReps[+b.dataset.urdone].id);
+  if (error) return toast(error.message); toast("Denúncia resolvida"); loadUserReports();
+});
+async function loadReports(){ loadedAt.reports = Date.now(); loadUserReports();
   const { data, error } = await sb.from("episode_reports").select("*, profiles(name,email)").order("created_at",{ascending:false}).limit(300);
   if (error) return toast(error.message, "err");
   reps = data || []; renderReports();
