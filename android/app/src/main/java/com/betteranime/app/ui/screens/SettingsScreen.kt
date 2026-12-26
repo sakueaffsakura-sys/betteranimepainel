@@ -48,9 +48,9 @@ private val ItemTitle = Color(0xFF26262A)
 private val ItemText = Color(0xFF55555B)
 
 @Composable
-fun SettingsScreen(onMenu: () -> Unit, onSearch: () -> Unit, onDownloads: () -> Unit = {
+fun SettingsScreen(onMenu: () -> Unit, onSearch: () -> Unit, onDownloads: () -> Unit = {}) {
     var suggesting by remember { mutableStateOf(false) }
-    if (suggesting) SuggestionDialog { suggesting = false }}) {
+    if (suggesting) SuggestionDialog { suggesting = false }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
