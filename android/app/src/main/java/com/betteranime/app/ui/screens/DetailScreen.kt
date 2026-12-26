@@ -1,5 +1,6 @@
 package com.betteranime.app.ui.screens
 
+import androidx.compose.material.icons.filled.Share
 import com.betteranime.app.ui.components.focusRing
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -156,6 +157,13 @@ fun OnlineDetailScreen(hero: CatalogRef, onPlayer: (CatalogEpisode, String) -> U
         favorite = AppState.isFavorite(hero), completed = AppState.isCompleted(hero),
         onFavorite = { AppState.toggleFavorite(hero) },
         onCompleted = { AppState.toggleCompleted(hero) },
+        onShare = {
+            // Link do anime no site (quem tem o app abre no app; quem não tem, no site).
+            val url = "https://betteranime.org" + hero.path
+            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(android.content.Intent.EXTRA_TEXT, "Assiste ${hero.title} comigo no Better Anime: $url")
+            runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartilhar anime")) }
+        },
         isWatched = { AppState.isWatched(hero, it, season) },
         isNew = { n -> recentReleases.contains(season to n) },
         toggleWatched = { AppState.toggleWatched(hero, it, season) },
@@ -190,6 +198,7 @@ private fun DetailContent(
     seasons: List<Int>, selectedSeason: Int, onSeason: (Int) -> Unit, loadingEpisodes: Boolean,
     episodeFailure: String?, onRetryEpisodes: () -> Unit,
     favorite: Boolean, completed: Boolean, onFavorite: () -> Unit, onCompleted: () -> Unit,
+    onShare: () -> Unit = {},
     isWatched: (Int) -> Boolean, toggleWatched: (Int) -> Unit, onEpisode: (CatalogEpisode) -> Unit,
     isNew: (Int) -> Boolean = { false },
     cover: @Composable (Modifier) -> Unit
@@ -263,6 +272,9 @@ private fun DetailContent(
                                         onClick = onCompleted
                                     ) {
                                         Icon(Icons.Filled.VisibilityOff, "Completo", tint = Color(0xFFDDE2EE), modifier = Modifier.size(26.dp))
+                                    }
+                                    CircleButton(bg = Color(0x663F4468), ring = Color.Transparent, onClick = onShare) {
+                                        Icon(Icons.Filled.Share, "Compartilhar", tint = Color(0xFFDDE2EE), modifier = Modifier.size(24.dp))
                                     }
                                 }
                             }

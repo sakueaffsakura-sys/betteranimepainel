@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.DataSaverOn
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -48,6 +49,8 @@ private val ItemText = Color(0xFF55555B)
 
 @Composable
 fun SettingsScreen(onMenu: () -> Unit, onSearch: () -> Unit, onDownloads: () -> Unit = {}) {
+    var suggesting by remember { mutableStateOf(false) }
+    if (suggesting) SuggestionDialog { suggesting = false }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
@@ -107,6 +110,11 @@ fun SettingsScreen(onMenu: () -> Unit, onSearch: () -> Unit, onDownloads: () -> 
                     }
                 }
                 Spacer(Modifier.height(19.dp))
+                SettingsCard("SUGESTÕES") {
+                    SettingsItem(Icons.Filled.Lightbulb, "O que você quer no app?",
+                        "Mande uma ideia, peça um anime ou conte um problema. A equipe lê tudo.") { suggesting = true }
+                }
+                Spacer(Modifier.height(19.dp))
                 SettingsCard("SOBRE") {
                     SettingsItem(Icons.Filled.Info, "Política de privacidade",
                         "O que o app coleta, para que usa e como excluir seus dados.") { Legal.open(context, Legal.PRIVACY) }
@@ -162,3 +170,47 @@ private fun SettingsItem(
     }
 }
 
+/** Caixa "O que você quer no app?". */
+@Composable
+private fun SuggestionDialog(onClose: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var kind by remember { mutableStateOf("ideia") }
+    var text by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose, containerColor = Color(0xFF1E2030),
+        title = { Text("O que você quer no app?", color = Color.White) },
+        text = {
+            Column {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("ideia" to "💡 Ideia", "anime" to "🎬 Anime", "problema" to "🐞 Problema").forEach { (k, l) ->
+                        Box(Modifier.clip(RoundedCornerShape(14.dp)).background(if (kind == k) BAColors.Underline else Color(0x22FFFFFF))
+                            .clickable { kind = k }.padding(horizontal = 10.dp, vertical = 6.dp)) { Text(l, color = Color.White, fontSize = 13.sp) }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Box(Modifier.fillMaxWidth().heightIn(min = 110.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF14151F)).padding(12.dp)) {
+                    if (text.isEmpty()) Text(when (kind) { "anime" -> "Qual anime você quer ver aqui?"; "problema" -> "O que aconteceu?"; else -> "Conte sua ideia" },
+                        color = Color(0xFF8E93A6), fontSize = 14.sp)
+                    androidx.compose.foundation.text.BasicTextField(text, { text = it.take(600) },
+                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White), modifier = Modifier.fillMaxWidth())
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(enabled = text.trim().length >= 3 && !busy, onClick = {
+                busy = true
+                scope.launch {
+                    val r = runCatching { com.betteranime.app.data.Cloud.sendSuggestion(kind, text) }
+                    busy = false
+                    val msg = r.exceptionOrNull()?.message?.takeIf { it.contains("5 sugestões") } ?: if (r.isSuccess) "Obrigado! A equipe vai ler." else "Não foi possível enviar agora."
+                    android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                    if (r.isSuccess) onClose()
+                }
+            }) { Text(if (busy) "Enviando…" else "Enviar", color = BAColors.AccentLight) }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onClose) { Text("Cancelar", color = Color(0xFFB4B8C8)) } }
+    )
+}

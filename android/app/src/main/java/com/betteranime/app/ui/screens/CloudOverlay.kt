@@ -28,6 +28,7 @@ import com.betteranime.app.data.AppState
 import com.betteranime.app.data.Cloud
 import com.betteranime.app.data.PlayUpdate
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.lifecycle.repeatOnLifecycle
 
 /** Lê a configuração do painel, aplica atualização obrigatória e mostra as notificações. */
@@ -85,6 +86,15 @@ fun CloudGate(content: @Composable () -> Unit) {
             checking = !playChecked,
             onUpdate = { if (!PlayUpdate.startImmediate(context, playInfo, updateLauncher)) PlayUpdate.openStore(context) }
         )
+        return
+    }
+
+    // Modo manutenção ligado no painel: tela de aviso (administrador continua usando para testar).
+    val maintenanceScope = rememberCoroutineScope()
+    if (cfg?.maintenance == true && !AppState.isAdmin) {
+        MaintenanceScreen(cfg.maintenanceMessage) {
+            maintenanceScope.launch { runCatching { Cloud.config() }.onSuccess { config = it } }
+        }
         return
     }
 
@@ -220,6 +230,26 @@ private fun UpdateScreen(notice: String, newVersion: Int, checking: Boolean, onU
             Spacer(Modifier.height(6.dp))
             Text("Se a Play Store ainda não mostrar a atualização, aguarde alguns minutos e tente de novo.",
                 color = Color(0xFF8A8AA0), fontSize = 11.sp, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun MaintenanceScreen(message: String, onRetry: () -> Unit) {
+    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(com.betteranime.app.ui.theme.BAColors.Background),
+        contentAlignment = androidx.compose.ui.Alignment.Center) {
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(32.dp),
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+            Text("🛠", fontSize = 56.sp)
+            androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(12.dp))
+            Text("Em manutenção", color = androidx.compose.ui.graphics.Color.White, fontSize = 22.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(8.dp))
+            Text(message.ifBlank { "Estamos fazendo uma manutenção rápida. Volte em alguns minutos." },
+                color = androidx.compose.ui.graphics.Color(0xFFB4B8C8), fontSize = 15.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(20.dp))
+            TextButton(onClick = onRetry) { Text("Tentar de novo", color = com.betteranime.app.ui.theme.BAColors.AccentLight, fontSize = 16.sp) }
         }
     }
 }
