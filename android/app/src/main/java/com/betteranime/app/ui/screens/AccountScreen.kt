@@ -204,7 +204,7 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                         if (AppState.isVip) {
                             Spacer(Modifier.width(10.dp))
                             Box(Modifier.size(34.dp).clip(CircleShape).background(Brush.verticalGradient(listOf(Color(0xFFFFD45C), Color(0xFFE2A21B))))
-                                .border(2.dp, Color(0xFFFFF1B8), CircleShape).clickable { toast(AppState.vipUntil?.let { "VIP até " + dateBR(it) } ?: "Conta VIP") },
+                                .border(2.dp, Color(0xFFFFF1B8), CircleShape).clickable { com.betteranime.app.ui.SiteNav.vip() },
                                 contentAlignment = Alignment.Center) { Text("👑", fontSize = 16.sp) }
                         }
                         Spacer(Modifier.weight(1f))
@@ -269,7 +269,7 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                         }
                     }
                     Row(Modifier.padding(start = 20.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        StatusChip()
+                        Box(Modifier.clip(RoundedCornerShape(14.dp)).clickable { com.betteranime.app.ui.SiteNav.vip() }) { StatusChip() }
                         // Selo da equipe: Parceiro, Uploader ou Moderador.
                         card?.role?.takeIf { it.isNotBlank() }?.let { role ->
                             Spacer(Modifier.width(8.dp))
@@ -285,6 +285,9 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                 }
             }
             Box(Modifier.padding(horizontal = 22.dp).fillMaxWidth().height(1.dp).background(Color(0x33FFFFFF)))
+
+            // ---------- Nível e conquistas ----------
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) { LevelCard(verified = card?.verified == true) }
 
             // ---------- Dados da conta ----------
             Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {

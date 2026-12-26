@@ -147,6 +147,36 @@ object Cloud {
         Unit
     }
 
+    // ---------- VIP: planos, código de sorteio, teste grátis e histórico ----------
+    data class VipOffer(val month: Double, val year: Double, val buyLink: String, val trialDays: Int)
+    data class VipItem(val kind: String, val plan: String, val days: Int, val amount: Double, val at: Long)
+    data class VipHistory(val trialUsed: Boolean, val wasVip: Boolean, val items: List<VipItem>)
+    suspend fun vipOffer(): VipOffer = withContext(Dispatchers.IO) {
+        val o = JSONArray(http("GET", "/rest/v1/app_config?select=vip_price_month,vip_price_year,vip_buy_link,vip_trial_days&id=eq.1", auth = false)).getJSONObject(0)
+        VipOffer(o.optDouble("vip_price_month", 12.0), o.optDouble("vip_price_year", 119.0),
+            o.optString("vip_buy_link").trim().takeIf { it.startsWith("https://") }.orEmpty(), o.optInt("vip_trial_days", 0))
+    }
+    suspend fun vipHistory(): VipHistory = withContext(Dispatchers.IO) {
+        ensureToken()
+        val o = JSONObject(http("POST", "/rest/v1/rpc/my_vip_history", "{}", prefer = ""))
+        val arr = o.optJSONArray("items") ?: JSONArray()
+        VipHistory(o.optBoolean("trial_used"), o.optBoolean("was_vip"), (0 until arr.length()).mapNotNull { i ->
+            val x = arr.optJSONObject(i) ?: return@mapNotNull null
+            VipItem(x.optString("kind"), x.optString("plan"), x.optInt("days"), x.optDouble("amount", 0.0),
+                runCatching { java.time.OffsetDateTime.parse(x.optString("at")).toInstant().toEpochMilli() }.getOrDefault(0L))
+        })
+    }
+    /** Ativa um código VIP de sorteio. "" = deu certo; senão, o motivo. */
+    suspend fun redeemVipCode(code: String): String = withContext(Dispatchers.IO) {
+        ensureToken()
+        http("POST", "/rest/v1/rpc/redeem_vip_code", JSONObject().put("p_code", code.trim()).toString(), prefer = "").trim().trim('"')
+    }
+    /** Começa o teste grátis do VIP. "" = deu certo; senão, o motivo. */
+    suspend fun startVipTrial(): String = withContext(Dispatchers.IO) {
+        ensureToken()
+        http("POST", "/rest/v1/rpc/start_vip_trial", "{}", prefer = "").trim().trim('"')
+    }
+
     /** Código de parceiro: usa um (uma vez por conta). Devolve "" ou o motivo de não aceitar. */
     suspend fun useReferral(code: String): String = withContext(Dispatchers.IO) {
         ensureToken()
