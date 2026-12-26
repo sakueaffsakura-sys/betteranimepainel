@@ -163,7 +163,7 @@ object BannerImages {
             var sample = 1
             while (bounds.outWidth / (sample * 2) >= 1000) sample *= 2
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
-        }.getOrNull().also { if (it != null) { cache.put(url, it); failed.remove(url) } else failed[url] = System.currentTimeMillis() }
+        }.getOrNull().also { if (it != null) { it.prepareToDraw(); cache.put(url, it); failed.remove(url) } else failed[url] = System.currentTimeMillis() }
     }
 }
 
@@ -184,6 +184,6 @@ object AvatarImages {
             var sample = 1
             while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 320) sample *= 2
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
-        }.getOrNull().also { if (it != null) { cache.put(url, it); failed.remove(url) } else failed[url] = System.currentTimeMillis() }
+        }.getOrNull().also { if (it != null) { it.prepareToDraw(); cache.put(url, it); failed.remove(url) } else failed[url] = System.currentTimeMillis() }
     }
 }

@@ -3,6 +3,7 @@ package com.betteranime.app.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 
 /** Todas as cores usadas nas telas (extraídas dos prints). */
@@ -45,10 +46,29 @@ fun BetterAnimeTheme(content: @Composable () -> Unit) {
             onSurface = Color.White,
         ),
     ) {
-        // TV: destaque forte no item selecionado pelo controle (o padrão do Material quase não aparece).
-        val tv = com.betteranime.app.ui.components.Tv.isTv(androidx.compose.ui.platform.LocalContext.current)
-        if (tv) androidx.compose.runtime.CompositionLocalProvider(
-            androidx.compose.foundation.LocalIndication provides com.betteranime.app.ui.components.TvIndication, content = content)
-        else content()
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val tv = com.betteranime.app.ui.components.Tv.isTv(ctx)
+        // Mesmo visual em qualquer celular: as telas foram desenhadas para 360 dp de largura. Celular com tela "larga"
+        // em dp (DPI baixo) cresce um pouco; celular pequeno encolhe um pouco, sem cortar nada. Tablet e TV ficam como estão.
+        // A fonte do sistema é respeitada até 1,2x (acima disso os textos quebram e invadem os botões).
+        val conf = androidx.compose.ui.platform.LocalConfiguration.current
+        val dens = androidx.compose.ui.platform.LocalDensity.current
+        val shortest = minOf(conf.screenWidthDp, conf.screenHeightDp)
+        val factor = if (tv || shortest <= 0 || shortest >= 600) 1f else (shortest / 360f).coerceIn(0.9f, 1.1f)
+        val font = dens.fontScale.coerceIn(0.85f, 1.2f)
+        val density = remember(dens.density, factor, font) { androidx.compose.ui.unit.Density(dens.density * factor, font) }
+        val config = remember(conf, factor) {
+            if (factor == 1f) conf else android.content.res.Configuration(conf).apply {
+                screenWidthDp = (conf.screenWidthDp / factor).toInt(); screenHeightDp = (conf.screenHeightDp / factor).toInt()
+                smallestScreenWidthDp = (conf.smallestScreenWidthDp / factor).toInt()
+            }
+        }
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides density,
+            androidx.compose.ui.platform.LocalConfiguration provides config,
+            // TV: destaque forte no item selecionado pelo controle (o padrão do Material quase não aparece).
+            androidx.compose.foundation.LocalIndication provides (if (tv) com.betteranime.app.ui.components.TvIndication
+                else androidx.compose.foundation.LocalIndication.current),
+            content = content)
     }
 }

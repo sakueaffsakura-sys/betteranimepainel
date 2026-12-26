@@ -1035,26 +1035,31 @@ private fun PlayerControls(
     brightness: Float, onBrightness: (Float) -> Unit, speed: Float, onPanel: (PlayerPanel) -> Unit,
     onTogether: () -> Unit
 ) {
-    val k = if (landscape) 1.35f else 1f
+    // Tamanho dos controles conforme a tela: celular pequeno encolhe, tela grande cresce (sem cortar nada).
+    val conf = androidx.compose.ui.platform.LocalConfiguration.current
+    val s = if (landscape) (conf.screenHeightDp / 380f).coerceIn(0.8f, 1.2f) else 1f
+    val k = if (landscape) 1.3f * s else 1f
     val white = Color.White
     val inactive = Color(0xFF6A6A74)
     val mediaColor = if (hasMedia) white else inactive
     Box(modifier.background(Brush.verticalGradient(listOf(Color(0xB0000000), Color(0x55000000), Color(0x55000000), Color(0xC0000000))))) {
+      Column(Modifier.fillMaxSize().then(if (landscape) Modifier.windowInsetsPadding(
+          WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)) else Modifier)) {
         // ---------- Topo: voltar + título | avaliar | reportar, qualidade, travar ----------
-        Row(Modifier.align(Alignment.TopStart).fillMaxWidth()
-            .padding(start = 4.dp, end = if (landscape) 18.dp else 6.dp, top = if (landscape) 10.dp else 4.dp),
+        Row(Modifier.fillMaxWidth()
+            .padding(start = 4.dp, end = if (landscape) 14.dp else 6.dp, top = if (landscape) (8 * s).dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar", tint = white, modifier = Modifier.size(26.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(title, color = white, fontSize = if (landscape) 17.sp else 13.sp, fontWeight = FontWeight.Bold,
+                Text(title, color = white, fontSize = if (landscape) (17 * s).sp else 13.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (landscape) Text(subtitle, color = Color(0xFFB9BBC6), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (landscape) Text(subtitle, color = Color(0xFFB9BBC6), fontSize = (12 * s).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (landscape) {
-                RatingButtons(rating, onRate, size = 44.dp)
-                Spacer(Modifier.weight(0.25f))
+                RatingButtons(rating, onRate, size = (40 * s).dp)
+                Spacer(Modifier.width((20 * s).dp))
             }
             IconButton(onClick = onReport, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.Outlined.Flag, "Reportar problema", tint = white, modifier = Modifier.size(24.dp))
@@ -1083,35 +1088,40 @@ private fun PlayerControls(
             }
         }
 
-        // ---------- Brilho (esquerda) ----------
-        BrightnessBar(brightness, onBrightness, height = if (landscape) 120.dp else 54.dp,
-            modifier = Modifier.align(Alignment.CenterStart).padding(start = if (landscape) 26.dp else 6.dp, bottom = if (landscape) 0.dp else 26.dp))
-
-        // ---------- Volume (direita) ----------
-        VolumeBar(height = if (landscape) 120.dp else 54.dp,
-            modifier = Modifier.align(Alignment.CenterEnd).padding(end = if (landscape) 26.dp else 6.dp, bottom = if (landscape) 0.dp else 26.dp))
-
-        // ---------- Centro: -10 | play | +10 ----------
-        Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy((if (landscape) 96 else 30).dp)) {
-            IconButton(onClick = onReplay, enabled = hasMedia && duration > 0, modifier = Modifier.size((44 * k).dp)) {
-                Icon(Icons.Filled.Replay10, "Voltar 10 segundos", tint = mediaColor, modifier = Modifier.size((32 * k).dp))
+        // ---------- Meio: brilho | -10 play +10 | volume (as barras nunca invadem a barra do tempo) ----------
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val barH = (maxHeight - 40.dp).coerceIn(36.dp, (150 * s).dp)
+            val sidePad = if (landscape) (22 * s).dp else 6.dp
+            if (maxHeight >= 70.dp) {
+                BrightnessBar(brightness, onBrightness, height = barH, modifier = Modifier.align(Alignment.CenterStart).padding(start = sidePad))
+                VolumeBar(height = barH, modifier = Modifier.align(Alignment.CenterEnd).padding(end = sidePad))
             }
-            IconButton(onClick = onTogglePlay, enabled = hasMedia, modifier = Modifier.size((60 * k).dp)) {
-                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    if (playing) "Pausar" else "Reproduzir", tint = mediaColor, modifier = Modifier.size((56 * k).dp))
-            }
-            IconButton(onClick = onForward, enabled = hasMedia && duration > 0, modifier = Modifier.size((44 * k).dp)) {
-                Icon(Icons.Filled.Forward10, "Avançar 10 segundos", tint = mediaColor, modifier = Modifier.size((32 * k).dp))
+            Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((if (landscape) 84 * s else 30f).dp)) {
+                IconButton(onClick = onReplay, enabled = hasMedia && duration > 0, modifier = Modifier.size((44 * k).dp)) {
+                    Icon(Icons.Filled.Replay10, "Voltar 10 segundos", tint = mediaColor, modifier = Modifier.size((32 * k).dp))
+                }
+                IconButton(onClick = onTogglePlay, enabled = hasMedia, modifier = Modifier.size((60 * k).dp)) {
+                    Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        if (playing) "Pausar" else "Reproduzir", tint = mediaColor, modifier = Modifier.size((56 * k).dp))
+                }
+                IconButton(onClick = onForward, enabled = hasMedia && duration > 0, modifier = Modifier.size((44 * k).dp)) {
+                    Icon(Icons.Filled.Forward10, "Avançar 10 segundos", tint = mediaColor, modifier = Modifier.size((32 * k).dp))
+                }
             }
         }
 
-        // ---------- Base: barra azul + tempo restante; ações ----------
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-            .padding(start = if (landscape) 22.dp else 8.dp, end = if (landscape) 22.dp else 4.dp, bottom = if (landscape) 8.dp else 0.dp)) {
+        // ---------- Base: tempo | barra | duração; ações ----------
+        Column(Modifier.fillMaxWidth()
+            .padding(start = if (landscape) 18.dp else 8.dp, end = if (landscape) 18.dp else 4.dp, bottom = if (landscape) (6 * s).dp else 0.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // Barra fina azul com bolinha redonda (como no modelo).
                 val seekable = hasMedia && duration > 0
+                val timeSize = if (landscape) (14 * s).sp else 12.sp
+                if (landscape) {
+                    Text(if (duration > 0) fmtShort(position.coerceIn(0L, duration)) else "--:--", color = white, fontSize = timeSize,
+                        modifier = Modifier.widthIn(min = 44.dp), maxLines = 1)
+                    Spacer(Modifier.width(10.dp))
+                }
                 SeekBar(
                     fraction = if (duration > 0) (position.coerceIn(0L, duration).toFloat() / duration) else 0f,
                     enabled = seekable,
@@ -1119,46 +1129,74 @@ private fun PlayerControls(
                     thumbSize = if (landscape) 16.dp else 14.dp,
                     onSeek = { f -> onSeekChange((f * duration).toLong()) },
                     onSeekFinished = onSeekFinished,
-                    modifier = Modifier.weight(1f).height(if (landscape) 36.dp else 30.dp)
+                    modifier = Modifier.weight(1f).height(if (landscape) 34.dp else 30.dp)
                 )
                 Spacer(Modifier.width(10.dp))
-                // Tempo restante (ao arrastar, mostra o ponto escolhido).
+                // Paisagem: duração total. Retrato: quanto falta (ao arrastar, o ponto escolhido).
                 Text(when {
                     duration <= 0 -> "--:--"
+                    landscape -> fmtShort(duration)
                     seeking -> fmtShort(position)
                     else -> fmtShort(duration - position)
-                }, color = white, fontSize = if (landscape) 15.sp else 12.sp)
+                }, color = white, fontSize = timeSize, maxLines = 1)
                 if (!landscape) {
                     IconButton(onClick = onFullscreen, modifier = Modifier.size(34.dp)) {
                         Icon(Icons.Filled.Fullscreen, "Tela cheia", tint = white, modifier = Modifier.size(25.dp))
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(bottom = if (landscape) 2.dp else 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                PlayerAction(Icons.Outlined.Speed, "Velocidade (${speedLabel(speed)})", if (landscape) null else speedLabel(speed), landscape) { onPanel(PlayerPanel.Speed) }
-                PlayerAction(Icons.Outlined.Bedtime, "Timer", null, landscape) { onPanel(PlayerPanel.Sleep) }
-                PlayerAction(Icons.Outlined.VideoLibrary, "Episódios", null, landscape) { onPanel(PlayerPanel.Episodes) }
-                PlayerAction(Icons.Outlined.Subtitles, "Idioma e legendas", null, landscape) { onPanel(PlayerPanel.Language) }
-                PlayerAction(Icons.Outlined.AspectRatio, "Ajustar tela", null, landscape, enabled = hasMedia) { onZoom() }
-                PlayerAction(Icons.Outlined.Groups, "Assistir junto", null, landscape) { onTogether() }
-                PlayerAction(Icons.Filled.SkipNext, "Próx. ep.", null, landscape, enabled = onNext != null) { onNext?.invoke() }
+            val actions = listOf(
+                PlayerActionSpec(Icons.Outlined.Speed, "Velocidade (${speedLabel(speed)})", "Vel. ${speedLabel(speed)}", speedLabel(speed)) { onPanel(PlayerPanel.Speed) },
+                PlayerActionSpec(Icons.Outlined.Bedtime, "Timer", "Timer", null) { onPanel(PlayerPanel.Sleep) },
+                PlayerActionSpec(Icons.Outlined.VideoLibrary, "Episódios", "Episódios", null) { onPanel(PlayerPanel.Episodes) },
+                PlayerActionSpec(Icons.Outlined.Subtitles, "Idioma e legendas", "Idioma", null) { onPanel(PlayerPanel.Language) },
+                PlayerActionSpec(Icons.Outlined.AspectRatio, "Ajustar tela", "Tela", null, enabled = hasMedia) { onZoom() },
+                PlayerActionSpec(Icons.Outlined.Groups, "Assistir junto", "Juntos", null) { onTogether() },
+                PlayerActionSpec(Icons.Filled.SkipNext, "Próximo episódio", "Próximo", null, enabled = onNext != null) { onNext?.invoke() },
+            )
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // Cabe ícone + texto na mesma linha? Senão, texto pequeno embaixo do ícone (nunca quebra letra por letra).
+                val inlineNeed = actions.sumOf { 46 + (it.label.length * 7.6 * s).toInt() }.dp
+                when {
+                    !landscape -> Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) { actions.forEach { PlayerAction(it, PlayerActionStyle.Icon, s) } }
+                    maxWidth >= inlineNeed -> Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) { actions.forEach { PlayerAction(it, PlayerActionStyle.Inline, s) } }
+                    else -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        actions.forEach { Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { PlayerAction(it, PlayerActionStyle.Stacked, s) } }
+                    }
+                }
             }
         }
+      }
     }
 }
 
-/** Botão da barra de baixo: ícone + texto (paisagem) ou só ícone (retrato). */
+private class PlayerActionSpec(val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: String, val short: String,
+                               val portraitLabel: String?, val enabled: Boolean = true, val onClick: () -> Unit)
+private enum class PlayerActionStyle { Icon, Inline, Stacked }
+
+/** Botão da barra de baixo: ícone + texto ao lado, texto embaixo (tela estreita) ou só ícone (retrato). */
 @Composable
-private fun PlayerAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, shortLabel: String?,
-                         landscape: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
-    val tint = if (enabled) Color.White else Color(0xFF6A6A74)
-    Row(Modifier.clip(RoundedCornerShape(6.dp)).clickable(enabled = enabled, onClick = onClick)
-        .padding(horizontal = if (landscape) 10.dp else 8.dp, vertical = if (landscape) 8.dp else 4.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, label, tint = tint, modifier = Modifier.size(if (landscape) 22.dp else 20.dp))
-        if (landscape) { Spacer(Modifier.width(8.dp)); Text(label, color = tint, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
-        else if (shortLabel != null) { Spacer(Modifier.width(4.dp)); Text(shortLabel, color = tint, fontSize = 12.sp) }
+private fun PlayerAction(a: PlayerActionSpec, style: PlayerActionStyle, s: Float) {
+    val tint = if (a.enabled) Color.White else Color(0xFF6A6A74)
+    val base = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = a.enabled, onClick = a.onClick)
+    when (style) {
+        PlayerActionStyle.Inline -> Row(base.padding(horizontal = 9.dp, vertical = (8 * s).dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(a.icon, a.label, tint = tint, modifier = Modifier.size((22 * s).dp))
+            Spacer(Modifier.width(7.dp))
+            Text(a.label, color = tint, fontSize = (14 * s).sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+        }
+        PlayerActionStyle.Stacked -> Column(base.padding(horizontal = 4.dp, vertical = (5 * s).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(a.icon, a.label, tint = tint, modifier = Modifier.size((22 * s).dp))
+            Spacer(Modifier.height(3.dp))
+            Text(a.short, color = tint, fontSize = (11.5f * s).sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
+                overflow = TextOverflow.Clip)
+        }
+        PlayerActionStyle.Icon -> Row(base.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(a.icon, a.label, tint = tint, modifier = Modifier.size(20.dp))
+            a.portraitLabel?.let { Spacer(Modifier.width(4.dp)); Text(it, color = tint, fontSize = 12.sp, maxLines = 1) }
+        }
     }
 }
 
@@ -1205,12 +1243,16 @@ private fun VolumeBar(height: androidx.compose.ui.unit.Dp, modifier: Modifier) {
     val audio = remember { context.getSystemService(android.media.AudioManager::class.java) }
     val max = remember { audio?.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)?.coerceAtLeast(1) ?: 1 }
     var value by remember { mutableFloatStateOf((audio?.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) ?: 0) / max.toFloat()) }
-    // Botões de volume do celular também mexem na barra.
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(500)
-            value = (audio?.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) ?: 0) / max.toFloat()
+    // Botões de volume do celular também mexem na barra (aviso do sistema, sem ficar perguntando a cada meio segundo).
+    DisposableEffect(Unit) {
+        val rx = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context?, i: android.content.Intent?) {
+                value = (audio?.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) ?: 0) / max.toFloat()
+            }
         }
+        val filter = android.content.IntentFilter("android.media.VOLUME_CHANGED_ACTION")
+        runCatching { androidx.core.content.ContextCompat.registerReceiver(context, rx, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED) }
+        onDispose { runCatching { context.unregisterReceiver(rx) } }
     }
     val latest by rememberUpdatedState(value)
     fun change(v: Float) {

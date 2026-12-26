@@ -26,6 +26,9 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Face
@@ -108,6 +111,9 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
     var showGallery by remember { mutableStateOf(false) }
     var showBanners by remember { mutableStateOf(false) }
     var editMenu by remember { mutableStateOf(false) }
+    // 0 = fechado, 1 = digitar o código da TV, 2 = já abre a câmera para ler o QR.
+    var tvDialog by remember { mutableIntStateOf(0) }
+    if (tvDialog > 0) TvApproveDialog(onClose = { tvDialog = 0 }, scanFirst = tvDialog == 2)
     var headerPx by remember { mutableIntStateOf(0) }
     // Proporção do banner (largura/altura), para a capa acompanhar o tamanho da imagem, GIF ou vídeo.
     var bannerRatio by remember(AppState.bannerUrl) { mutableStateOf(knownBannerRatio(AppState.bannerUrl)) }
@@ -194,6 +200,7 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                                         runCatching { context.startActivity(android.content.Intent.createChooser(send, "Convidar amigos")) }
                                     }
                                 }
+                                MenuRow(Icons.Outlined.Tv, "Entrar na TV") { editMenu = false; tvDialog = 2 }
                                 MenuRow(Icons.Outlined.Share, "Compartilhar meu perfil") {
                                     editMenu = false
                                     Cloud.userId?.let { id ->
@@ -332,6 +339,21 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                         else Text("Usar", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+                Spacer(Modifier.height(22.dp))
+                // Entrar na TV: lê o QR Code da TV ou digita o código que aparece nela.
+                Label(Icons.Outlined.Tv, "Entrar na TV")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(Triple(Icons.Outlined.QrCodeScanner, "Escanear QR", 2), Triple(Icons.Outlined.Keyboard, "Digitar código", 1)).forEach { (ic, t, mode) ->
+                        Row(Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(14.dp)).background(if (mode == 2) SaveBlueEnd else Color(0xFF242734))
+                            .clickable { tvDialog = mode }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            Icon(ic, null, tint = Color.White, modifier = Modifier.size(21.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(t, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Text("Abra o Better Anime na TV: ela mostra o QR Code e o código.", color = Color(0xFF8E93A6), fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 6.dp))
                 Spacer(Modifier.height(26.dp))
 
                 Text("Se pretende mudar a senha, preencha os seguintes campos:", color = Color(0xFFB4B8C8), fontSize = 14.sp, lineHeight = 19.sp)

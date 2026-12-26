@@ -99,6 +99,8 @@ dependencies {
     implementation("com.google.android.play:review:2.0.2")
     // QR Code do login da TV (só o gerador, sem câmera).
     implementation("com.google.zxing:core:3.5.3")
+    // Leitor de QR do Google (no celular: ler o QR da TV). Não precisa da permissão de câmera.
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     // Aplica os perfis de otimização das bibliotecas (Compose, Media3) também fora do Play: abre e rola mais liso.
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 

@@ -183,7 +183,7 @@ object HeroSource {
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
             BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, bounds.outHeight); opaque(bounds) })
-    }.getOrNull()
+    }.getOrNull()?.also { it.prepareToDraw() }
 
     internal fun decodeFile(path: String): Bitmap? = runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -191,7 +191,7 @@ object HeroSource {
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         BitmapFactory.decodeFile(path,
             BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, bounds.outHeight); opaque(bounds) })
-    }.getOrNull()
+    }.getOrNull()?.also { it.prepareToDraw() }
 
     internal fun getBitmap(url: String): Bitmap? = getBytes(url)?.let { decodeBytes(it) }
 }
