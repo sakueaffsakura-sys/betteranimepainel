@@ -1,5 +1,6 @@
 package com.betteranime.app.ui.screens
 
+import com.betteranime.app.ui.components.focusRing
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -206,6 +207,7 @@ fun DrawerContent(current: Route, onNavigate: (Route) -> Unit, onLogout: () -> U
 private fun DrawerItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp).heightIn(min = 50.dp)
+            .focusRing(RoundedCornerShape(10.dp), grow = 1.02f)
             .clip(RoundedCornerShape(10.dp))
             .background(if (selected) SelectedBg else Color.Transparent)
             .clickable(onClick = onClick).padding(start = 16.dp, end = 10.dp),

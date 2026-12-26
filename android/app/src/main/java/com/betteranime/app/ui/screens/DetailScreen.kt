@@ -1,5 +1,6 @@
 package com.betteranime.app.ui.screens
 
+import com.betteranime.app.ui.components.focusRing
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -335,6 +336,7 @@ private fun DetailContent(
                         Modifier
                             .fillMaxWidth()
                             .height(58.dp)
+                            .focusRing(RoundedCornerShape(4.dp), grow = 1.02f)
                             .clickable { onEpisode(ep) }
                             .padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
