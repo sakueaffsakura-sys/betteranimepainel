@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PersonAddAlt
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Redeem
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Menu
@@ -118,6 +119,10 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
     var unread by remember { mutableIntStateOf(0) }
     LaunchedEffect(Cloud.userId) { unread = com.betteranime.app.data.NoticeStore.unread(context) }
     var savingBanner by remember { mutableStateOf(false) }
+    var usedCode by remember { mutableStateOf<String?>(null) }
+    var refCode by remember { mutableStateOf("") }
+    var refBusy by remember { mutableStateOf(false) }
+    LaunchedEffect(Cloud.userId) { usedCode = runCatching { Cloud.myReferral() }.getOrNull() }
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
 
     // Atualiza nome/VIP/foto ao abrir a tela.
@@ -265,6 +270,11 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                     }
                     Row(Modifier.padding(start = 20.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         StatusChip()
+                        // Selo da equipe: Parceiro, Uploader ou Moderador.
+                        card?.role?.takeIf { it.isNotBlank() }?.let { role ->
+                            Spacer(Modifier.width(8.dp))
+                            RoleChip(role)
+                        }
                         if (savingBanner) {
                             Spacer(Modifier.width(10.dp))
                             CircularProgressIndicator(Modifier.size(14.dp), color = Color.White, strokeWidth = 2.dp)
@@ -285,6 +295,29 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                 Spacer(Modifier.height(22.dp))
                 Label(Icons.Filled.Email, buildAnnotatedString { append("Email "); withStyle(SpanStyle(color = LabelDim)) { append("(não editável)") } })
                 Field(AppState.email, {}, "Email", readOnly = true, trailing = Icons.Outlined.ContentCopy, onTrailing = { copy("Email", AppState.email) })
+                Spacer(Modifier.height(22.dp))
+                // Código de parceiro (de quem indicou o app): uma vez por conta.
+                Label(Icons.Outlined.Redeem, "Código de parceiro")
+                if (usedCode != null) {
+                    Field(usedCode.orEmpty(), {}, "Código", readOnly = true)
+                    Text("Código já usado nesta conta. Obrigado por apoiar o parceiro!", color = Color(0xFF8E93A6), fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 6.dp))
+                } else Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { Field(refCode, { refCode = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(20) }, "Ex.: OTTAKU") }
+                    Spacer(Modifier.width(10.dp))
+                    Box(Modifier.height(56.dp).clip(RoundedCornerShape(14.dp)).background(if (refCode.length >= 3 && !refBusy) SaveBlueEnd else Color(0x332A4CF0))
+                        .clickable(enabled = refCode.length >= 3 && !refBusy) {
+                            refBusy = true
+                            scope.launch {
+                                val r = runCatching { Cloud.useReferral(refCode) }.getOrElse { "Sem conexão. Tente de novo." }
+                                refBusy = false
+                                if (r.isBlank()) { usedCode = refCode; toast("Código $refCode ativado!") } else toast(r)
+                            }
+                        }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                        if (refBusy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                        else Text("Usar", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
                 Spacer(Modifier.height(26.dp))
 
                 Text("Se pretende mudar a senha, preencha os seguintes campos:", color = Color(0xFFB4B8C8), fontSize = 14.sp, lineHeight = 19.sp)
@@ -383,6 +416,20 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                 androidx.compose.material3.TextButton(enabled = !deleting, onClick = { askDelete = false }) { Text("Cancelar") }
             }
         )
+    }
+}
+
+/** Selo da equipe (Parceiro, Uploader ou Moderador). */
+@Composable
+internal fun RoleChip(role: String) {
+    val (label, color) = when (role) {
+        "parceiro" -> "🤝 PARCEIRO" to Color(0xFF34D399)
+        "uploader" -> "⬆ UPLOADER" to Color(0xFF60A5FA)
+        else -> "🛡 MODERADOR" to Color(0xFFF472B6)
+    }
+    Box(Modifier.clip(RoundedCornerShape(14.dp)).background(color.copy(alpha = 0.16f))
+        .border(1.dp, color.copy(alpha = 0.6f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 5.dp)) {
+        Text(label, color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
 

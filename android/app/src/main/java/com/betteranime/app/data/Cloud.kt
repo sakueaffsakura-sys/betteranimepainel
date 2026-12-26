@@ -147,6 +147,17 @@ object Cloud {
         Unit
     }
 
+    /** Código de parceiro: usa um (uma vez por conta). Devolve "" ou o motivo de não aceitar. */
+    suspend fun useReferral(code: String): String = withContext(Dispatchers.IO) {
+        ensureToken()
+        http("POST", "/rest/v1/rpc/use_referral_code", JSONObject().put("p_code", code.trim()).toString(), prefer = "").trim().trim('"')
+    }
+    /** Código de parceiro já usado nesta conta (ou null). */
+    suspend fun myReferral(): String? = withContext(Dispatchers.IO) {
+        ensureToken()
+        http("POST", "/rest/v1/rpc/my_referral", "{}", prefer = "").trim().trim('"').takeIf { it.isNotBlank() && it != "null" }
+    }
+
     /** Manda uma falha do app para o painel (aba Falhas). Sem login, não manda. */
     suspend fun reportCrash(o: JSONObject) = withContext(Dispatchers.IO) {
         if (refresh == null) return@withContext
@@ -589,13 +600,13 @@ object Cloud {
     }
 
     /** Números do perfil: quantas contas sigo, quantas me seguem e se tenho o selo de verificado. */
-    data class MyCard(val following: Int, val followers: Int, val verified: Boolean)
+    data class MyCard(val following: Int, val followers: Int, val verified: Boolean, val role: String = "")
     suspend fun myCard(): MyCard? = withContext(Dispatchers.IO) {
         runCatching {
             ensureToken()
             val o = JSONArray(http("POST", "/rest/v1/rpc/user_card", JSONObject().put("p_id", userId).toString(), prefer = "")).optJSONObject(0)
                 ?: return@runCatching null
-            MyCard(o.optInt("following"), o.optInt("followers"), o.optBoolean("verified"))
+            MyCard(o.optInt("following"), o.optInt("followers"), o.optBoolean("verified"), o.optString("staff_role"))
         }.getOrNull()
     }
 
