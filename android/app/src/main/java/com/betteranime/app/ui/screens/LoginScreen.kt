@@ -94,17 +94,21 @@ fun SplashScreen() {
     }
 }
 
-private enum class AuthStep { WELCOME, LOGIN, REGISTER, PLANS }
+private enum class AuthStep { WELCOME, LOGIN, REGISTER, PLANS, TV }
 
 /** Boas-vindas → Login → Registro, como nos prints. A conta fica no Supabase do BetterAnime Painel. */
 @Composable
 fun AuthFlow() {
-    var step by rememberSaveable { mutableStateOf(AuthStep.WELCOME) }
+    // TV: abre direto no QR Code (digitar email e senha com o controle é ruim).
+    val tv = com.betteranime.app.ui.components.Tv.isTv(LocalContext.current)
+    val home = if (tv) AuthStep.TV else AuthStep.WELCOME
+    var step by rememberSaveable { mutableStateOf(home) }
     when (step) {
+        AuthStep.TV -> TvLoginScreen(onEmail = { step = AuthStep.LOGIN }, onPlans = { step = AuthStep.PLANS })
         AuthStep.WELCOME -> WelcomeScreen(onLogin = { step = AuthStep.LOGIN }, onPlans = { step = AuthStep.PLANS })
-        AuthStep.PLANS -> VipLanding(onBack = { step = AuthStep.WELCOME }, onLogin = { step = AuthStep.LOGIN }, onRegister = { step = AuthStep.REGISTER })
+        AuthStep.PLANS -> VipLanding(onBack = { step = home }, onLogin = { step = AuthStep.LOGIN }, onRegister = { step = AuthStep.REGISTER })
         AuthStep.LOGIN -> {
-            BackHandler { step = AuthStep.WELCOME }
+            BackHandler { step = home }
             LoginForm(onRegister = { step = AuthStep.REGISTER })
         }
         AuthStep.REGISTER -> {

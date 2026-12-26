@@ -68,6 +68,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
@@ -211,8 +212,12 @@ fun SearchScreen(onBack: () -> Unit, onOpenAnime: (CatalogRef) -> Unit) {
                     )
                 }
                 if (query.isEmpty()) {
+                    // TV: o foco começa no microfone (OK = falar), para não abrir o teclado da TV.
+                    val micFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+                    if (com.betteranime.app.ui.components.Tv.isTv(context)) LaunchedEffect(Unit) { runCatching { micFocus.requestFocus() } }
                     Box(
-                        Modifier.size(36.dp).clip(CircleShape).clickable {
+                        Modifier.size(if (com.betteranime.app.ui.components.Tv.isTv(context)) 44.dp else 36.dp)
+                            .focusRequester(micFocus).clip(CircleShape).clickable {
                             val i = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                                 .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                                 .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")

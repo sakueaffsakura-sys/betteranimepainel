@@ -112,6 +112,27 @@ object Cloud {
         saveSession(o)
     }
 
+    // ---------- Login da TV pelo QR Code ----------
+    data class TvCode(val code: String, val key: String)
+    /** A TV pede um código de 6 letras (vale 10 minutos). */
+    suspend fun tvLoginStart(): TvCode = withContext(Dispatchers.IO) {
+        val o = JSONObject(http("POST", "/rest/v1/rpc/tv_login_start", JSONObject().put("p_device", android.os.Build.MODEL.orEmpty()).toString(), auth = false, prefer = ""))
+        TvCode(o.getString("code"), o.getString("key"))
+    }
+    /** Pergunta se o celular já aprovou. "ok" = entrou (sessão salva); "waiting", "expired" ou "invalid". */
+    suspend fun tvLoginPoll(c: TvCode): String = withContext(Dispatchers.IO) {
+        val o = JSONObject(http("POST", "/functions/v1/tv-login", JSONObject().put("code", c.code).put("key", c.key).toString(), auth = false))
+        val st = o.optString("status")
+        if (st == "ok") saveSession(JSONObject(http("POST", "/auth/v1/verify",
+            JSONObject().put("type", "magiclink").put("token_hash", o.getString("token_hash")).toString(), auth = false)))
+        st
+    }
+    /** No celular: libera a TV que mostra esse código. "" = deu certo; senão, o motivo. */
+    suspend fun tvLoginApprove(code: String): String = withContext(Dispatchers.IO) {
+        ensureToken()
+        http("POST", "/rest/v1/rpc/tv_login_approve", JSONObject().put("p_code", code).toString(), prefer = "").trim().trim('"')
+    }
+
     suspend fun signIn(email: String, password: String) = withContext(Dispatchers.IO) {
         saveSession(JSONObject(http("POST", "/auth/v1/token?grant_type=password",
             JSONObject().put("email", email.trim()).put("password", password).toString(), auth = false)))

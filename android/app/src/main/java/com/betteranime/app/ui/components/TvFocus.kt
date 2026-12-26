@@ -17,6 +17,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.interaction.FocusInteraction
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.node.DelegatableNode
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.invalidateDraw
+import kotlinx.coroutines.launch
 
 /** TV Android (controle remoto, sem toque). */
 object Tv {
@@ -40,4 +51,43 @@ fun Modifier.focusRing(shape: Shape = RoundedCornerShape(6.dp), grow: Float = 1.
     this.graphicsLayer { scaleX = scale; scaleY = scale }
         .border(if (focused) 3.dp else 0.dp, if (focused) Color.White else Color.Transparent, shape)
         .onFocusChanged { focused = it.isFocused }
+}
+
+/**
+ * Na TV, todo item clicável do app mostra onde o controle está: fundo claro + borda branca.
+ * Vale também para os itens que não têm focusRing (listas, configurações, perfis, diálogos).
+ */
+object TvIndication : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = TvIndicationNode(interactionSource)
+    override fun equals(other: Any?) = other === this
+    override fun hashCode() = 0x7f1
+}
+
+private class TvIndicationNode(private val source: InteractionSource) : Modifier.Node(), DrawModifierNode {
+    private var focused = 0
+    private var pressed = 0
+    override fun onAttach() {
+        coroutineScope.launch {
+            source.interactions.collect { i ->
+                when (i) {
+                    is FocusInteraction.Focus -> focused++
+                    is FocusInteraction.Unfocus -> focused = (focused - 1).coerceAtLeast(0)
+                    is PressInteraction.Press -> pressed++
+                    is PressInteraction.Release, is PressInteraction.Cancel -> pressed = (pressed - 1).coerceAtLeast(0)
+                }
+                invalidateDraw()
+            }
+        }
+    }
+    override fun ContentDrawScope.draw() {
+        drawContent()
+        val r = CornerRadius(10.dp.toPx())
+        if (focused > 0) {
+            drawRoundRect(Color.White.copy(alpha = 0.12f), cornerRadius = r)
+            val w = 3.dp.toPx()
+            drawRoundRect(Color.White, topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2),
+                size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w), cornerRadius = r, style = Stroke(w))
+        }
+        if (pressed > 0) drawRoundRect(Color.White.copy(alpha = 0.18f), cornerRadius = r)
+    }
 }
