@@ -158,6 +158,8 @@ object Cloud {
     data class VipOffer(val month: Double, val year: Double, val buyLink: String, val trialDays: Int,
                         val plans: List<VipPlan> = emptyList(), val bg: String = "", val title: String = "", val subtitle: String = "",
                         val payMode: String = "link", val accent: Long = 0xFF3D7BFF, val terms: String = "")
+    data class VipItem(val kind: String, val plan: String, val days: Int, val amount: Double, val at: Long)
+    data class VipHistory(val trialUsed: Boolean, val wasVip: Boolean, val items: List<VipItem>)
     suspend fun vipOffer(): VipOffer = withContext(Dispatchers.IO) {
         val o = JSONArray(http("GET", "/rest/v1/app_config?select=vip_price_month,vip_price_year,vip_buy_link,vip_trial_days,vip_plans,vip_bg_url,vip_title,vip_subtitle,pay_mode,vip_accent,vip_terms&id=eq.1", auth = false)).getJSONObject(0)
         val arr = o.optJSONArray("vip_plans") ?: JSONArray()
