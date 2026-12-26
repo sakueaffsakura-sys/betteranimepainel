@@ -303,7 +303,8 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
                 contentPadding = PaddingValues(horizontal = 9.5.dp)) {
                 if (showComments) commentItems(comments,
                     onSend = { commentScope.launch { comments.post() } },
-                    onDelete = { c -> commentScope.launch { comments.delete(c) } })
+                    onDelete = { c -> commentScope.launch { comments.delete(c) } },
+                    onLike = { c -> commentScope.launch { comments.like(c) } })
                 // Lista fornecida pelo catálogo; não gera números de episódios de exemplo.
                 items(episodes, key = { it.number }) { ep ->
                     Column(Modifier.background(BAColors.Surface)) {

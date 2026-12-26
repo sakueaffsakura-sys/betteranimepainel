@@ -1,5 +1,6 @@
 package com.betteranime.app.ui.screens
 
+import androidx.compose.foundation.lazy.itemsIndexed
 import com.betteranime.app.ui.components.focusRing
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -304,9 +305,16 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (onlinePopular.isNotEmpty()) {
-                        items(onlinePopular, key = { it.path }) { a ->
+                        // Top 10: os dez primeiros ganham o número da posição no canto da capa.
+                        itemsIndexed(onlinePopular, key = { _, it -> it.path }) { i, a ->
                             val ref = CatalogRef(a.title, a.path, imageUrl = a.imageUrl)
-                            CatalogPoster(ref, onClick = { onOpenRemote(ref) }, cardWidth = posterWidth, skeleton = true)
+                            Box {
+                                CatalogPoster(ref, onClick = { onOpenRemote(ref) }, cardWidth = posterWidth, skeleton = true)
+                                if (i < 10) Box(Modifier.padding(5.dp).clip(RoundedCornerShape(6.dp))
+                                    .background(if (i < 3) Color(0xE6F5C542) else Color(0xCC0D0E16)).padding(horizontal = 7.dp, vertical = 2.dp)) {
+                                    Text("#${i + 1}", color = if (i < 3) Color(0xFF231A00) else Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                }
+                            }
                         }
                     } else if (catalogLoading) {
                         items(3) {
