@@ -56,7 +56,7 @@ fun SettingsScreen(onMenu: () -> Unit, onSearch: () -> Unit, onDownloads: () -> 
     var suggesting by remember { mutableStateOf(false) }
     if (suggesting) SuggestionDialog { suggesting = false }
     var tvDialog by remember { mutableStateOf(false) }
-    if (tvDialog) TvApproveDialog { tvDialog = false }
+    if (tvDialog) TvApproveDialog(onClose = { tvDialog = false })
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
@@ -211,51 +211,6 @@ private fun SettingsItem(
         }
         trailing?.invoke()
     }
-}
-
-/** Libera a TV que mostra o código (login da TV pelo celular). */
-@Composable
-private fun TvApproveDialog(onClose: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val scope = rememberCoroutineScope()
-    var code by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onClose, containerColor = Color(0xFF1E2030),
-        title = { Text("Entrar na TV", color = Color.White) },
-        text = {
-            Column {
-                Text("Digite o código de 6 letras que aparece na TV.", color = Color(0xFFB4B8C8), fontSize = 14.sp)
-                Spacer(Modifier.height(12.dp))
-                Box(Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF14151F)).padding(horizontal = 14.dp),
-                    contentAlignment = Alignment.Center) {
-                    if (code.isEmpty()) Text("ABC 123", color = Color(0xFF5E6276), fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
-                    androidx.compose.foundation.text.BasicTextField(code, { v -> code = v.uppercase().filter { it.isLetterOrDigit() }.take(6); error = null },
-                        singleLine = true,
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters),
-                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold,
-                            letterSpacing = 4.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White), modifier = Modifier.fillMaxWidth())
-                }
-                error?.let { Spacer(Modifier.height(8.dp)); Text(it, color = Color(0xFFFF8A8A), fontSize = 13.sp) }
-                Spacer(Modifier.height(8.dp))
-                Text("Só confirme códigos da sua própria TV.", color = Color(0xFF8E93A6), fontSize = 12.sp)
-            }
-        },
-        confirmButton = {
-            androidx.compose.material3.TextButton(enabled = code.length == 6 && !busy, onClick = {
-                busy = true
-                scope.launch {
-                    val r = runCatching { com.betteranime.app.data.Cloud.tvLoginApprove(code) }.getOrElse { "Sem conexão. Tente de novo." }
-                    busy = false
-                    if (r.isBlank()) { android.widget.Toast.makeText(context, "Pronto! A TV vai entrar em instantes.", android.widget.Toast.LENGTH_LONG).show(); onClose() }
-                    else error = r
-                }
-            }) { Text(if (busy) "Liberando…" else "Liberar TV", color = BAColors.AccentLight) }
-        },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onClose) { Text("Cancelar", color = Color(0xFFB4B8C8)) } }
-    )
 }
 
 /** Caixa "O que você quer no app?". */

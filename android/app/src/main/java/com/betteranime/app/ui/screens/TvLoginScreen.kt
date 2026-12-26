@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -31,6 +33,7 @@ import com.betteranime.app.data.AppState
 import com.betteranime.app.data.Cloud
 import com.betteranime.app.ui.components.focusRing
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -128,4 +131,74 @@ private fun TvButton(text: String, modifier: Modifier, onClick: () -> Unit) {
         .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(26.dp)).clickable(onClick = onClick).padding(horizontal = 22.dp, vertical = 13.dp)) {
         Text(text, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
+}
+
+/** Lê o QR Code da TV com a câmera (leitor do Google Play, sem pedir permissão de câmera ao app). */
+internal fun scanTvCode(context: android.content.Context, onCode: (String) -> Unit, onError: (String) -> Unit) {
+    val opts = com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions.Builder()
+        .setBarcodeFormats(com.google.mlkit.vision.barcode.common.Barcode.FORMAT_QR_CODE).enableAutoZoom().build()
+    runCatching {
+        com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(context, opts).startScan()
+            .addOnSuccessListener { b ->
+                val raw = b.rawValue.orEmpty().trim()
+                val c = Regex("[?&]c=([A-Za-z0-9]{6})").find(raw)?.groupValues?.get(1) ?: raw.takeIf { Regex("^[A-Za-z0-9]{6}$").matches(it) }
+                if (c != null) onCode(c.uppercase()) else onError("Esse QR Code não é da TV do Better Anime.")
+            }
+            .addOnFailureListener { onError("Não foi possível abrir a câmera. Digite o código que aparece na TV.") }
+    }.onFailure { onError("Leitor de QR indisponível neste celular. Digite o código.") }
+}
+
+/** No celular: escaneia o QR ou digita o código da TV e libera a TV para entrar na conta. */
+@Composable
+internal fun TvApproveDialog(onClose: () -> Unit, scanFirst: Boolean = false) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var code by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    fun scan() = scanTvCode(context, { code = it; error = null }, { error = it })
+    LaunchedEffect(Unit) { if (scanFirst) scan() }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose, containerColor = Color(0xFF1E2030),
+        title = { Text("Entrar na TV", color = Color.White) },
+        text = {
+            Column {
+                Text("Escaneie o QR Code da TV ou digite o código de 6 letras.", color = Color(0xFFB4B8C8), fontSize = 14.sp)
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF2F3FF7)).clickable { scan() }
+                    .padding(vertical = 12.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Icon(Icons.Filled.QrCodeScanner, null, tint = Color.White,
+                        modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Escanear QR Code", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(12.dp))
+                Box(Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF14151F)).padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center) {
+                    if (code.isEmpty()) Text("ABC123", color = Color(0xFF5E6276), fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
+                    androidx.compose.foundation.text.BasicTextField(code, { v -> code = v.uppercase().filter { it.isLetterOrDigit() }.take(6); error = null },
+                        singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters),
+                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                            letterSpacing = 4.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White), modifier = Modifier.fillMaxWidth())
+                }
+                error?.let { Spacer(Modifier.height(8.dp)); Text(it, color = Color(0xFFFF8A8A), fontSize = 13.sp) }
+                Spacer(Modifier.height(8.dp))
+                Text("Só libere a sua própria TV: ela entra na sua conta.", color = Color(0xFF8E93A6), fontSize = 12.sp)
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(enabled = code.length == 6 && !busy, onClick = {
+                busy = true
+                scope.launch {
+                    val r = runCatching { Cloud.tvLoginApprove(code) }.getOrElse { "Sem conexão. Tente de novo." }
+                    busy = false
+                    if (r.isBlank()) { android.widget.Toast.makeText(context, "Pronto! A TV vai entrar em instantes.", android.widget.Toast.LENGTH_LONG).show(); onClose() }
+                    else error = r
+                }
+            }) { Text(if (busy) "Liberando…" else "Liberar TV", color = Color(0xFF6E95F5)) }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onClose) { Text("Cancelar", color = Color(0xFFB4B8C8)) } }
+    )
 }
