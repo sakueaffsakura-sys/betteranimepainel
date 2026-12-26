@@ -93,7 +93,8 @@ import com.betteranime.app.ui.theme.BAColors
 
 /** Pesquisa instantânea local e API configurável, com os cartões originais. */
 @Composable
-fun SearchScreen(onBack: () -> Unit, onOpenAnimeRaw: (CatalogRef) -> Unit) {
+fun SearchScreen(onBack: () -> Unit, onOpenAnime: (CatalogRef) -> Unit) {
+    val onOpenAnimeRaw = onOpenAnime
     var query by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
     val context = LocalContext.current
@@ -101,7 +102,7 @@ fun SearchScreen(onBack: () -> Unit, onOpenAnimeRaw: (CatalogRef) -> Unit) {
     val searchPrefs = remember { context.getSharedPreferences("search", android.content.Context.MODE_PRIVATE) }
     var recent by remember { mutableStateOf(searchPrefs.getString("recent", "").orEmpty().split('\n').filter { it.isNotBlank() }) }
     fun saveRecent(list: List<String>) { recent = list; searchPrefs.edit().putString("recent", list.joinToString("\n")).apply() }
-    val onOpenAnime: (CatalogRef) -> Unit = { ref ->
+    val openFromSearch: (CatalogRef) -> Unit = { ref ->
         query.trim().takeIf { it.length >= 2 }?.let { q -> saveRecent((listOf(q) + recent.filterNot { it.equals(q, true) }).take(8)) }
         onOpenAnimeRaw(ref)
     }
@@ -302,7 +303,7 @@ fun SearchScreen(onBack: () -> Unit, onOpenAnimeRaw: (CatalogRef) -> Unit) {
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFF17171F))
                         .border(1.dp, Color(0xFF24242E), RoundedCornerShape(12.dp))
-                        .clickable { focus.clearFocus(); onOpenAnime(a) }
+                        .clickable { focus.clearFocus(); openFromSearch(a) }
                         .padding(12.dp)
                 ) {
                     val coverWidth = (maxWidth * 0.40f).coerceAtMost(240.dp)
