@@ -11,6 +11,11 @@
     <!-- TV Android: o mesmo app aparece na tela inicial da TV (sem tela de toque, pelo controle remoto). -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <!-- O leitor de QR do Google tem uma tela só em pé; sem isto a Play Store esconde o app de TVs, carros e alguns tablets. -->
+    <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
+    <uses-feature android:name="android.hardware.screen.landscape" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <!-- Versão do Google Play: sem serviço em primeiro plano (downloads desligados).
          Remove também o que as bibliotecas (WorkManager) acrescentariam sozinhas. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
@@ -32,8 +37,6 @@
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="true"
         android:theme="@style/Theme.BetterAnime">
-        <!-- Baixa o leitor de QR do Google junto com o app (ler o QR da TV na hora). -->
-        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
 
         <activity
             android:name=".MainActivity"
