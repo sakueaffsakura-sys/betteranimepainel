@@ -115,6 +115,7 @@ main{max-width:1180px;margin:0 auto;padding:26px 28px 70px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:18px}
 .kpi{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;cursor:pointer;transition:transform .12s,border-color .15s}
 .kpi:hover{transform:translateY(-2px);border-color:var(--line2)}
+.kpi b.money{font-size:24px;white-space:nowrap}
 .kpi b{display:block;font-size:30px;font-weight:700;margin-top:12px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .kpi>span:not(.kic){color:#c3c8d4;font-size:13px;font-weight:500}.kpi small{display:block;color:var(--mut);font-size:11.5px;margin-top:3px;min-height:15px}
 .kic{display:grid;place-items:center;width:38px;height:38px;border-radius:11px}.kic .ic{width:20px;height:20px}
@@ -373,7 +374,7 @@ th.sort::after{color:var(--acc)}
 <aside class="side" id="side">
   <div class="brand"><i>BA</i><h1>Better<span>Anime</span><small>Painel administrativo</small></h1></div>
   <div class="nsearch"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="navQ" type="search" placeholder="Ir para…" aria-label="Buscar no menu" autocomplete="off"><kbd>/</kbd></div>
-  <nav><div class="ngroup">Painel</div><button data-t="home" class="on"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Visão geral</span></button><button data-t="stats"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Estatísticas</span></button><div class="ngroup">Conteúdo</div><button data-t="media"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg><span>Obras</span></button><button data-t="catalog"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/><path d="M14.5 19.5l6-15"/></svg><span>Catálogo</span></button><button data-t="intros"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg><span>Aberturas</span></button><div class="ngroup">Pessoas</div><button data-t="users"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Usuários</span></button><button data-t="notif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>Notificações</span></button><button data-t="alerts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg><span>Avisos</span><span id="aBadge" class="badge hidden">0</span></button><button data-t="reports"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg><span>Reportes</span><span id="rBadge" class="badge hidden">0</span></button><button data-t="cmts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Comentários</span></button><div class="ngroup">App e site</div><button data-t="look"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-2-2s1-2 2-2h2a3 3 0 0 0 3-3"/></svg><span>Aparência</span></button><button data-t="avatars"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg><span>Fotos de perfil</span></button><button data-t="banners"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M2.5 15l5-4 4 3 3-2 7 5"/><circle cx="16.5" cy="9.5" r="1.3"/></svg><span>Banners</span></button><button data-t="ads"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l2.5-6L12 15M8 13h3M15 9v6h1.5a2 2 0 0 0 0-6z"/></svg><span>Unity Ads</span></button><button data-t="upd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg><span>Atualização</span></button><div class="ngroup">Sistema</div><button data-t="keys"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg><span>Chaves</span></button><button data-t="crash"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><span>Falhas do app</span><span id="crBadge" class="badge hidden">0</span></button><button data-t="audit"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>Registro</span></button><button data-t="obra" style="display:none"><span>Obra</span></button></nav>
+  <nav><div class="ngroup">Painel</div><button data-t="home" class="on"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Visão geral</span></button><button data-t="stats"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Estatísticas</span></button><div class="ngroup">Conteúdo</div><button data-t="media"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg><span>Obras</span></button><button data-t="catalog"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/><path d="M14.5 19.5l6-15"/></svg><span>Catálogo</span></button><button data-t="intros"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg><span>Aberturas</span></button><div class="ngroup">Pessoas</div><button data-t="users"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Usuários</span></button><button data-t="notif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>Notificações</span></button><button data-t="alerts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg><span>Avisos</span><span id="aBadge" class="badge hidden">0</span></button><button data-t="reports"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg><span>Reportes</span><span id="rBadge" class="badge hidden">0</span></button><button data-t="cmts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Comentários</span></button><button data-t="team"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span>Equipe</span></button><button data-t="partners"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11l3-3 3 2 4-4"/><path d="M3 12l4 4 4-1 2 2 4-1 4-4"/><path d="M3 12l3-3M21 13l-3-3"/></svg><span>Parceiros</span></button><button data-t="partner" style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Meu painel de parceiro</span></button><div class="ngroup">App e site</div><button data-t="look"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-2-2s1-2 2-2h2a3 3 0 0 0 3-3"/></svg><span>Aparência</span></button><button data-t="avatars"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg><span>Fotos de perfil</span></button><button data-t="banners"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M2.5 15l5-4 4 3 3-2 7 5"/><circle cx="16.5" cy="9.5" r="1.3"/></svg><span>Banners</span></button><button data-t="ads"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l2.5-6L12 15M8 13h3M15 9v6h1.5a2 2 0 0 0 0-6z"/></svg><span>Unity Ads</span></button><button data-t="upd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg><span>Atualização</span></button><div class="ngroup">Sistema</div><button data-t="keys"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg><span>Chaves</span></button><button data-t="crash"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><span>Falhas do app</span><span id="crBadge" class="badge hidden">0</span></button><button data-t="audit"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>Registro</span></button><button data-t="obra" style="display:none"><span>Obra</span></button></nav>
   <div class="me"><span class="meav" id="meAv">A</span><div class="meinfo"><b id="meName">Administrador</b><span id="who" class="mono"></span></div>
     <button class="iconbtn" id="out" title="Sair"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></button></div>
 </aside>
@@ -749,6 +750,40 @@ th.sort::after{color:var(--acc)}
   </div>
 </section>
 
+<section id="t-team" class="hidden">
+  <div class="head"><div><h2>Equipe</h2><p>Moderadores, uploaders e parceiros entram neste painel com a própria conta e só veem as abas que você liberar.</p></div></div>
+  <div class="card"><h3 style="margin-top:0">Adicionar ou mudar alguém</h3>
+    <div class="row"><div><label>Email da conta</label><input id="stEmail" type="email" placeholder="pessoa@email.com"></div>
+      <div><label>Cargo</label><select id="stRole"><option value="moderador">Moderador</option><option value="uploader">Uploader</option><option value="parceiro">Parceiro</option></select></div></div>
+    <label>Abas liberadas</label>
+    <div id="stTabs" style="display:flex;flex-wrap:wrap;gap:8px 16px;margin:6px 0 12px"></div>
+    <button class="btn" id="stSave">Salvar</button>
+    <p class="note">A conta precisa já existir (cadastro pelo app ou site). Usuários, VIP, chaves, anúncios e configurações continuam só para administradores.</p>
+  </div>
+  <div class="card" style="padding:0"><div class="tbl" style="border:0"><table><thead><tr><th>Pessoa</th><th>Cargo</th><th>Abas</th><th>Desde</th><th></th></tr></thead><tbody id="stBody"></tbody></table></div></div>
+</section>
+
+<section id="t-partners" class="hidden">
+  <div class="head"><div><h2>Parceiros</h2><p>Cada parceiro tem um código. Quem usa o código fica ligado a ele; quando essa pessoa vira VIP, a comissão entra na conta do parceiro.</p></div>
+    <button class="btn g" id="paReload" style="margin:0">Atualizar</button></div>
+  <div class="card"><h3 style="margin-top:0" id="paFormTitle">Novo parceiro</h3>
+    <div class="row"><div><label>Código</label><input id="paCode" placeholder="OTTAKU" maxlength="20" style="text-transform:uppercase"></div>
+      <div><label>Nome</label><input id="paName" placeholder="Ottaku Brasil"></div>
+      <div><label>Email da conta do parceiro (opcional)</label><input id="paEmail" type="email" placeholder="para ele ver o próprio painel"></div>
+      <div><label>Comissão (%)</label><input id="paPct" type="number" min="0" max="100" step="0.5" value="20"></div></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="paActive" checked style="width:auto"> Código ativo</label>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="paSave">Salvar parceiro</button><button class="btn g hidden" id="paCancel">Cancelar edição</button></div>
+    <p class="note">Link do parceiro: <span class="mono">betteranime.org/?ref=CÓDIGO</span>. Preços usados na comissão: mensal R$ <span id="paPm">12</span> · anual R$ <span id="paPy">119</span>.</p>
+  </div>
+  <div id="paList"></div>
+</section>
+
+<section id="t-partner" class="hidden">
+  <div class="head"><div><h2>Meu painel de parceiro</h2><p>Só os números do seu código. Os dados das pessoas que usaram não aparecem aqui.</p></div>
+    <button class="btn g" id="pmReload" style="margin:0">Atualizar</button></div>
+  <div id="pmBody"></div>
+</section>
+
 <section id="t-crash" class="hidden">
   <div class="head"><div><h2>Falhas do app</h2><p>Quando o app fecha sozinho no celular de alguém, o erro chega aqui na próxima abertura. Erros iguais ficam juntos.</p></div>
     <div style="display:flex;gap:8px;align-items:center"><select id="crDays"><option value="1">24 horas</option><option value="7">7 dias</option><option value="14" selected>14 dias</option><option value="30">30 dias</option><option value="90">90 dias</option></select>
@@ -925,8 +960,12 @@ async function boot(){
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return;
   const { data: p } = await sb.from("profiles").select("*").eq("id", session.user.id).single();
-  if (!p?.is_admin) { toast("Esta conta não é administradora."); await sb.auth.signOut(); return; }
+  // Equipe: moderador, uploader e parceiro entram só nas abas liberadas.
+  const { data: acc } = await sb.rpc("my_panel_access");
+  access = acc || { admin: !!p?.is_admin, tabs: [] };
+  if (!p || (!p.is_admin && !access.role)) { toast("Esta conta não tem acesso ao painel."); await sb.auth.signOut(); return; }
   me = p; $("who").textContent = p.email;
+  if (!p.is_admin) return bootStaff(p);
   $("meName").textContent = p.name || "Administrador";
   $("meAv").innerHTML = p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="">` : esc((p.name||p.email||"A")[0].toUpperCase());
   const h = new Date().getHours();
@@ -936,10 +975,155 @@ async function boot(){
   await Promise.all([loadUsers(), loadCfg(), loadAlerts(), loadComments()].map(p => p?.catch?.(() => {})));
   setTimeout(() => { loadReports(); loadNotifs(); loadCrashes(); }, 1200); // contadores do menu
 }
+// ---------- Equipe e parceiros ----------
+let access = { admin: true, tabs: [] };
+// Abas que dá para liberar (a aba Obras inclui Catálogo e a página da obra).
+const STAFF_TABS = [["media","Obras e catálogo"],["intros","Aberturas"],["cmts","Comentários"],["reports","Reportes"],["notif","Notificações"],["crash","Falhas do app"],["parceiro","Meu painel de parceiro"]];
+const STAFF_PRESET = { moderador: ["cmts","reports","notif"], uploader: ["media","intros"], parceiro: ["parceiro"] };
+const ROLE_LABEL = { moderador: "Moderador", uploader: "Uploader", parceiro: "Parceiro", admin: "Administrador" };
+function staffTabsToPanel(tabs){
+  const out = new Set();
+  for (const t of tabs || []) {
+    if (t === "media") ["media","catalog","obra"].forEach(x => out.add(x));
+    else if (t === "parceiro") out.add("partner");
+    else out.add(t);
+  }
+  return out;
+}
+function bootStaff(p){
+  const allowed = staffTabsToPanel(access.tabs);
+  document.querySelectorAll(".side nav button[data-t]").forEach(b => { b.style.display = allowed.has(b.dataset.t) && b.dataset.t !== "obra" ? "" : "none"; });
+  document.querySelectorAll(".side nav .ngroup").forEach(g => {
+    let n = g.nextElementSibling, any = false;
+    while (n && !n.classList.contains("ngroup")) { if (n.style.display !== "none") any = true; n = n.nextElementSibling; }
+    g.style.display = any ? "" : "none";
+  });
+  document.querySelectorAll("#bnav button[data-t]").forEach(b => { b.style.display = allowed.has(b.dataset.t) ? "" : "none"; });
+  $("meName").textContent = (p.name || "Equipe") + " · " + (ROLE_LABEL[access.role] || "");
+  $("meAv").innerHTML = p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="">` : esc((p.name||p.email||"E")[0].toUpperCase());
+  $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+  const start = (location.hash || "").slice(1);
+  const first = ["partner","media","intros","cmts","reports","notif","crash"].find(t => allowed.has(t));
+  if (!first) { toast("Nenhuma aba liberada ainda para esta conta."); return; }
+  go(allowed.has(start) ? start : first);
+}
+
+let staffRows = [];
+function stTabsUI(sel){
+  $("stTabs").innerHTML = STAFF_TABS.map(([k, l]) => `<label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" value="${k}" ${sel.includes(k) ? "checked" : ""} style="width:auto"> ${l}</label>`).join("");
+}
+stTabsUI(STAFF_PRESET.moderador);
+$("stRole").onchange = () => stTabsUI(STAFF_PRESET[$("stRole").value] || []);
+async function loadStaff(){ loadedAt.team = Date.now();
+  const { data, error } = await sb.rpc("admin_staff");
+  if (error) return toast(error.message);
+  staffRows = data || [];
+  const lab = Object.fromEntries(STAFF_TABS);
+  $("stBody").innerHTML = staffRows.map((r, i) => `<tr><td>${esc(r.name)}<div class="note" style="margin:0">${esc(r.email)}</div></td>
+      <td><span class="tag adm">${esc(ROLE_LABEL[r.role] || r.role)}</span></td>
+      <td style="font-size:12px;color:var(--mut)">${(r.tabs || []).map(t => esc(lab[t] || t)).join(", ") || "—"}</td>
+      <td style="white-space:nowrap">${new Date(r.created_at).toLocaleDateString("pt-BR")}</td>
+      <td style="white-space:nowrap"><button class="btn g" data-stedit="${i}" style="margin:0">Editar</button> <button class="btn g" data-stdel="${i}" style="margin:0">Tirar</button></td></tr>`).join("")
+    || '<tr><td colspan="5" class="empty">Ninguém na equipe ainda.</td></tr>';
+}
+$("stSave").onclick = async () => {
+  const tabs = [...$("stTabs").querySelectorAll("input:checked")].map(x => x.value);
+  const { data, error } = await sb.rpc("admin_set_staff", { p_email: $("stEmail").value.trim(), p_role: $("stRole").value, p_tabs: tabs });
+  if (error) return toast(error.message); if (data) return toast(data);
+  toast("Equipe atualizada"); $("stEmail").value = ""; loadStaff();
+};
+$("stBody").addEventListener("click", async e => {
+  const ed = e.target.closest("[data-stedit]"), del = e.target.closest("[data-stdel]");
+  if (ed) { const r = staffRows[+ed.dataset.stedit]; $("stEmail").value = r.email; $("stRole").value = r.role; stTabsUI(r.tabs || []); scrollTo({ top: 0, behavior: "smooth" }); }
+  if (del) { const r = staffRows[+del.dataset.stdel]; if (!confirm(`Tirar ${r.email} da equipe?`)) return;
+    const { error } = await sb.rpc("admin_remove_staff", { p_user: r.user_id }); if (error) return toast(error.message); toast("Removido da equipe"); loadStaff(); }
+});
+
+let partnerRows = [], editingPartner = null;
+const brl = v => "R$ " + Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+async function loadPartners(){ loadedAt.partners = Date.now();
+  const [{ data, error }, prices] = await Promise.all([sb.rpc("admin_partners"), sb.from("admin_settings").select("value").eq("key","vip_prices").maybeSingle()]);
+  if (error) return toast(error.message);
+  try { const pr = JSON.parse(prices.data?.value || "{}"); if (pr.mensal) $("paPm").textContent = pr.mensal; if (pr.anual) $("paPy").textContent = pr.anual; } catch {}
+  partnerRows = data || [];
+  $("paList").innerHTML = partnerRows.map((r, i) => {
+    const due = Number(r.earned) - Number(r.paid);
+    return `<div class="card" style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
+        <div><b style="font-size:16px">${esc(r.name || r.code)}</b> <span class="tag adm mono">${esc(r.code)}</span> ${r.active ? '<span class="tag t-ok">ativo</span>' : '<span class="tag">pausado</span>'}
+          <div class="note" style="margin:4px 0 0">${esc(r.email || "sem conta ligada")} · comissão ${Number(r.commission_pct)}% · link betteranime.org/?ref=${esc(r.code)}</div></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn g" data-paedit="${i}" style="margin:0">Editar</button>
+          <button class="btn g" data-patoggle="${i}" style="margin:0">${r.active ? "Pausar código" : "Ativar código"}</button></div></div>
+      <div class="kpis" style="margin-top:12px">
+        <div class="kpi"><b>${r.uses}</b><span>Usaram o código</span></div>
+        <div class="kpi"><b>${r.subs}</b><span>Ativaram assinatura</span></div>
+        <div class="kpi"><b class="money">${brl(r.earned_month)}</b><span>Comissão no mês</span></div>
+        <div class="kpi"><b class="money">${brl(due)}</b><span>A pagar</span><small>total ${brl(r.earned)} · pago ${brl(r.paid)}</small></div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:10px">
+        <div><label>Valor pago (R$)</label><input type="number" min="0" step="0.01" id="paAmt${i}" value="${due > 0 ? due.toFixed(2) : ""}" style="width:140px"></div>
+        <div style="flex:1;min-width:180px"><label>Observação</label><input id="paNote${i}" placeholder="Pix de dezembro"></div>
+        <button class="btn" data-papay="${i}" style="margin:0">Marcar como pago</button></div>
+    </div>`;
+  }).join("") || '<div class="card empty">Nenhum parceiro ainda. Crie o primeiro acima.</div>';
+}
+function paForm(r){
+  editingPartner = r ? r.id : null;
+  $("paFormTitle").textContent = r ? "Editar parceiro " + r.code : "Novo parceiro";
+  $("paCode").value = r?.code || ""; $("paName").value = r?.name || ""; $("paEmail").value = r?.email || "";
+  $("paPct").value = r ? Number(r.commission_pct) : 20; $("paActive").checked = r ? r.active : true;
+  $("paCancel").classList.toggle("hidden", !r);
+}
+$("paCancel").onclick = () => paForm(null);
+$("paReload").onclick = loadPartners;
+async function savePartner(r, overrides){
+  const v = { p_id: r?.id ?? editingPartner, p_code: $("paCode").value, p_name: $("paName").value.trim(), p_email: $("paEmail").value.trim(),
+    p_pct: +$("paPct").value, p_active: $("paActive").checked, ...overrides };
+  const { data, error } = await sb.rpc("admin_save_partner", v);
+  if (error) return toast(error.message); if (data) return toast(data);
+  toast("Parceiro salvo"); paForm(null); loadPartners();
+}
+$("paSave").onclick = () => savePartner(null, {});
+$("paList").addEventListener("click", async e => {
+  const ed = e.target.closest("[data-paedit]"), tg = e.target.closest("[data-patoggle]"), pay = e.target.closest("[data-papay]");
+  if (ed) { paForm(partnerRows[+ed.dataset.paedit]); scrollTo({ top: 0, behavior: "smooth" }); }
+  if (tg) { const r = partnerRows[+tg.dataset.patoggle];
+    savePartner(r, { p_id: r.id, p_code: r.code, p_name: r.name, p_email: r.email || "", p_pct: Number(r.commission_pct), p_active: !r.active }); }
+  if (pay) { const i = +pay.dataset.papay, r = partnerRows[i], amt = +$("paAmt" + i).value;
+    if (!(amt > 0)) return toast("Coloque o valor pago.");
+    if (!confirm(`Registrar pagamento de ${brl(amt)} para ${r.name || r.code}?`)) return;
+    const { data, error } = await sb.rpc("admin_pay_partner", { p_id: r.id, p_amount: amt, p_note: $("paNote" + i).value.trim() });
+    if (error) return toast(error.message); if (data) return toast(data); toast("Pagamento registrado"); loadPartners(); }
+});
+
+async function loadPartnerMe(){ loadedAt.partner = Date.now();
+  const { data, error } = await sb.rpc("partner_dashboard");
+  if (error) { $("pmBody").innerHTML = `<div class="card empty">${esc(error.message)}</div>`; return; }
+  const list = data || [];
+  $("pmBody").innerHTML = list.map(d => {
+    const due = Number(d.earned) - Number(d.paid);
+    return `<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <div><b style="font-size:18px">${esc(d.name || d.code)}</b> <span class="tag adm mono">${esc(d.code)}</span> ${d.active ? '<span class="tag t-ok">ativo</span>' : '<span class="tag">pausado</span>'}
+        <div class="note" style="margin:4px 0 0">Seu link: <span class="mono">betteranime.org/?ref=${esc(d.code)}</span> · comissão ${Number(d.pct)}%</div></div>
+        <button class="btn g" data-copy="https://betteranime.org/?ref=${esc(d.code)}" style="margin:0">Copiar link</button></div>
+      <div class="kpis" style="margin-top:14px">
+        <div class="kpi"><b>${d.uses}</b><span>Usaram seu código</span><small>${d.uses_month} neste mês</small></div>
+        <div class="kpi"><b>${d.subs}</b><span>Ativaram assinatura</span><small>${d.monthly} mensal · ${d.yearly} anual</small></div>
+        <div class="kpi"><b class="money">${brl(d.earned_month)}</b><span>Comissão neste mês</span><small>${d.subs_month} assinatura(s) no mês</small></div>
+        <div class="kpi"><b class="money">${brl(due)}</b><span>A receber</span><small>total ${brl(d.earned)} · recebido ${brl(d.paid)}</small></div></div></div>
+      <div class="card"><h3 style="margin-top:0">Últimos 6 meses</h3>
+        ${(d.history || []).map(h => `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)"><b>${esc(h.month.split("-").reverse().join("/"))}</b><span style="color:var(--mut)">${h.uses} usaram · ${h.subs} assinatura(s)</span><b>${brl(h.earned)}</b></div>`).join("")}</div>
+      <div class="card"><h3 style="margin-top:0">Pagamentos recebidos</h3>
+        ${(d.payouts || []).map(x => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${new Date(x.paid_at).toLocaleDateString("pt-BR")} ${esc(x.note || "")}</span><b>${brl(x.amount)}</b></div>`).join("") || '<p class="note">Nenhum pagamento ainda.</p>'}</div>`;
+  }).join("") || '<div class="card empty">Esta conta ainda não tem código de parceiro. Fale com o administrador.</div>';
+}
+$("pmReload").onclick = loadPartnerMe;
+document.addEventListener("click", e => { const c = e.target.closest("[data-copy]"); if (c) { navigator.clipboard?.writeText(c.dataset.copy); toast("Link copiado"); } });
+
 // Dados de cada aba: carrega na primeira visita e atualiza se tiver mais de 1 minuto.
 const LOADERS = { stats: () => loadStats(), audit: () => loadAudit(), intros: () => loadIntros(), reports: () => loadReports(),
   media: () => loadMedia(), catalog: () => loadCatalog(), notif: () => loadNotifs(), cmts: () => loadComments(),
-  users: () => loadUsers(), alerts: () => loadAlerts(), avatars: () => loadAvatars(), banners: () => loadBanners(), crash: () => loadCrashes() };
+  users: () => loadUsers(), alerts: () => loadAlerts(), avatars: () => loadAvatars(), banners: () => loadBanners(), crash: () => loadCrashes(),
+  team: () => loadStaff(), partners: () => loadPartners(), partner: () => loadPartnerMe() };
 const loadedAt = {};
 function ensure(t, force){
   const f = LOADERS[t]; if (!f || !me) return;
@@ -947,7 +1131,7 @@ function ensure(t, force){
   loadedAt[t] = Date.now(); f();
 }
 
-const TABS = ["home","stats","users","alerts","notif","cmts","reports","look","avatars","banners","intros","media","obra","catalog","ads","keys","upd","crash","audit"];
+const TABS = ["home","stats","users","alerts","notif","cmts","reports","look","avatars","banners","intros","media","obra","catalog","ads","keys","upd","crash","audit","team","partners","partner"];
 function go(t){
   const b = document.querySelector(`.side nav button[data-t="${t}"]`); if (!b) return;
   document.querySelectorAll(".side nav button").forEach(x => x.classList.toggle("on", x===b));
