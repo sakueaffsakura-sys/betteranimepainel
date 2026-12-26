@@ -82,7 +82,7 @@ object Cloud {
             catch (e: java.io.IOException) { c.disconnect(); throw e }
         if (code !in 200..299) {
             val o = runCatching { JSONObject(text) }.getOrNull()
-            val raw = o?.optString("msg")?.ifBlank { null } ?: o?.optString("error_description")?.ifBlank { null } ?: o?.optString("message")?.ifBlank { null } ?: "Erro $code"
+            val raw = o?.optString("msg")?.ifBlank { null } ?: o?.optString("error_description")?.ifBlank { null } ?: o?.optString("message")?.ifBlank { null } ?: o?.optString("error")?.ifBlank { null } ?: "Erro $code"
             throw CloudError(translate(raw), code)
         }
         return text
@@ -152,13 +152,36 @@ object Cloud {
     }
 
     // ---------- VIP: planos, código de sorteio, teste grátis e histórico ----------
-    data class VipOffer(val month: Double, val year: Double, val buyLink: String, val trialDays: Int)
-    data class VipItem(val kind: String, val plan: String, val days: Int, val amount: Double, val at: Long)
-    data class VipHistory(val trialUsed: Boolean, val wasVip: Boolean, val items: List<VipItem>)
+    data class VipBenefit(val text: String, val ok: Boolean)
+    data class VipPlan(val id: String, val period: String, val name: String, val months: Int, val price: Double, val oldPrice: Double?,
+                       val badge: String, val note: String, val image: String, val button: String, val benefits: List<VipBenefit>)
+    data class VipOffer(val month: Double, val year: Double, val buyLink: String, val trialDays: Int,
+                        val plans: List<VipPlan> = emptyList(), val bg: String = "", val title: String = "", val subtitle: String = "",
+                        val payMode: String = "link", val accent: Long = 0xFF3D7BFF, val terms: String = "")
     suspend fun vipOffer(): VipOffer = withContext(Dispatchers.IO) {
-        val o = JSONArray(http("GET", "/rest/v1/app_config?select=vip_price_month,vip_price_year,vip_buy_link,vip_trial_days&id=eq.1", auth = false)).getJSONObject(0)
+        val o = JSONArray(http("GET", "/rest/v1/app_config?select=vip_price_month,vip_price_year,vip_buy_link,vip_trial_days,vip_plans,vip_bg_url,vip_title,vip_subtitle,pay_mode,vip_accent,vip_terms&id=eq.1", auth = false)).getJSONObject(0)
+        val arr = o.optJSONArray("vip_plans") ?: JSONArray()
+        val plans = (0 until arr.length()).mapNotNull { i ->
+            val p = arr.optJSONObject(i) ?: return@mapNotNull null
+            if (!p.optBoolean("active", true)) return@mapNotNull null
+            val b = p.optJSONArray("benefits") ?: JSONArray()
+            VipPlan(p.optString("id"), if (p.optString("period") == "ano") "ano" else "mes", p.optString("name", "VIP"), p.optInt("months", 1),
+                p.optDouble("price", 0.0), p.optDouble("old_price", 0.0).takeIf { it > 0 }, p.optString("badge"), p.optString("note"),
+                p.optString("image").takeIf { it.startsWith("https://") }.orEmpty(), p.optString("button").ifBlank { "Assinar agora" },
+                (0 until b.length()).mapNotNull { j -> b.optJSONObject(j)?.let { x -> VipBenefit(x.optString("t"), x.optBoolean("ok", true)) }?.takeIf { it.text.isNotBlank() } })
+        }.filter { it.id.isNotBlank() && it.price > 0 }
         VipOffer(o.optDouble("vip_price_month", 12.0), o.optDouble("vip_price_year", 119.0),
-            o.optString("vip_buy_link").trim().takeIf { it.startsWith("https://") }.orEmpty(), o.optInt("vip_trial_days", 0))
+            o.optString("vip_buy_link").trim().takeIf { it.startsWith("https://") }.orEmpty(), o.optInt("vip_trial_days", 0),
+            plans, o.optString("vip_bg_url").trim().takeIf { it.startsWith("https://") }.orEmpty(),
+            o.optString("vip_title"), o.optString("vip_subtitle"), o.optString("pay_mode", "link"),
+            o.optString("vip_accent").removePrefix("#").takeIf { Regex("^[0-9a-fA-F]{6}$").matches(it) }?.let { 0xFF000000 or it.toLong(16) } ?: 0xFF3D7BFF,
+            o.optString("vip_terms"))
+    }
+    /** Cria o pagamento no Mercado Pago e devolve o link para abrir. */
+    suspend fun vipCheckout(planId: String): String = withContext(Dispatchers.IO) {
+        ensureToken()
+        val r = JSONObject(http("POST", "/functions/v1/mp-checkout", JSONObject().put("plan_id", planId).toString()))
+        r.optString("url").takeIf { it.startsWith("https://") } ?: throw CloudError(r.optString("error").ifBlank { "Não foi possível abrir o pagamento." }, 0)
     }
     suspend fun vipHistory(): VipHistory = withContext(Dispatchers.IO) {
         ensureToken()

@@ -94,14 +94,15 @@ fun SplashScreen() {
     }
 }
 
-private enum class AuthStep { WELCOME, LOGIN, REGISTER }
+private enum class AuthStep { WELCOME, LOGIN, REGISTER, PLANS }
 
 /** Boas-vindas → Login → Registro, como nos prints. A conta fica no Supabase do BetterAnime Painel. */
 @Composable
 fun AuthFlow() {
     var step by rememberSaveable { mutableStateOf(AuthStep.WELCOME) }
     when (step) {
-        AuthStep.WELCOME -> WelcomeScreen(onLogin = { step = AuthStep.LOGIN })
+        AuthStep.WELCOME -> WelcomeScreen(onLogin = { step = AuthStep.LOGIN }, onPlans = { step = AuthStep.PLANS })
+        AuthStep.PLANS -> VipLanding(onBack = { step = AuthStep.WELCOME }, onLogin = { step = AuthStep.LOGIN }, onRegister = { step = AuthStep.REGISTER })
         AuthStep.LOGIN -> {
             BackHandler { step = AuthStep.WELCOME }
             LoginForm(onRegister = { step = AuthStep.REGISTER })
@@ -143,7 +144,7 @@ private fun AuthSheetScreen(title: String, sheetHeight: Dp, minHeader: Dp, conte
 }
 
 @Composable
-private fun WelcomeScreen(onLogin: () -> Unit) {
+private fun WelcomeScreen(onLogin: () -> Unit, onPlans: () -> Unit) {
     AuthFrame {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(0.568f).fillMaxWidth().padding(top = 33.dp), contentAlignment = Alignment.Center) {
@@ -170,7 +171,10 @@ private fun WelcomeScreen(onLogin: () -> Unit) {
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color.White, modifier = Modifier.size(20.dp))
                     }
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(14.dp))
+                Text("👑 Conheça o VIP", color = Navy, fontSize = 13.5.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable(onClick = onPlans).padding(vertical = 4.dp))
+                Spacer(Modifier.height(4.dp))
                 val ctx = LocalContext.current
                 Text("Política de privacidade", color = MutedGray, fontSize = 12.sp,
                     modifier = Modifier.clickable { Legal.open(ctx, Legal.PRIVACY) }.padding(vertical = 4.dp))
