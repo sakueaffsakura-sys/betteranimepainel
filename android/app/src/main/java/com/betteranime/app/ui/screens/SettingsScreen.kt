@@ -16,6 +16,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.DataSaverOn
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -99,6 +101,24 @@ fun SettingsScreen(onMenu: () -> Unit, onSearch: () -> Unit, onDownloads: () -> 
                         }) { notifyFav = !notifyFav; prefs.edit().putBoolean("notify_fav_releases", notifyFav).apply() }
                 }
                 Spacer(Modifier.height(19.dp))
+                SettingsCard("NOTIFICAÇÕES") {
+                    var notifyAll by remember { mutableStateOf(prefs.getBoolean("notify_all", true)) }
+                    var quiet by remember { mutableStateOf(prefs.getBoolean("quiet_hours", false)) }
+                    SettingsItem(Icons.Filled.NotificationsActive, "Notificações do app",
+                        if (notifyAll) "Ligadas: convites, respostas, novos seguidores, VIP e episódios novos." else "Desligadas. Os avisos continuam na tela Avisos.",
+                        trailing = {
+                            androidx.compose.material3.Switch(notifyAll, { v -> notifyAll = v; prefs.edit().putBoolean("notify_all", v).apply() },
+                                colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = BAColors.Underline))
+                        }) { notifyAll = !notifyAll; prefs.edit().putBoolean("notify_all", notifyAll).apply() }
+                    Spacer(Modifier.height(10.dp))
+                    SettingsItem(Icons.Filled.Bedtime, "Horário de silêncio",
+                        "Sem notificações das 22h às 8h.",
+                        trailing = {
+                            androidx.compose.material3.Switch(quiet, { v -> quiet = v; prefs.edit().putBoolean("quiet_hours", v).apply() },
+                                colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = BAColors.Underline))
+                        }) { quiet = !quiet; prefs.edit().putBoolean("quiet_hours", quiet).apply() }
+                }
+                Spacer(Modifier.height(19.dp))
                 SettingsCard("INTERNET") {
                     // Economia de dados: toca em até 480p, não baixa capas antes da hora e deixa banners animados parados.
                     val modes = listOf("Desligada", "Só nos dados móveis", "Sempre")
@@ -107,6 +127,18 @@ fun SettingsScreen(onMenu: () -> Unit, onSearch: () -> Unit, onDownloads: () -> 
                         "${modes[saver]}. Vídeo em até 480p, menos imagens baixadas antes da hora e banners animados parados. Toque para mudar.") {
                         com.betteranime.app.data.DataSaver.set((saver + 1) % 3)
                         toast("Economia de dados: " + modes[com.betteranime.app.data.DataSaver.mode])
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    // Limpar cache: fotos, capas, banners e vídeos de banner guardados (os downloads ficam).
+                    var cacheSize by remember { mutableStateOf(-1L) }
+                    LaunchedEffect(Unit) { cacheSize = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cacheBytes(context) } }
+                    SettingsItem(Icons.Filled.CleaningServices, "Limpar cache",
+                        (if (cacheSize >= 0) formatBytes(cacheSize) + " em fotos, capas e banners guardados. " else "") + "Os episódios baixados não são apagados.") {
+                        scope.launch {
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { clearImageCache(context) }
+                            cacheSize = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cacheBytes(context) }
+                            toast("Cache limpo")
+                        }
                     }
                 }
                 Spacer(Modifier.height(19.dp))
@@ -213,4 +245,14 @@ private fun SuggestionDialog(onClose: () -> Unit) {
         },
         dismissButton = { androidx.compose.material3.TextButton(onClick = onClose) { Text("Cancelar", color = Color(0xFFB4B8C8)) } }
     )
+}
+
+// Pastas de cache de imagens do app (o cache de vídeo do player e os downloads ficam de fora).
+private val IMAGE_CACHE_DIRS = listOf("perfil_img", "perfil_video", "catalog_art")
+private fun cacheBytes(context: android.content.Context): Long =
+    context.cacheDir.listFiles().orEmpty().filter { it.isDirectory && it.name in IMAGE_CACHE_DIRS }.sumOf { d -> d.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
+private fun clearImageCache(context: android.content.Context) {
+    context.cacheDir.listFiles().orEmpty().filter { it.isDirectory && it.name in IMAGE_CACHE_DIRS }.forEach { d ->
+        d.listFiles().orEmpty().forEach { it.deleteRecursively() }
+    }
 }

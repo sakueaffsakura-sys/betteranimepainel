@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
     private fun takeOpenPath(intent: android.content.Intent?) {
         val path = intent?.getStringExtra(com.betteranime.app.data.NotifyWorker.EXTRA_OPEN) ?: return
         intent.removeExtra(com.betteranime.app.data.NotifyWorker.EXTRA_OPEN)
-        if (Regex("^/sala/[0-9a-f-]{36}$").matches(path)) com.betteranime.app.ui.SiteNav.pending = path
+        if (Regex("^/(sala|u)/[0-9a-f-]{36}$").matches(path)) com.betteranime.app.ui.SiteNav.pending = path
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -97,13 +97,20 @@ class NotifyWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         fun cancel(context: Context) = WorkManager.getInstance(context).cancelUniqueWork(WORK)
 
         private fun show(ctx: Context, n: Cloud.Notice) =
-            showRaw(ctx, n.id.toInt(), when (n.kind) { "vip" -> "👑 ${n.about}"; "sala" -> "🍿 ${n.about}"; else -> n.about },
-                if (n.roomLink != null) "${n.message}\nToque para entrar na sala." else n.message, n.roomLink)
+            showRaw(ctx, n.id.toInt(), when (n.kind) { "vip" -> "👑 ${n.about}"; "sala" -> "🍿 ${n.about}"; "social" -> "👥 ${n.about}"; else -> n.about },
+                if (n.roomLink != null) "${n.message}\nToque para entrar na sala." else n.message, n.roomLink ?: n.profileLink)
 
         /** Caminho do site que o app abre ao tocar na notificação (convite de sala). */
         const val EXTRA_OPEN = "open_path"
 
         fun showRaw(ctx: Context, id: Int, title: String, message: String, openPath: String? = null) {
+            // Configurações: notificações desligadas ou horário de silêncio (22h às 8h). Os avisos continuam em Avisos.
+            val settings = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            if (!settings.getBoolean("notify_all", true)) return
+            if (settings.getBoolean("quiet_hours", false)) {
+                val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+                if (h >= 22 || h < 8) return
+            }
             if (Build.VERSION.SDK_INT >= 33 &&
                 ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
             val nm = ctx.getSystemService(NotificationManager::class.java)

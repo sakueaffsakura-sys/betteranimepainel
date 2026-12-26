@@ -261,7 +261,10 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                             }
                             Box(Modifier.size(104.dp)) {
                                 Box(
-                                    Modifier.size(104.dp).clip(CircleShape).border(3.dp, AvatarRing, CircleShape).background(Color(0xFF1C1B22))
+                                    // Moldura dourada para quem é VIP.
+                                    Modifier.size(104.dp).clip(CircleShape)
+                                        .then(if (AppState.isVip) Modifier.border(3.5.dp, Brush.sweepGradient(listOf(Color(0xFFFFE08A), Color(0xFFE2A21B), Color(0xFFFFF1B8), Color(0xFFE2A21B), Color(0xFFFFE08A))), CircleShape)
+                                            else Modifier.border(3.dp, AvatarRing, CircleShape)).background(Color(0xFF1C1B22))
                                         .clickable(enabled = !uploading) { showGallery = true },
                                     contentAlignment = Alignment.Center
                                 ) {

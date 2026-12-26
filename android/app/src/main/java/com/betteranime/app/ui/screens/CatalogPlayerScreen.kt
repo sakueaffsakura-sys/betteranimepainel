@@ -1,5 +1,6 @@
 package com.betteranime.app.ui.screens
 
+import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.focusRequester
@@ -523,6 +524,8 @@ private fun EpisodeVideo(
                             AppState.toggleWatched(latestRef, latestEpisode.number, latestEpisode.season)
                         // Com próximo episódio, o card de contagem aparece no lugar dos controles.
                         controls = latestNext == null
+                        // Timer "fim do episódio": não passa para o próximo.
+                        if (PlayerSession.sleepEnd) { PlayerSession.sleepEnd = false; autoNextCancelled = true; controls = true }
                     }
                 }
                 override fun onPlayerError(exception: PlaybackException) {
@@ -631,6 +634,14 @@ private fun EpisodeVideo(
             player.prepare()
             player.playWhenReady = true
         }
+    }
+    // Timer para desligar: pausa na hora marcada.
+    LaunchedEffect(player, PlayerSession.sleepAt) {
+        val at = PlayerSession.sleepAt
+        if (player == null || at <= 0L) return@LaunchedEffect
+        while (System.currentTimeMillis() < at) delay(1_000)
+        player.pause(); PlayerSession.sleepAt = 0L; controls = true
+        android.widget.Toast.makeText(context, "Timer: vídeo pausado", android.widget.Toast.LENGTH_SHORT).show()
     }
     // Economia de dados: vídeo em até 480p (a escolha manual de qualidade continua valendo).
     LaunchedEffect(player, com.betteranime.app.data.DataSaver.active) {
@@ -805,6 +816,16 @@ private fun EpisodeVideo(
             PlayerPanel.Speed -> SpeedPanel(PlayerSession.speed, landscape, Modifier.align(Alignment.BottomCenter)) {
                 PlayerSession.speed = it; panel = PlayerPanel.None
             }
+            PlayerPanel.Sleep -> SleepPanel(landscape, Modifier.align(Alignment.BottomCenter)) { minutes ->
+                when (minutes) {
+                    0 -> { PlayerSession.sleepAt = 0L; PlayerSession.sleepEnd = false }
+                    -1 -> { PlayerSession.sleepAt = 0L; PlayerSession.sleepEnd = true }
+                    else -> { PlayerSession.sleepEnd = false; PlayerSession.sleepAt = System.currentTimeMillis() + minutes * 60_000L }
+                }
+                android.widget.Toast.makeText(context, when (minutes) { 0 -> "Timer desligado"; -1 -> "Pausa no fim do episódio"; else -> "Pausa em $minutes min" },
+                    android.widget.Toast.LENGTH_SHORT).show()
+                panel = PlayerPanel.None
+            }
             PlayerPanel.Episodes -> EpisodesPanel(episodes, episode, ref, landscape, Modifier.align(Alignment.CenterEnd),
                 onClose = { panel = PlayerPanel.None }) { ep -> panel = PlayerPanel.None; if (ep.number != episode.number) onPickEpisode(ep) }
             PlayerPanel.Language -> LanguagePanel(languages, language, Modifier.align(Alignment.Center),
@@ -972,11 +993,14 @@ private fun NextEpisodeCard(landscape: Boolean, compact: Boolean, modifier: Modi
 }
 
 /** Painel aberto por cima do vídeo. */
-private enum class PlayerPanel { None, Speed, Episodes, Language }
+private enum class PlayerPanel { None, Speed, Episodes, Language, Sleep }
 
 /** Preferências do player que valem enquanto o app está aberto (entre episódios). */
 internal object PlayerSession {
     var speed by mutableFloatStateOf(1f)
+    /** Timer para desligar: hora (ms) em que pausa (0 = desligado) ou no fim do episódio. */
+    var sleepAt by mutableLongStateOf(0L)
+    var sleepEnd by mutableStateOf(false)
     var brightness by mutableFloatStateOf(-1f)
     var locked = false
     /** Onde o vídeo está (ms) e a duração: a sala "Assistir junto" começa desse ponto. */
@@ -1113,6 +1137,7 @@ private fun PlayerControls(
             Row(Modifier.fillMaxWidth().padding(bottom = if (landscape) 2.dp else 2.dp),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 PlayerAction(Icons.Outlined.Speed, "Velocidade (${speedLabel(speed)})", if (landscape) null else speedLabel(speed), landscape) { onPanel(PlayerPanel.Speed) }
+                PlayerAction(Icons.Outlined.Bedtime, "Timer", null, landscape) { onPanel(PlayerPanel.Sleep) }
                 PlayerAction(Icons.Outlined.VideoLibrary, "Episódios", null, landscape) { onPanel(PlayerPanel.Episodes) }
                 PlayerAction(Icons.Outlined.Subtitles, "Idioma e legendas", null, landscape) { onPanel(PlayerPanel.Language) }
                 PlayerAction(Icons.Outlined.AspectRatio, "Ajustar tela", null, landscape, enabled = hasMedia) { onZoom() }
@@ -1243,6 +1268,28 @@ private fun PanelHeader(title: String, onClose: (() -> Unit)?) {
         Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         if (onClose != null) IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
             Icon(Icons.Filled.Close, "Fechar", tint = Color.White, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun SleepPanel(landscape: Boolean, modifier: Modifier, onPick: (Int) -> Unit) {
+    val left = ((PlayerSession.sleepAt - System.currentTimeMillis()) / 60_000L).toInt() + 1
+    PanelSurface(modifier.padding(bottom = if (landscape) 24.dp else 6.dp).widthIn(max = 560.dp)) {
+        PanelHeader(when {
+            PlayerSession.sleepEnd -> "Timer • no fim do episódio"
+            PlayerSession.sleepAt > 0 -> "Timer • pausa em $left min"
+            else -> "Timer para desligar"
+        }, null)
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(0 to "Desligado", 15 to "15 min", 30 to "30 min", 60 to "1 hora", -1 to "Fim do episódio").forEach { (m, label) ->
+                val on = when (m) { 0 -> PlayerSession.sleepAt == 0L && !PlayerSession.sleepEnd; -1 -> PlayerSession.sleepEnd; else -> false }
+                Box(Modifier.clip(RoundedCornerShape(16.dp)).background(if (on) PlayerBlue else Color(0x22FFFFFF))
+                    .clickable { onPick(m) }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                    Text(label, color = Color.White, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+                }
+            }
         }
     }
 }

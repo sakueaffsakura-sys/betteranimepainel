@@ -1,5 +1,7 @@
 package com.betteranime.app.ui.screens
 
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Mic
 import android.widget.Toast
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -91,10 +93,22 @@ import com.betteranime.app.ui.theme.BAColors
 
 /** Pesquisa instantânea local e API configurável, com os cartões originais. */
 @Composable
-fun SearchScreen(onBack: () -> Unit, onOpenAnime: (CatalogRef) -> Unit) {
+fun SearchScreen(onBack: () -> Unit, onOpenAnimeRaw: (CatalogRef) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
     val context = LocalContext.current
+    // Pesquisas recentes (as 8 últimas que abriram um anime).
+    val searchPrefs = remember { context.getSharedPreferences("search", android.content.Context.MODE_PRIVATE) }
+    var recent by remember { mutableStateOf(searchPrefs.getString("recent", "").orEmpty().split('\n').filter { it.isNotBlank() }) }
+    fun saveRecent(list: List<String>) { recent = list; searchPrefs.edit().putString("recent", list.joinToString("\n")).apply() }
+    val onOpenAnime: (CatalogRef) -> Unit = { ref ->
+        query.trim().takeIf { it.length >= 2 }?.let { q -> saveRecent((listOf(q) + recent.filterNot { it.equals(q, true) }).take(8)) }
+        onOpenAnimeRaw(ref)
+    }
+    // Busca por voz (microfone do Google).
+    val voice = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+        r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { query = it }
+    }
     var entries by remember { mutableStateOf(SearchApiSource.approved(context)) }
     LaunchedEffect(Unit) {
         HomeCatalog.refresh(context.applicationContext)
@@ -195,6 +209,20 @@ fun SearchScreen(onBack: () -> Unit, onOpenAnime: (CatalogRef) -> Unit) {
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
+                if (query.isEmpty()) {
+                    Box(
+                        Modifier.size(36.dp).clip(CircleShape).clickable {
+                            val i = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
+                                .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Fale o nome do anime")
+                            runCatching { voice.launch(i) }.onFailure {
+                                android.widget.Toast.makeText(context, "Busca por voz não disponível neste aparelho.", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Filled.Mic, "Pesquisar por voz", tint = Color(0xFFB9BCC8), modifier = Modifier.size(22.dp)) }
+                }
                 if (query.isNotEmpty()) {
                     Box(
                         Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF3A3A46)).clickable { query = "" },
@@ -216,6 +244,37 @@ fun SearchScreen(onBack: () -> Unit, onOpenAnime: (CatalogRef) -> Unit) {
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Sem pesquisa: recentes e "Surpreenda-me".
+            if (term.isBlank()) item(key = "inicio") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(12.dp))
+                        .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF2A4CF0), Color(0xFF7C5CFF))))
+                        .clickable {
+                            val pool = (HomeCatalog.initial(context).let { c -> (c.popular + c.banners).map { CatalogRef(it.title, it.path, imageUrl = it.imageUrl) } } + entries)
+                                .distinctBy { it.path }
+                            pool.randomOrNull()?.let { onOpenAnimeRaw(it) }
+                                ?: android.widget.Toast.makeText(context, "Carregando o catálogo… tente de novo.", android.widget.Toast.LENGTH_SHORT).show()
+                        }, contentAlignment = Alignment.Center) {
+                        Text("🎲  Surpreenda-me", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (recent.isNotEmpty()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Pesquisas recentes", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Text("Limpar", color = accent, fontSize = 13.sp, modifier = Modifier.clickable { saveRecent(emptyList()) }.padding(6.dp))
+                        }
+                        recent.forEach { r ->
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { query = r }.padding(vertical = 8.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.History, null, tint = Color(0xFF8E93A6), modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Text(r, color = Color(0xFFD5D8E4), fontSize = 15.sp, modifier = Modifier.weight(1f))
+                                Icon(Icons.Filled.Close, "Tirar", tint = Color(0xFF6E6E7A), modifier = Modifier.size(18.dp)
+                                    .clickable { saveRecent(recent - r) })
+                            }
+                        }
+                    }
+                }
+            }
             if (results.isNotEmpty()) item(key = "filtros") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SearchChips(listOf("Todos", "Dublado", "Legendado"), audioFilter) { audioFilter = it }

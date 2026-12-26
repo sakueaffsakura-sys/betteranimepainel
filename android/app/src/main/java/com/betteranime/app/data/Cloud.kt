@@ -26,6 +26,8 @@ object Cloud {
         /** Convite de amigo para uma sala (vale por 3 horas). */
         val roomLink: String? get() = link.takeIf { kind == "sala" && Regex("^/sala/[0-9a-f-]{36}$").matches(it) }
         val stale: Boolean get() = kind == "sala" && createdAt > 0 && System.currentTimeMillis() - createdAt > 3 * 3_600_000L
+        /** Aviso social que leva ao perfil de quem seguiu/respondeu. */
+        val profileLink: String? get() = link.takeIf { kind == "social" && Regex("^/u/[0-9a-f-]{36}$").matches(it) }
     }
     data class Config(
         val unityGameId: String, val unityAdUnit: String, val unityTest: Boolean,
