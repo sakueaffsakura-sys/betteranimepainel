@@ -1,5 +1,6 @@
 package com.betteranime.app.ui.screens
 
+import com.betteranime.app.ui.components.focusRing
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -168,6 +169,7 @@ fun HomeScreen(
                         Box(
                             Modifier
                                 .fillMaxSize()
+                                .focusRing(RoundedCornerShape(8.dp), grow = 1.01f)
                                 .clickable {
                                     if (remote != null) onOpenRemote(CatalogRef(remote.title, remote.path, imageUrl = remote.imageUrl))
                                 }
@@ -376,6 +378,7 @@ private fun ReleaseCardContent(
         Modifier
             .width(cardWidth)
             .aspectRatio(248f / 159f)
+            .focusRing(RoundedCornerShape(6.dp))
             .clickable(enabled = onOpenDetail != null, onClick = onPlay)
     ) {
         art(Modifier.matchParentSize())

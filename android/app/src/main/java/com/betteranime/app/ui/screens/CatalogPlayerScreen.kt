@@ -1,5 +1,11 @@
 package com.betteranime.app.ui.screens
 
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import kotlinx.coroutines.launch
@@ -661,7 +667,56 @@ private fun EpisodeVideo(
     val inIntro = intro != null && player != null && position >= intro.first && position < intro.last - 800
     val skipIntro: (() -> Unit)? = if (intro != null && player != null) ({ seekTo(intro.last) }) else null
 
-    Box(modifier.clipToBounds().background(Color.Black)) {
+    // Controle remoto (TV) e teclado: OK = tocar/pausar, ◀ ▶ = 10 s, ▲ ▼ = mostrar controles, teclas de mídia.
+    val keyFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var rootFocused by remember { mutableStateOf(false) }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(Unit) { runCatching { keyFocus.requestFocus() } }
+    LaunchedEffect(controls) { if (!controls) runCatching { keyFocus.requestFocus() } }
+    fun togglePlayKey() {
+        val p = player ?: return
+        if (error != null) retry()
+        else if (p.playWhenReady && p.playbackState != Player.STATE_ENDED) p.pause()
+        else { if (p.playbackState == Player.STATE_ENDED) p.seekTo(0); p.play() }
+    }
+    fun seekKey(side: Int) {
+        val p = player ?: return
+        if (duration <= 0) return
+        seekFlashSeconds = if (seekFlashSide == side) seekFlashSeconds + 10 else 10
+        seekFlashSide = side; seekFlashKey++
+        seekTo(p.currentPosition + side * 10_000L)
+    }
+    Box(modifier.clipToBounds().background(Color.Black)
+        .focusRequester(keyFocus)
+        .onFocusChanged { rootFocused = it.isFocused }
+        .onPreviewKeyEvent { e ->
+            if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown || locked) return@onPreviewKeyEvent false
+            when (e.key) {
+                androidx.compose.ui.input.key.Key.MediaPlayPause, androidx.compose.ui.input.key.Key.MediaPlay,
+                androidx.compose.ui.input.key.Key.MediaPause -> { togglePlayKey(); touch++; true }
+                androidx.compose.ui.input.key.Key.MediaFastForward -> { seekKey(1); true }
+                androidx.compose.ui.input.key.Key.MediaRewind -> { seekKey(-1); true }
+                androidx.compose.ui.input.key.Key.MediaNext -> { onNext?.invoke(); onNext != null }
+                else -> if (!controls && panel == PlayerPanel.None) when (e.key) {
+                    androidx.compose.ui.input.key.Key.DirectionCenter, androidx.compose.ui.input.key.Key.Enter,
+                    androidx.compose.ui.input.key.Key.NumPadEnter -> { togglePlayKey(); controls = true; touch++; true }
+                    androidx.compose.ui.input.key.Key.DirectionLeft -> { seekKey(-1); true }
+                    androidx.compose.ui.input.key.Key.DirectionRight -> { seekKey(1); true }
+                    androidx.compose.ui.input.key.Key.DirectionUp, androidx.compose.ui.input.key.Key.DirectionDown -> { controls = true; touch++; true }
+                    else -> false
+                } else {
+                    touch++
+                    // Controles na tela e nada selecionado: a seta entra nos botões.
+                    if (rootFocused && e.key in setOf(androidx.compose.ui.input.key.Key.DirectionLeft, androidx.compose.ui.input.key.Key.DirectionRight,
+                            androidx.compose.ui.input.key.Key.DirectionUp, androidx.compose.ui.input.key.Key.DirectionDown,
+                            androidx.compose.ui.input.key.Key.DirectionCenter)) {
+                        focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Enter)
+                        true
+                    } else false
+                }
+            }
+        }
+        .focusable()) {
         if (player != null) {
             AndroidView(factory = { ctx ->
                 (LayoutInflater.from(ctx).inflate(R.layout.ba_player_view, null, false) as PlayerView).apply {

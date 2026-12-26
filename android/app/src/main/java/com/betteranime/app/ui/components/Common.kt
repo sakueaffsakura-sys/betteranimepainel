@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -248,7 +249,7 @@ fun CatalogPoster(
     val wide = if (expand) Modifier.fillMaxWidth() else Modifier.width(cardWidth)
     Column(modifier.then(wide)) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(4.dp)).clickable(onClick = onClick)
+            Modifier.fillMaxWidth().aspectRatio(2f / 3f).focusRing(RoundedCornerShape(4.dp)).clip(RoundedCornerShape(4.dp)).clickable(onClick = onClick)
         ) {
             CatalogCover(ref, Modifier.matchParentSize())
             if (progress != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x99000000))) {
@@ -258,7 +259,7 @@ fun CatalogPoster(
         Text(
             ref.title, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, lineHeight = 17.sp,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 7.dp).clickable(onClick = onClick)
+            modifier = Modifier.padding(top = 7.dp).focusProperties { canFocus = false }.clickable(onClick = onClick)
         )
         Row(Modifier.fillMaxWidth().height(24.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(subtitle ?: audio.orEmpty(), color = Color(0xFFA3A3AE), fontSize = 12.sp, maxLines = 1,
