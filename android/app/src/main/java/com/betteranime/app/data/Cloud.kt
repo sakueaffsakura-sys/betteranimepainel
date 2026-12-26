@@ -40,7 +40,9 @@ object Cloud {
         val adFormat: String = "break", val adBreakSeconds: Int = 10,
         val downloadsAnime: Boolean = false, val downloadsFilms: Boolean = false,
         /** Modo manutenção (painel): o app mostra a mensagem e não deixa usar (menos administradores). */
-        val maintenance: Boolean = false, val maintenanceMessage: String = ""
+        val maintenance: Boolean = false, val maintenanceMessage: String = "",
+        /** Logo azul no canto do player no começo de cada episódio (segundos; 0 = desligado). */
+        val watermarkSeconds: Int = 20
     )
     open class CloudError(msg: String, val status: Int = 0) : Exception(msg)
     /** Sessão realmente inválida (conta apagada, refresh recusado). Só isso encerra o login. */
@@ -321,7 +323,8 @@ object Cloud {
             o.optString("seasonal_theme", "none"), o.optInt("snow_amount", 40),
             o.optString("ad_format", "break").ifBlank { "break" }, o.optInt("ad_break_seconds", 10),
             o.optBoolean("downloads_anime", false), o.optBoolean("downloads_films", false),
-            o.optBoolean("maintenance", false), o.optString("maintenance_message"))
+            o.optBoolean("maintenance", false), o.optString("maintenance_message"),
+            o.optInt("watermark_seconds", 20).coerceIn(0, 600))
     }
 
     /** Troca a senha: confirma a senha atual entrando de novo e então grava a nova. */

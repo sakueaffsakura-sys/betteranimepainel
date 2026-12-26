@@ -52,6 +52,7 @@ fun CloudGate(content: @Composable () -> Unit) {
                         if (it != config) config = it; Ads.configure(context, it)
                         com.betteranime.app.data.Appearance.apply(context, it)
                         com.betteranime.app.data.Downloads.applySwitches(context, it.downloadsAnime, it.downloadsFilms)
+                        com.betteranime.app.data.Watermark.seconds = it.watermarkSeconds
                         if (AppState.socialLinks != it.links) AppState.socialLinks = it.links
                     }
                 }

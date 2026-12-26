@@ -940,6 +940,10 @@ th.sort::after{color:var(--acc)}
     <label>Mensagem</label><textarea id="mtMsg" maxlength="300"></textarea>
     <p class="note">Contas de administrador continuam usando o app normalmente para testar.</p>
     <button class="btn" id="mtBtn">Salvar manutenção</button></div>
+  <div class="card"><h2>Marca d'água do player</h2>
+    <div class="row"><div><label>Logo azul no canto no começo de cada episódio (segundos, 0 = desligado)</label><input id="wmSec" type="number" min="0" max="600" value="20"></div></div>
+    <p class="note">O logo aparece no canto de cima do vídeo e some sozinho depois desse tempo; o resto do episódio fica sem logo. Vale para o app (versão 75 em diante).</p>
+    <button class="btn" id="wmBtn">Salvar marca d'água</button></div>
   <div class="card"><h2>Backup</h2>
     <p class="note">Baixa um arquivo .json com as contas (sem senhas), listas, obras, episódios, aberturas, banners, parceiros, VIP e equipe. Guarde no seu computador.</p>
     <button class="btn" id="bkBtn">Baixar backup agora</button> <span class="note" id="bkInfo"></span></div>
@@ -2335,7 +2339,11 @@ $("pcRead").onclick = async () => {
     const isDub = /animes\s*dub|\bdub(lado)?\b/i.test(rootName), isLeg = /animes\s*leg|\bleg(endado)?\b/i.test(rootName);
     if (isDub && !isLeg) $("pcAudio").value = "dublado"; else if (isLeg && !isDub) $("pcAudio").value = "legendado";
     const defSeason = Math.round(+$("pcSeason").value) || 1;
-    const sorted = out.filter(f => f.fileid).sort((a, b) => a.name.localeCompare(b.name, "pt", { numeric: true }));
+    // M3U8 (Renomeador 4): da pasta de cada episódio entra só o playlist principal (Ep1/1x1.m3u8), não os pedaços.
+    const dirOf = n => n.includes("/") ? n.slice(0, n.lastIndexOf("/")) : "";
+    const hlsDirs = new Set(out.filter(f => /\.m3u8$/i.test(f.name)).map(f => dirOf(f.name)));
+    const eligible = out.filter(f => !/\.(ts|m4s|aac|vtt|srt)$/i.test(f.name) && (!hlsDirs.has(dirOf(f.name)) || (/\.m3u8$/i.test(f.name) && !/_(v|a\d+)\.m3u8$/i.test(f.name))));
+    const sorted = eligible.filter(f => f.fileid).sort((a, b) => a.name.localeCompare(b.name, "pt", { numeric: true }));
     pcFiles = sorted.map((f, i) => {
       // Temporada e episódio pelas pastas (…/temporada1/episódio1/ap.mp4) ou pelo nome do arquivo.
       const parts = f.name.split("/"), file = parts.pop(), dirs = parts.join("/").normalize("NFC").replace(/[_.]+/g, " ");
@@ -2747,6 +2755,10 @@ $("mtBtn").onclick = () => {
   saveCfg({ maintenance: $("mtOn").checked, maintenance_message: $("mtMsg").value.trim() || "Estamos fazendo uma manutenção rápida." },
     $("mtOn").checked ? "Manutenção ligada" : "Manutenção desligada");
 };
+$("wmBtn").onclick = () => {
+  const n = Math.max(0, Math.min(600, Math.round(+$("wmSec").value || 0)));
+  saveCfg({ watermark_seconds: n }, n ? `Logo nos primeiros ${n} s de cada episódio` : "Marca d'água desligada");
+};
 $("bkBtn").onclick = async () => {
   const tables = ["profiles","viewer_profiles","user_library","profile_library","custom_animes","episode_media","anime_intros","blocked_animes",
     "pcloud_folders","profile_banners","avatar_images","avatar_groups","referral_partners","referrals","referral_payouts","vip_events","vip_codes",
@@ -3097,6 +3109,7 @@ async function loadCfg(){
   $("uFormat").value = c.ad_format || "break"; $("uBreakSec").value = c.ad_break_seconds || 10;
   $("pVer").value = c.latest_version_code; $("pNotice").value = c.update_notice; $("pReq").checked = c.update_required;
   $("mtOn").checked = !!c.maintenance; $("mtMsg").value = c.maintenance_message || "";
+  $("wmSec").value = c.watermark_seconds ?? 20;
 }
 async function saveCfg(patch, msg){ const { error } = await sb.from("app_config").update({ ...patch, updated_at:new Date().toISOString() }).eq("id",1); toast(error ? error.message : msg); }
 $("vipBtn").onclick = () => saveCfg({ vip_message:$("vipMsg").value.trim() }, "Aviso VIP salvo");

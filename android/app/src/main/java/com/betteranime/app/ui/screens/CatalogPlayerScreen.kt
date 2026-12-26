@@ -72,6 +72,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -742,6 +745,14 @@ private fun EpisodeVideo(
                 // Tela ligada enquanto o vídeo toca (antes o celular podia apagar no meio do episódio).
                 update = { it.player = player; it.keepScreenOn = playing || buffering })
         }
+        // Marca d'água: logo azul no canto nos primeiros segundos do episódio; depois some e o vídeo segue limpo.
+        val markMs = com.betteranime.app.data.Watermark.seconds * 1000L
+        val showMark = player != null && error == null && markMs > 0 && duration > 0 && position < markMs && !inPip
+        val markAlpha by androidx.compose.animation.core.animateFloatAsState(if (showMark) 0.82f else 0f,
+            androidx.compose.animation.core.tween(if (showMark) 400 else 900), label = "marca")
+        if (markAlpha > 0.01f) Image(painterResource(R.drawable.marca_dagua), null,
+            Modifier.align(Alignment.TopEnd).padding(top = if (landscape) 18.dp else 10.dp, end = if (landscape) 26.dp else 12.dp)
+                .width(if (landscape) 82.dp else 54.dp).graphicsLayer { alpha = markAlpha }, contentScale = ContentScale.Fit)
         // Toque: mostra/esconde controles. Toque duplo: volta (esquerda) ou avança (direita) 10 s.
         Box(Modifier.fillMaxSize().pointerInput(locked, panel, player, duration) {
             detectTapGestures(
