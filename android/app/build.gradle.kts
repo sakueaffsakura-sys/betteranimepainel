@@ -14,7 +14,7 @@ android {
         applicationId = "com.betteranime.ofc.com"
         minSdk = 26
         targetSdk = 37
-        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 71
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 73
         versionName = "${versionCode}.0"
     }
 
@@ -97,6 +97,8 @@ dependencies {
     // Atualizações dentro do app pelo Google Play (obrigatória = imediata, opcional = flexível).
     implementation("com.google.android.play:app-update-ktx:2.1.0")
     implementation("com.google.android.play:review:2.0.2")
+    // QR Code do login da TV (só o gerador, sem câmera).
+    implementation("com.google.zxing:core:3.5.3")
     // Aplica os perfis de otimização das bibliotecas (Compose, Media3) também fora do Play: abre e rola mais liso.
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 

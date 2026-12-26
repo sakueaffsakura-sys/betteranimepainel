@@ -347,6 +347,13 @@ object AppState {
             .exceptionOrNull()?.let { if (it is java.io.IOException) "Sem conexão com o servidor." else it.message ?: "Erro ao entrar." }
     }
 
+    /** TV: confere se o celular aprovou o código. Retorna o status ("ok" já deixa a conta aberta). */
+    suspend fun tvLoginPoll(c: Cloud.TvCode): String {
+        val st = Cloud.tvLoginPoll(c)
+        if (st == "ok") { applyProfile(Cloud.profile()); signedIn = true; profileId = null; persist(); syncLibrary(); refreshProfiles() }
+        return st
+    }
+
     /** Atualiza nome/VIP a partir do servidor. Se a conta foi apagada no painel, encerra a sessão. */
     suspend fun refreshProfile() {
         if (!signedIn) return

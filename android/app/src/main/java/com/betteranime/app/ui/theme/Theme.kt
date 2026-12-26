@@ -44,6 +44,11 @@ fun BetterAnimeTheme(content: @Composable () -> Unit) {
             onBackground = Color.White,
             onSurface = Color.White,
         ),
-        content = content
-    )
+    ) {
+        // TV: destaque forte no item selecionado pelo controle (o padrão do Material quase não aparece).
+        val tv = com.betteranime.app.ui.components.Tv.isTv(androidx.compose.ui.platform.LocalContext.current)
+        if (tv) androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.foundation.LocalIndication provides com.betteranime.app.ui.components.TvIndication, content = content)
+        else content()
+    }
 }
