@@ -2,6 +2,8 @@ package com.betteranime.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.statusBars
 import com.betteranime.app.data.AppState
 import com.betteranime.app.data.CatalogRef
 import com.betteranime.app.ui.screens.AuthFlow
@@ -48,7 +50,8 @@ private fun BetterAnimeContent(nav: AppNavigator) {
     var showSplash by rememberSaveable { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         if (showSplash) {
-            delay(1000)
+            // Antes esperava 1 s fixo; agora só o tempo de a primeira tela ficar pronta.
+            delay(350)
             showSplash = false
         }
     }
@@ -71,6 +74,9 @@ private fun BetterAnimeContent(nav: AppNavigator) {
         return
     }
     val route = nav.current
+    // Relatório de falhas: guarda em que tela estava e manda as falhas guardadas assim que entra.
+    CrashScreen(route)
+    LaunchedEffect(com.betteranime.app.data.Cloud.userId) { com.betteranime.app.data.CrashReporter.sendPending() }
     val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     // Guarda rolagem/estado só das telas ainda na pilha; telas fechadas liberam a memória.
     val kept = remember { mutableSetOf<String>() }
@@ -151,7 +157,10 @@ private fun BetterAnimeContent(nav: AppNavigator) {
         }
     ) {
         androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(BAColors.Background)) {
-        Box(Modifier.weight(1f).fillMaxSize()) {
+        com.betteranime.app.ui.components.OfflineBar()
+        // Com a faixa "Sem internet" no topo, as telas não repetem o espaço da barra de status.
+        Box(Modifier.weight(1f).fillMaxSize().then(if (!com.betteranime.app.data.Net.online)
+            Modifier.consumeWindowInsets(androidx.compose.foundation.layout.WindowInsets.statusBars) else Modifier)) {
             holder.SaveableStateProvider(route.toString()) { key(route) { when (route) {
                 Route.Favorites -> LibraryScreen("Favoritos", AppState.favorites.toList(), openMenu, openSearch, openAnime)
                 Route.Completed -> LibraryScreen("Completos", AppState.completed.toList(), openMenu, openSearch, openAnime)
@@ -193,4 +202,10 @@ private fun OnlineHeartbeat(paused: Boolean) {
             }
         }
     }
+}
+
+/** Nome da tela atual no relatório de falhas (sem dados do usuário). */
+@Composable
+private fun CrashScreen(route: Route) {
+    LaunchedEffect(route) { com.betteranime.app.data.CrashReporter.screen = route.javaClass.simpleName }
 }

@@ -147,6 +147,17 @@ object Cloud {
         Unit
     }
 
+    /** Manda uma falha do app para o painel (aba Falhas). Sem login, não manda. */
+    suspend fun reportCrash(o: JSONObject) = withContext(Dispatchers.IO) {
+        if (refresh == null) return@withContext
+        ensureToken()
+        val body = JSONObject().put("p_version", o.optString("version")).put("p_device", o.optString("device"))
+            .put("p_android", o.optString("android")).put("p_screen", o.optString("screen")).put("p_error", o.optString("error"))
+            .put("p_stack", o.optString("stack")).put("p_signature", o.optString("signature"))
+            .put("p_at", java.time.Instant.ofEpochMilli(o.optLong("at", System.currentTimeMillis())).toString())
+        http("POST", "/rest/v1/rpc/report_crash", body.toString(), prefer = ""); Unit
+    }
+
     // ---------- Pedido de avaliação (RatePrompt) ----------
     data class RateState(val rated: Boolean, val count: Int, val lastPromptMillis: Long?)
 

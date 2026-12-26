@@ -71,13 +71,16 @@ fun EpisodeOptionsDialog(
     val valid = setOf("Legendado", "Dublado", "Original")
     val confirmed = authorizedLanguages.filter { it in valid }.distinct()
     val offered = if (availabilityKnown) confirmed else confirmed.ifEmpty { languages.filter { it in valid }.distinct() }
-    var requestedLanguage by remember { mutableStateOf("") }
+    // Lembra o último idioma escolhido (Dublado ou Legendado) e já deixa marcado da próxima vez.
+    val langPrefs = remember { context.getSharedPreferences("player_prefs", android.content.Context.MODE_PRIVATE) }
+    var requestedLanguage by remember { mutableStateOf(langPrefs.getString("language", "").orEmpty()) }
     val language = requestedLanguage.takeIf { it in offered } ?: offered.firstOrNull().orEmpty()
     var type by remember { mutableStateOf("Assistir") }
     var app by remember { mutableStateOf("Interno") }
     val actionsAvailable = ref != null && episode != null
     // Baixar não usa aplicativo; o app volta para Interno.
     val confirm: () -> Unit = {
+        if (language.isNotBlank()) langPrefs.edit().putString("language", language).apply()
         when {
             !actionsAvailable || (type == "Assistir" && app == "Interno") -> onConfirm(language, type, app)
             type == "Baixar" -> { EpisodeActions.download(context, ref!!, episode!!, language); onDismiss() }

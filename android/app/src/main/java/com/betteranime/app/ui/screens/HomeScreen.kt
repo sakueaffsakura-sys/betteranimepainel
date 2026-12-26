@@ -124,9 +124,16 @@ fun HomeScreen(
                             try { val fresh = HomeCatalog.refresh(context.applicationContext); if (fresh != catalog) catalog = fresh }
                             finally { catalogLoading = false }
                             refreshEpoch++
-                            delay(120_000)
+                            // Economia de dados: atualiza sozinho a cada 10 min (puxar para baixo continua na hora).
+                            delay(if (com.betteranime.app.data.DataSaver.active) 600_000 else 120_000)
                         } else delay(5_000)
                     }
+                }
+                // Internet voltou: atualiza a tela inicial sozinho.
+                var wasOffline by remember { mutableStateOf(false) }
+                LaunchedEffect(com.betteranime.app.data.Net.online) {
+                    if (!com.betteranime.app.data.Net.online) wasOffline = true
+                    else if (wasOffline) { wasOffline = false; pullTick++ }
                 }
                 LaunchedEffect(pullTick) {
                     if (pullTick == 0) return@LaunchedEffect

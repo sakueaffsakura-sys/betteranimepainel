@@ -46,6 +46,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.betteranime.app.data.CrashReporter.install(this)
+        com.betteranime.app.data.Net.start(this)
+        com.betteranime.app.data.DataSaver.init(this)
         if (savedInstanceState == null) takeOpenPath(intent)
         com.betteranime.app.data.ContentFilter.init(this)
         com.betteranime.app.data.ImageDisk.init(this)
@@ -55,7 +58,9 @@ class MainActivity : ComponentActivity() {
         com.betteranime.app.data.Appearance.init(this)
         // Carrega a lista de downloads (para tocar offline e mostrar o progresso).
         com.betteranime.app.data.Downloads.loadSwitches(this)
-        com.betteranime.app.data.Downloads.manager(this)
+        // O gerenciador de downloads abre o banco em outra linha de execução: a primeira tela aparece antes.
+        val app = applicationContext
+        Thread({ runCatching { com.betteranime.app.data.Downloads.manager(app) } }, "downloads-init").start()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)

@@ -63,8 +63,8 @@ internal fun BannerArt(url: String, modifier: Modifier = Modifier, sound: Boolea
     val latestRatio by rememberUpdatedState(onRatio)
     LaunchedEffect(url) {
         if (!url.startsWith("https://")) return@LaunchedEffect
-        // GIF/WebP animado: anima (Android 9+); senão, a imagem parada.
-        BannerImages.animated(url)?.let { d ->
+        // GIF/WebP animado: anima (Android 9+); senão, a imagem parada. Economia de dados: fica parado.
+        if (!com.betteranime.app.data.DataSaver.active) BannerImages.animated(url)?.let { d ->
             anim = d
             if (d.intrinsicHeight > 0) latestRatio(d.intrinsicWidth.toFloat() / d.intrinsicHeight)
             return@LaunchedEffect

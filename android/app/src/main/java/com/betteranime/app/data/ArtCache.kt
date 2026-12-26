@@ -39,6 +39,8 @@ object ArtCache {
     /** Começa a baixar/decodificar as imagens em segundo plano, na ordem recebida. */
     fun prefetch(context: Context, urls: List<String>) {
         val app = context.applicationContext
+        // Economia de dados: não baixa antes da hora (cada capa vem só quando aparece na tela).
+        if (DataSaver.active) return
         urls.filter { it.isNotBlank() }.distinct().forEach { url -> scope.launch { load(app, url) } }
     }
 

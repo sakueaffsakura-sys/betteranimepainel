@@ -156,6 +156,7 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                     // Capa: o banner escolhido (imagem, GIF ou vídeo com som); sem banner, a imagem de fundo do app.
                     if (AppState.bannerUrl.isNotBlank())
                         BannerArt(AppState.bannerUrl, Modifier.matchParentSize(), sound = !muted && !showBanners && !showGallery,
+                            play = !com.betteranime.app.data.DataSaver.active,
                             active = !showBanners && scroll.value < coverPx, onRatio = { bannerRatio = it })
                     else if (art != null) Image(remember(art) { art.asImageBitmap() }, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
                     else Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(CoverTop, CoverMid))))
