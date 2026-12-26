@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.Home
@@ -146,6 +147,7 @@ fun DrawerContent(current: Route, onNavigate: (Route) -> Unit, onLogout: () -> U
                         DrawerItem(Icons.Outlined.Groups, "Assistir junto", false) { onNavigate(Route.Site("/salas")) }
                         DrawerItem(Icons.Outlined.People, "Amigos", false) { onNavigate(Route.Site("/amigos")) }
                         DrawerItem(Icons.Outlined.Notifications, "Avisos", current == Route.Notices) { onNavigate(Route.Notices) }
+                        DrawerItem(Icons.Outlined.WorkspacePremium, if (AppState.isVip) "Meu VIP" else "Seja VIP 👑", current == Route.Vip) { onNavigate(Route.Vip) }
                         if (com.betteranime.app.data.Downloads.ENABLED || com.betteranime.app.data.Downloads.items.isNotEmpty())
                             DrawerItem(Icons.Outlined.DownloadForOffline, "Downloads", current == Route.Downloads) { onNavigate(Route.Downloads) }
                         Spacer(Modifier.height(20.dp))

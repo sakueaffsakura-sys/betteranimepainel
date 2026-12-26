@@ -16,6 +16,7 @@ sealed interface Route {
     data object History : Route
     /** Avisos da conta (VIP, convites para sala, avisos gerais). */
     data object Notices : Route
+    data object Vip : Route
     data object Search : Route
     data object Account : Route
     data object Settings : Route
@@ -33,6 +34,7 @@ object SiteNav {
     var replace: (String) -> Unit = {}
     /** Abre a tela Avisos. */
     var notices: () -> Unit = {}
+    var vip: () -> Unit = {}
     /** Abre o Histórico. */
     var history: () -> Unit = {}
     /** Página a abrir quando o app ficar pronto (ex.: tocou na notificação de convite). */
