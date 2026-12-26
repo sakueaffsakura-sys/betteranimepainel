@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) takeOpenPath(intent)
         com.betteranime.app.data.ContentFilter.init(this)
         com.betteranime.app.data.ImageDisk.init(this)
+        com.betteranime.app.data.PCloud.init(this)
         com.betteranime.app.data.AppState.initialize(this)
         com.betteranime.app.data.HomeCatalog.warmUp(this)
         com.betteranime.app.data.Ads.init(this)

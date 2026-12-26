@@ -58,10 +58,23 @@ object PlayerFactory {
         ).also { cache = it }
     }
 
+    /**
+     * Fonte dos dados do player e dos downloads: internet (OkHttp), arquivos do aparelho e os pedaços de M3U8
+     * do pCloud ("pcloud://código/fileid"), cujo endereço é pedido na hora de baixar cada pedaço.
+     */
+    fun upstream(context: Context): androidx.media3.datasource.DataSource.Factory {
+        val http = OkHttpDataSource.Factory(client).setUserAgent("BetterAnime/53 (Android)")
+        return androidx.media3.datasource.ResolvingDataSource.Factory(DefaultDataSource.Factory(context.applicationContext, http)) { spec ->
+            if (spec.uri.scheme == "pcloud") {
+                val url = PCloud.segmentUrl(spec.uri) ?: throw java.io.IOException("pCloud não liberou o pedaço do vídeo")
+                spec.withUri(Uri.parse(url))
+            } else spec
+        }
+    }
+
     fun create(context: Context): ExoPlayer {
         val app = context.applicationContext
-        val http = OkHttpDataSource.Factory(client).setUserAgent("BetterAnime/53 (Android)")
-        val upstream = DefaultDataSource.Factory(app, http)
+        val upstream = upstream(app)
         val streaming = CacheDataSource.Factory()
             .setCache(cache(app))
             .setUpstreamDataSourceFactory(upstream)

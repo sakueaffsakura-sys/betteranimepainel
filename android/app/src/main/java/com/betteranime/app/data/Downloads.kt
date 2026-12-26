@@ -67,7 +67,7 @@ object Downloads {
     fun manager(context: Context): DownloadManager = manager ?: synchronized(this) {
         manager ?: DownloadManager(
             context.applicationContext, db(context), cache(context),
-            OkHttpDataSource.Factory(PlayerFactory.httpClient()).setUserAgent("BetterAnime/53 (Android)"),
+            PlayerFactory.upstream(context),
             Executors.newFixedThreadPool(3)
         ).apply {
             maxParallelDownloads = 2
