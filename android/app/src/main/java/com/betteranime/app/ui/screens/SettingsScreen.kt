@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.DataSaverOn
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -93,6 +94,17 @@ fun SettingsScreen(onMenu: () -> Unit, onSearch: () -> Unit, onDownloads: () -> 
                             androidx.compose.material3.Switch(notifyFav, { v -> notifyFav = v; prefs.edit().putBoolean("notify_fav_releases", v).apply() },
                                 colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = BAColors.Underline))
                         }) { notifyFav = !notifyFav; prefs.edit().putBoolean("notify_fav_releases", notifyFav).apply() }
+                }
+                Spacer(Modifier.height(19.dp))
+                SettingsCard("INTERNET") {
+                    // Economia de dados: toca em até 480p, não baixa capas antes da hora e deixa banners animados parados.
+                    val modes = listOf("Desligada", "Só nos dados móveis", "Sempre")
+                    val saver = com.betteranime.app.data.DataSaver.mode
+                    SettingsItem(Icons.Filled.DataSaverOn, "Economia de dados",
+                        "${modes[saver]}. Vídeo em até 480p, menos imagens baixadas antes da hora e banners animados parados. Toque para mudar.") {
+                        com.betteranime.app.data.DataSaver.set((saver + 1) % 3)
+                        toast("Economia de dados: " + modes[com.betteranime.app.data.DataSaver.mode])
+                    }
                 }
                 Spacer(Modifier.height(19.dp))
                 SettingsCard("SOBRE") {

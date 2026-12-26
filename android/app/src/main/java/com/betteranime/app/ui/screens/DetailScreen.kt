@@ -109,9 +109,24 @@ fun OnlineDetailScreen(hero: CatalogRef, onPlayer: (CatalogEpisode, String) -> U
         coverBitmap = detail?.let { DetailSource.cover(context.applicationContext, it) }
     }
     val item = detail
+    // Internet voltou com a obra sem carregar: tenta de novo sozinho.
+    LaunchedEffect(com.betteranime.app.data.Net.online) {
+        if (com.betteranime.app.data.Net.online && detail == null && !loading && failure != null) retry++
+    }
     if (item == null) {
         Box(Modifier.fillMaxSize().background(BAColors.SurfaceDark), contentAlignment = Alignment.Center) {
-            if (loading) CircularProgressIndicator()
+            if (loading) Column(Modifier.fillMaxSize()) {
+                // Esqueleto no formato da tela (capa, título, sinopse e episódios) em vez de só uma rodinha.
+                com.betteranime.app.ui.components.ArtworkSkeleton(Modifier.fillMaxWidth().height(240.dp))
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    com.betteranime.app.ui.components.ArtworkSkeleton(Modifier.fillMaxWidth(0.7f).height(24.dp))
+                    com.betteranime.app.ui.components.ArtworkSkeleton(Modifier.fillMaxWidth(0.4f).height(14.dp))
+                    Spacer(Modifier.height(6.dp))
+                    repeat(3) { com.betteranime.app.ui.components.ArtworkSkeleton(Modifier.fillMaxWidth().height(12.dp)) }
+                    Spacer(Modifier.height(10.dp))
+                    repeat(5) { com.betteranime.app.ui.components.ArtworkSkeleton(Modifier.fillMaxWidth().height(50.dp)) }
+                }
+            }
             else Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Detalhes indisponíveis", color = BAColors.TextDim, fontSize = 16.sp)
@@ -303,10 +318,12 @@ private fun DetailContent(
             }
 
             // ---------------- Episódios ----------------
-            if (episodeList.isEmpty()) item {
+            if (episodeList.isEmpty() && loadingEpisodes) items(6, key = { "esqueleto$it" }) {
+                com.betteranime.app.ui.components.ArtworkSkeleton(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).height(50.dp))
+            }
+            if (episodeList.isEmpty() && !loadingEpisodes) item {
                 Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) {
-                    if (loadingEpisodes) CircularProgressIndicator(Modifier.size(25.dp), strokeWidth = 2.dp)
-                    else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(episodeFailure ?: if (movie) "Filme indisponível no momento" else "Nenhum episódio disponível nesta temporada", color = BAColors.TextDim, fontSize = 13.sp)
                         TextButton(onClick = onRetryEpisodes) { Text("Tentar novamente", color = Color(0xFF9AAAF0)) }
                     }

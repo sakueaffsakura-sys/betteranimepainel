@@ -25,6 +25,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import kotlin.math.roundToInt
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Check
@@ -239,8 +242,13 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
                 onFullscreen = { toggleFullscreen() },
                 onTogether = { together = true },
                 onNearEnd = next?.let { ep -> {
+                    // Perto do fim: já descobre o vídeo do próximo episódio e abre a conexão com o servidor dele.
                     prefetchScope.launch {
                         runCatching { CatalogPlayback.inspect(context.applicationContext, ref, ep.number, ep.season, ep.episodeId) }
+                            .getOrNull()?.sources?.let { list ->
+                                (list.firstOrNull { it.language.equals(selectedLanguage, true) } ?: list.firstOrNull())
+                                    ?.let { com.betteranime.app.data.PlayerFactory.warmUp(it.uri) }
+                            }
                     }
                 } }
             )
@@ -425,6 +433,8 @@ private fun EpisodeVideo(
     var actualHeight by remember(player) { mutableIntStateOf(0) }
     var qualityMenuOpen by remember { mutableStateOf(false) }
     var autoRecoveries by remember(player) { mutableIntStateOf(0) }
+    // Internet caiu no meio do vídeo: espera a conexão voltar e continua sozinho do mesmo ponto.
+    var waitingNet by remember(player) { mutableStateOf(false) }
     var panel by remember { mutableStateOf(PlayerPanel.None) }
     // Fim do episódio: contagem para o próximo (cancelável).
     var ended by remember(player) { mutableStateOf(false) }
@@ -520,6 +530,11 @@ private fun EpisodeVideo(
                     ) || (exception.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS &&
                         generateSequence<Throwable>(exception) { it.cause }.take(12)
                             .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode in 500..599)
+                    if (transient && !com.betteranime.app.data.Net.online) {
+                        waitingNet = true
+                        buffering = true
+                        return
+                    }
                     if (transient && autoRecoveries < 3) {
                         autoRecoveries++
                         buffering = true
@@ -601,8 +616,24 @@ private fun EpisodeVideo(
             }
         }
     }
-    LaunchedEffect(player, buffering, error) {
-        if (player != null && buffering && error == null) {
+    LaunchedEffect(player, waitingNet, com.betteranime.app.data.Net.online) {
+        if (player != null && waitingNet && com.betteranime.app.data.Net.online) {
+            delay(800)
+            waitingNet = false
+            autoRecoveries = 0
+            player.prepare()
+            player.playWhenReady = true
+        }
+    }
+    // Economia de dados: vídeo em até 480p (a escolha manual de qualidade continua valendo).
+    LaunchedEffect(player, com.betteranime.app.data.DataSaver.active) {
+        val p = player ?: return@LaunchedEffect
+        val b = p.trackSelectionParameters.buildUpon()
+        if (com.betteranime.app.data.DataSaver.active) b.setMaxVideoSize(854, 480) else b.clearVideoSizeConstraints()
+        p.trackSelectionParameters = b.build()
+    }
+    LaunchedEffect(player, buffering, error, waitingNet) {
+        if (player != null && buffering && error == null && !waitingNet) {
             delay(30_000)
             if (player.playbackState == Player.STATE_BUFFERING) {
                 AppState.recordPlayback(latestRef, latestEpisode, language, player.currentPosition, player.duration)
@@ -784,7 +815,11 @@ private fun EpisodeVideo(
             ) {
                 if (loading || (buffering && error == null)) {
                     CircularProgressIndicator(Modifier.size(24.dp), color = Color(0xFF9AAAF0), strokeWidth = 2.dp)
-                    Text(if (loading) "Carregando mídia…" else "Carregando vídeo…", color = Color.White, fontSize = 12.sp)
+                    Text(when {
+                        waitingNet -> "Sem internet. O vídeo continua sozinho quando a conexão voltar."
+                        loading -> "Carregando mídia…"
+                        else -> "Carregando vídeo…"
+                    }, color = Color.White, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 } else {
                     Text(if (error != null) "Não foi possível reproduzir o vídeo." else "Mídia indisponível",
                         color = Color.White, fontSize = 12.sp)
@@ -972,6 +1007,10 @@ private fun PlayerControls(
         BrightnessBar(brightness, onBrightness, height = if (landscape) 120.dp else 54.dp,
             modifier = Modifier.align(Alignment.CenterStart).padding(start = if (landscape) 26.dp else 6.dp, bottom = if (landscape) 0.dp else 26.dp))
 
+        // ---------- Volume (direita) ----------
+        VolumeBar(height = if (landscape) 120.dp else 54.dp,
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = if (landscape) 26.dp else 6.dp, bottom = if (landscape) 0.dp else 26.dp))
+
         // ---------- Centro: -10 | play | +10 ----------
         Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy((if (landscape) 96 else 30).dp)) {
@@ -1074,6 +1113,42 @@ private fun RatingRow(rating: Int?, onRate: (Int) -> Unit, onReport: () -> Unit)
             Icon(Icons.Outlined.Flag, null, tint = Color(0xFFB9BBC6), modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(4.dp))
             Text("Reportar", color = Color(0xFFB9BBC6), fontSize = 13.sp)
+        }
+    }
+}
+
+/** Barra vertical de volume (do celular): arraste para cima/baixo ou toque num ponto. */
+@Composable
+private fun VolumeBar(height: androidx.compose.ui.unit.Dp, modifier: Modifier) {
+    val context = LocalContext.current
+    val audio = remember { context.getSystemService(android.media.AudioManager::class.java) }
+    val max = remember { audio?.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)?.coerceAtLeast(1) ?: 1 }
+    var value by remember { mutableFloatStateOf((audio?.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) ?: 0) / max.toFloat()) }
+    // Botões de volume do celular também mexem na barra.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(500)
+            value = (audio?.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) ?: 0) / max.toFloat()
+        }
+    }
+    val latest by rememberUpdatedState(value)
+    fun change(v: Float) {
+        value = v
+        runCatching { audio?.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, (v * max).roundToInt().coerceIn(0, max), 0) }
+    }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(if (value <= 0.001f) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, "Volume",
+            tint = Color.White, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.width(36.dp).height(height)
+            .pointerInput(Unit) {
+                detectVerticalDragGestures { c, drag -> c.consume(); change((latest - drag / size.height).coerceIn(0f, 1f)) }
+            }
+            .pointerInput(Unit) { detectTapGestures { o -> change((1f - o.y / size.height).coerceIn(0f, 1f)) } },
+            contentAlignment = Alignment.Center) {
+            Box(Modifier.width(4.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(Color(0x55FFFFFF))) {
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(value.coerceIn(0f, 1f)).background(Color.White))
+            }
         }
     }
 }
