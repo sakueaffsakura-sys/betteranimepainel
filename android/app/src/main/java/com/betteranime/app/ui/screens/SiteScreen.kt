@@ -74,6 +74,7 @@ private fun titleOf(url: String?): String? {
         path.startsWith("/salas") -> "Assistir junto"
         path.startsWith("/amigos") -> "Amigos"
         path.startsWith("/u/") -> "Perfil"
+        path.startsWith("/ranking") -> "Ranking"
         else -> "Better Anime"
     }
 }

@@ -77,6 +77,11 @@ fun OnlineDetailScreen(hero: CatalogRef, onPlayer: (CatalogEpisode, String) -> U
     val key = hero.path
     var season by androidx.compose.runtime.saveable.rememberSaveable(key) { mutableStateOf(1) }
     var detail by remember(key) { mutableStateOf(DetailSource.snapshot(context, hero, season)) }
+    // Episódios que saíram há pouco (Lançamentos da tela inicial) para o selo NOVO.
+    val recentReleases = remember(key) {
+        runCatching { com.betteranime.app.data.HomeCatalog.initial(context).releases.filter { it.detailPath == hero.path }.map { it.season to it.episode }.toSet() }
+            .getOrDefault(emptySet())
+    }
     var availableSeasons by remember(key) { mutableStateOf(detail?.seasons.orEmpty()) }
     var coverBitmap by remember(key) { mutableStateOf<Bitmap?>(null) }
     var loading by remember(key) { mutableStateOf(true) }
@@ -152,6 +157,7 @@ fun OnlineDetailScreen(hero: CatalogRef, onPlayer: (CatalogEpisode, String) -> U
         onFavorite = { AppState.toggleFavorite(hero) },
         onCompleted = { AppState.toggleCompleted(hero) },
         isWatched = { AppState.isWatched(hero, it, season) },
+        isNew = { n -> recentReleases.contains(season to n) },
         toggleWatched = { AppState.toggleWatched(hero, it, season) },
         onEpisode = { selected = it },
         cover = { modifier ->
@@ -185,6 +191,7 @@ private fun DetailContent(
     episodeFailure: String?, onRetryEpisodes: () -> Unit,
     favorite: Boolean, completed: Boolean, onFavorite: () -> Unit, onCompleted: () -> Unit,
     isWatched: (Int) -> Boolean, toggleWatched: (Int) -> Unit, onEpisode: (CatalogEpisode) -> Unit,
+    isNew: (Int) -> Boolean = { false },
     cover: @Composable (Modifier) -> Unit
 ) {
     val coverWidth = (LocalConfiguration.current.screenWidthDp.dp * 0.36f).coerceIn(102.dp, 180.dp)
@@ -344,8 +351,15 @@ private fun DetailContent(
                         Text(
                             if (!movie) "Episódio %02d".format(ep.number) else if (episodes.size > 1) "Parte ${ep.number}" else "Assistir filme",
                             color = Color(0xFFD3D3D8),
-                            fontSize = 17.sp, modifier = Modifier.weight(1f)
+                            fontSize = 17.sp, modifier = Modifier.weight(1f, fill = false)
                         )
+                        // Episódio que está nos Lançamentos da tela inicial: selo NOVO.
+                        if (!movie && isNew(ep.number)) {
+                            Spacer(Modifier.width(8.dp))
+                            Text("NOVO", color = Color.White, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFFE5484D)).padding(horizontal = 6.dp, vertical = 2.dp))
+                        }
+                        Spacer(Modifier.weight(1f))
                         val seen = isWatched(ep.number)
                         Icon(
                             Icons.Filled.Check, "Assistido",

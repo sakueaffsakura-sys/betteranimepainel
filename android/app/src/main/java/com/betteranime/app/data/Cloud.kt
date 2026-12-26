@@ -532,23 +532,43 @@ object Cloud {
     // ---------- Comentários dos episódios (do próprio app) ----------
     data class Comment(val id: Long, val userId: String, val author: String, val avatar: String, val body: String, val createdAt: Long,
                        /** Selo azul de conta verificada (marcado pelo admin no painel). */
-                       val verified: Boolean = false)
+                       val verified: Boolean = false,
+                       /** Resposta a outro comentário (um nível só). */
+                       val parentId: Long? = null, val spoiler: Boolean = false, val likes: Int = 0, val liked: Boolean = false)
 
-    suspend fun loadComments(episodeKey: String, limit: Int = 50): List<Comment> = withContext(Dispatchers.IO) {
+    suspend fun loadComments(episodeKey: String, limit: Int = 80): List<Comment> = withContext(Dispatchers.IO) {
         ensureToken()
         val key = java.net.URLEncoder.encode(episodeKey, "UTF-8")
-        val arr = JSONArray(http("GET", "/rest/v1/episode_comments?select=id,user_id,author_name,author_avatar,author_verified,body,created_at" +
+        val arr = JSONArray(http("GET", "/rest/v1/episode_comments?select=id,user_id,author_name,author_avatar,author_verified,body,created_at,parent_id,spoiler,like_count" +
             "&episode_key=eq.$key&order=created_at.desc&limit=$limit"))
-        (0 until arr.length()).map { arr.getJSONObject(it) }.map {
-            Comment(it.getLong("id"), it.optString("user_id"), it.optString("author_name").ifBlank { "Usuário" },
+        val rows = (0 until arr.length()).map { arr.getJSONObject(it) }
+        // Quais eu curti (uma consulta só para os comentários da tela).
+        val mine = if (rows.isEmpty()) emptySet() else runCatching {
+            val ids = rows.joinToString(",") { it.getLong("id").toString() }
+            val l = JSONArray(http("GET", "/rest/v1/comment_likes?select=comment_id&user_id=eq.$userId&comment_id=in.($ids)"))
+            (0 until l.length()).map { l.getJSONObject(it).getLong("comment_id") }.toSet()
+        }.getOrDefault(emptySet())
+        rows.map {
+            val id = it.getLong("id")
+            Comment(id, it.optString("user_id"), it.optString("author_name").ifBlank { "Usuário" },
                 it.optString("author_avatar"), it.optString("body"), parseTime(it.optString("created_at")) ?: 0L,
-                it.optBoolean("author_verified", false))
+                it.optBoolean("author_verified", false),
+                if (it.isNull("parent_id")) null else it.optLong("parent_id"), it.optBoolean("spoiler"), it.optInt("like_count"), id in mine)
         }
     }
 
-    suspend fun postComment(episodeKey: String, body: String) = withContext(Dispatchers.IO) {
+    /** Curtir / descurtir. Devolve (curtiu, total). */
+    suspend fun toggleLike(id: Long): Pair<Boolean, Int> = withContext(Dispatchers.IO) {
         ensureToken()
-        http("POST", "/rest/v1/episode_comments", JSONObject().put("episode_key", episodeKey).put("body", body.trim()).toString())
+        val o = JSONObject(http("POST", "/rest/v1/rpc/toggle_comment_like", JSONObject().put("p_id", id).toString(), prefer = ""))
+        o.optBoolean("liked") to o.optInt("count")
+    }
+
+    suspend fun postComment(episodeKey: String, body: String, parentId: Long? = null, spoiler: Boolean = false) = withContext(Dispatchers.IO) {
+        ensureToken()
+        val o = JSONObject().put("episode_key", episodeKey).put("body", body.trim()).put("spoiler", spoiler)
+        if (parentId != null) o.put("parent_id", parentId)
+        http("POST", "/rest/v1/episode_comments", o.toString())
         Unit
     }
 

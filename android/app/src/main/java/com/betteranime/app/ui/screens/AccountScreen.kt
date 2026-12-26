@@ -186,6 +186,14 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                                 MenuRow(Icons.Outlined.Public, "Ver meu perfil público") {
                                     editMenu = false; Cloud.userId?.let { com.betteranime.app.ui.SiteNav.open("/u/$it") }
                                 }
+                                MenuRow(Icons.Outlined.PersonAddAlt, "Convidar amigos") {
+                                    editMenu = false
+                                    Cloud.userId?.let { id ->
+                                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                            .putExtra(android.content.Intent.EXTRA_TEXT, "Vem assistir anime comigo no Better Anime! Entre por aqui e a gente vira amigo: https://betteranime.org/?convite=$id")
+                                        runCatching { context.startActivity(android.content.Intent.createChooser(send, "Convidar amigos")) }
+                                    }
+                                }
                                 MenuRow(Icons.Outlined.Share, "Compartilhar meu perfil") {
                                     editMenu = false
                                     Cloud.userId?.let { id ->

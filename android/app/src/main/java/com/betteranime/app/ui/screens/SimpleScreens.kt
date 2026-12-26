@@ -147,6 +147,24 @@ fun SearchScreen(onBack: () -> Unit, onOpenAnime: (CatalogRef) -> Unit) {
     }
 
 
+    // Filtros da pesquisa: áudio, ano e ordem (sobre o que a pesquisa encontrou).
+    var audioFilter by rememberSaveable { mutableStateOf("Todos") }
+    var yearFilter by rememberSaveable { mutableStateOf("") }
+    var sortBy by rememberSaveable { mutableStateOf("Relevância") }
+    val years = remember(results) { results.mapNotNull { it.year.takeIf { y -> y.isNotBlank() } }.distinct().sortedDescending() }
+    val shown = remember(results, audioFilter, yearFilter, sortBy) {
+        results.filter { h ->
+            (audioFilter == "Todos" || h.audio.contains(audioFilter)) && (yearFilter.isBlank() || h.year == yearFilter)
+        }.let { l ->
+            when (sortBy) {
+                "Mais novos" -> l.sortedByDescending { it.year }
+                "Mais antigos" -> l.sortedBy { it.year.ifBlank { "9999" } }
+                "A–Z" -> l.sortedBy { it.ref.title.lowercase() }
+                else -> l
+            }
+        }
+    }
+
     // Layout do modelo enviado, na cor padrão do app (azul), sem o roxo.
     val accent = BAColors.AccentLight
     Column(
@@ -198,10 +216,23 @@ fun SearchScreen(onBack: () -> Unit, onOpenAnime: (CatalogRef) -> Unit) {
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (results.isNotEmpty()) item(key = "filtros") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SearchChips(listOf("Todos", "Dublado", "Legendado"), audioFilter) { audioFilter = it }
+                    SearchChips(listOf("Relevância", "Mais novos", "Mais antigos", "A–Z"), sortBy) { sortBy = it }
+                    if (years.size > 1) SearchChips(listOf("Todos os anos") + years, yearFilter.ifBlank { "Todos os anos" }) {
+                        yearFilter = if (it == "Todos os anos") "" else it
+                    }
+                    if (shown.size != results.size) Text("${shown.size} de ${results.size} resultado(s)", color = BAColors.TextDim, fontSize = 12.sp)
+                }
+            }
+            if (term.isNotBlank() && results.isNotEmpty() && shown.isEmpty()) item {
+                Text("Nenhum resultado com esses filtros.", color = BAColors.TextDim, modifier = Modifier.padding(16.dp))
+            }
             if (term.isNotBlank() && results.isEmpty() && !loading && !failed && !incomplete && nextPage == null) item {
                 Text(resultNotice.ifBlank { "Nenhuma obra encontrada no catálogo disponível." }, color = BAColors.TextDim, modifier = Modifier.padding(16.dp))
             }
-            items(results, key = { it.ref.path }) { hit ->
+            items(shown, key = { it.ref.path }) { hit ->
                 val a = hit.ref
                 // Detalhes salvos são lidos fora da tela (antes era na hora de desenhar: travava a rolagem).
                 val info by produceState<com.betteranime.app.data.CatalogDetail?>(null, a.path) {
@@ -310,6 +341,21 @@ fun LibraryScreen(title: String, ids: List<CatalogRef>, onMenu: () -> Unit, onSe
                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     items(ids, key = { it.path }) { ref -> CatalogPoster(ref, onClick = { onOpenAnime(ref) }, expand = true) }
                 }
+            }
+        }
+    }
+}
+
+/** Linha de botões de filtro da pesquisa (rola para o lado). */
+@Composable
+private fun SearchChips(options: List<String>, selected: String, onPick: (String) -> Unit) {
+    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(options, key = { it }) { o ->
+            val on = o == selected
+            Box(Modifier.clip(RoundedCornerShape(16.dp)).background(if (on) BAColors.AccentLight else Color(0xFF1E1E29))
+                .border(1.dp, if (on) BAColors.AccentLight else Color(0xFF2C2C38), RoundedCornerShape(16.dp))
+                .clickable { onPick(o) }.padding(horizontal = 14.dp, vertical = 7.dp)) {
+                Text(o, color = if (on) Color.White else Color(0xFFB9BCC8), fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
     }
