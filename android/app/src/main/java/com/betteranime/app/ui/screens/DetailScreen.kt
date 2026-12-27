@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,6 +55,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalConfiguration
@@ -215,10 +218,26 @@ private fun DetailContent(
     val tv = remember { com.betteranime.app.ui.components.Tv.isTv(context) }
     val firstEpisodeFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     var tvFocused by remember { mutableStateOf(false) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val density = androidx.compose.ui.platform.LocalDensity.current
     LaunchedEffect(tv, episodeList.isNotEmpty()) {
-        if (tv && episodeList.isNotEmpty() && !tvFocused) {
-            kotlinx.coroutines.delay(200)
-            if (runCatching { firstEpisodeFocus.requestFocus() }.isSuccess) tvFocused = true
+        if (!tv || episodeList.isEmpty() || tvFocused) return@LaunchedEffect
+        kotlinx.coroutines.delay(150)
+        // Na TV o cabeçalho ocupa a tela inteira e o 1º episódio ainda nem existe na lista (antes o foco
+        // falhava e ia parar no menu da esquerda). Rola até os episódios, deixando a temporada e a pesquisa
+        // à vista, e só então põe o controle no 1º episódio. Tenta de novo enquanto a lista monta.
+        val firstIndex = if (movie) 1 else 2
+        if (listState.layoutInfo.visibleItemsInfo.none { it.index == firstIndex }) {
+            runCatching {
+                listState.scrollToItem(firstIndex)
+                listState.scrollBy(-with(density) { 140.dp.toPx() })
+            }
+        }
+        repeat(10) {
+            androidx.compose.runtime.withFrameNanos { }
+            val r = runCatching { firstEpisodeFocus.requestFocus() }
+            if (r.isSuccess && (r.getOrNull() as? Boolean) != false) { tvFocused = true; return@LaunchedEffect }
+            kotlinx.coroutines.delay(80)
         }
     }
     var query by remember(selectedSeason) { mutableStateOf("") }
@@ -232,7 +251,7 @@ private fun DetailContent(
         }
 
     Box(Modifier.fillMaxSize().background(BAColors.SurfaceDark)) {
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState) {
 
             // ---------------- Cabeçalho ----------------
             item {
@@ -326,10 +345,26 @@ private fun DetailContent(
 
             // ---------------- Pesquisa ----------------
             if (!movie) item {
+                // TV: o teclado só abre quando a pessoa aperta OK na pesquisa. Antes abria sozinho ao passar por ela
+                // com o controle (parecia que o app pulava para outra tela) e não dava para chegar aos episódios.
+                val fieldFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+                val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+                val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+                var editing by remember { mutableStateOf(false) }
+                var fieldFocused by remember { mutableStateOf(false) }
+                LaunchedEffect(editing) {
+                    if (tv && editing) {
+                        kotlinx.coroutines.delay(40)
+                        runCatching { fieldFocus.requestFocus() }
+                        keyboard?.show()
+                    }
+                }
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 10.dp, vertical = 10.dp)
+                        .then(if (tv && !editing) Modifier.focusRing(RoundedCornerShape(8.dp), grow = 1.01f)
+                            .clip(RoundedCornerShape(8.dp)).clickable { editing = true } else Modifier)
                         .background(BAColors.SearchField, RoundedCornerShape(8.dp))
                         .padding(horizontal = 10.dp)
                         .height(47.dp),
@@ -338,12 +373,23 @@ private fun DetailContent(
                     Icon(Icons.Filled.Search, null, tint = Color(0xFF9A9AA0), modifier = Modifier.size(26.dp))
                     Spacer(Modifier.width(14.dp))
                     Box(Modifier.weight(1f)) {
-                        if (query.isEmpty()) Text("Pesquisa", color = Color(0xFF8E8E94), fontSize = 16.sp)
+                        if (query.isEmpty()) Text(if (tv && !editing) "Pesquisar episódio (OK)" else "Pesquisa", color = Color(0xFF8E8E94), fontSize = 16.sp)
                         BasicTextField(
                             value = query, onValueChange = { query = it }, singleLine = true,
                             textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
                             cursorBrush = SolidColor(Color.White),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = {
+                                keyboard?.hide()
+                                if (tv) { editing = false; focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }
+                            }),
                             modifier = Modifier.fillMaxWidth()
+                                .focusRequester(fieldFocus)
+                                .focusProperties { canFocus = !tv || editing }
+                                .onFocusChanged { f ->
+                                    if (tv && fieldFocused && !f.isFocused) editing = false
+                                    fieldFocused = f.isFocused
+                                }
                         )
                     }
                 }
@@ -407,9 +453,14 @@ private fun DetailContent(
 @Composable
 private fun SeasonSelector(seasons: List<Int>, selected: Int, onSelected: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
+    // Controle remoto: ao abrir, o foco já fica na temporada atual; ao escolher ou fechar, volta para este botão
+    // (antes caía na pesquisa e o teclado abria sozinho).
+    val selectorFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var refocus by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(refocus) { if (refocus > 0) { kotlinx.coroutines.delay(120); runCatching { selectorFocus.requestFocus() } } }
     Box {
         Row(
-            Modifier.clip(RoundedCornerShape(6.dp))
+            Modifier.focusRequester(selectorFocus).clip(RoundedCornerShape(6.dp))
                 .background(BAColors.SearchField)
                 .clickable { expanded = true }
                 .padding(horizontal = 10.dp, vertical = 10.dp),
@@ -419,12 +470,16 @@ private fun SeasonSelector(seasons: List<Int>, selected: Int, onSelected: (Int) 
             Spacer(Modifier.width(4.dp))
             Icon(Icons.Filled.KeyboardArrowDown, "Selecionar temporada", tint = Color(0xFFD5DDEA), modifier = Modifier.size(20.dp))
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false; refocus++ }) {
+            val itemFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+            LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { itemFocus.requestFocus() } }
             seasons.forEach { season ->
                 DropdownMenuItem(
                     text = { Text("Temporada $season") },
                     trailingIcon = { if (season == selected) Icon(Icons.Filled.Check, "Selecionada", tint = BAColors.Green) },
-                    onClick = { expanded = false; onSelected(season) }
+                    modifier = if (season == selected || (seasons.none { it == selected } && season == seasons.first()))
+                        Modifier.focusRequester(itemFocus) else Modifier,
+                    onClick = { expanded = false; refocus++; onSelected(season) }
                 )
             }
         }

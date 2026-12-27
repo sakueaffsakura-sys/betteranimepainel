@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.border
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -576,9 +577,12 @@ private fun Field(
     trailing: androidx.compose.ui.graphics.vector.ImageVector? = null, onTrailing: () -> Unit = {},
     focus: androidx.compose.ui.focus.FocusRequester? = null
 ) {
+    // TV: passar pelo campo com o controle não abre o teclado (abre ao apertar OK); borda branca mostra onde está.
+    val tv = com.betteranime.app.data.Perf.tv
+    var fieldFocused by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(14.dp)).background(if (readOnly) ReadOnlyBg else FieldBg)
-            .border(1.5.dp, FieldBorder, RoundedCornerShape(14.dp)).padding(start = if (leading != null) 14.dp else 18.dp, end = 6.dp),
+            .border(if (tv && fieldFocused) 3.dp else 1.5.dp, if (tv && fieldFocused) Color.White else FieldBorder, RoundedCornerShape(14.dp)).padding(start = if (leading != null) 14.dp else 18.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (leading != null) {
@@ -586,15 +590,17 @@ private fun Field(
             Spacer(Modifier.width(16.dp))
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (value.isEmpty()) Text(hint, color = HintText, fontSize = 16.sp)
+            if (value.isEmpty()) Text(if (tv && fieldFocused && !readOnly) "$hint (aperte OK para digitar)" else hint, color = HintText, fontSize = 16.sp)
             BasicTextField(
                 value = value, onValueChange = onChange, readOnly = readOnly, singleLine = true,
                 modifier = Modifier.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
+                    .onFocusChanged { fieldFocused = it.isFocused }
                     .semantics { contentDescription = hint },
                 textStyle = TextStyle(color = FieldText, fontSize = 17.sp),
                 cursorBrush = SolidColor(Color.White),
                 visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-                keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else KeyboardType.Text, autoCorrect = false)
+                keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else KeyboardType.Text, autoCorrect = false,
+                    showKeyboardOnFocus = !tv)
             )
         }
         if (trailing != null) {

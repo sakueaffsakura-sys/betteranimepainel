@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.width
 import com.betteranime.app.ui.screens.AccountScreen
 import com.betteranime.app.ui.screens.AnimeListScreen
@@ -139,6 +140,15 @@ private fun BetterAnimeContent(nav: AppNavigator) {
     // TV: menu fixo de ícones à esquerda (no lugar do menu de arrastar do celular).
     val tv = remember { com.betteranime.app.ui.components.Tv.isTv(context) }
     val railFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    // TV: ao trocar de tela (pelo menu ou abrindo uma obra), o controle vai para a tela nova. Antes ficava preso
+    // no menu da esquerda, que abria por cima do conteúdo.
+    var railFocused by remember { mutableStateOf(false) }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(route) {
+        if (!tv) return@LaunchedEffect
+        delay(450)
+        if (railFocused) runCatching { focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Right) }
+    }
 
     BackHandler(enabled = drawerState.isOpen || nav.canGoBack) {
         if (drawerState.isOpen) scope.launch { drawerState.close() } else nav.back(route)
@@ -198,7 +208,8 @@ private fun BetterAnimeContent(nav: AppNavigator) {
             androidx.compose.foundation.layout.Spacer(Modifier.width(com.betteranime.app.ui.components.TvRailWidth).fillMaxSize().background(BAColors.Background))
             Box(Modifier.weight(1f).fillMaxSize()) { screen() }
         }
-        com.betteranime.app.ui.components.TvNavRail(route, railFocus, onNavigate = { nav.goTopLevel(it) }, onSearch = { nav.push(Route.Search) })
+        com.betteranime.app.ui.components.TvNavRail(route, railFocus, onNavigate = { nav.goTopLevel(it) }, onSearch = { nav.push(Route.Search) },
+            modifier = Modifier.onFocusChanged { railFocused = it.hasFocus })
     } else ModalNavigationDrawer(
         drawerState = drawerState,
         gesturesEnabled = route !is Route.OnlineDetail,
