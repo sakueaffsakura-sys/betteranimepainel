@@ -12,6 +12,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -123,7 +124,9 @@ fun BATopBar(onMenu: () -> Unit, onSearch: () -> Unit, transparent: Boolean = fa
             .statusBarsPadding()
             .height(74.dp)
     ) {
-        IconButton(
+        // TV: menu e busca já ficam na coluna da esquerda; aqui seriam paradas a mais para o controle.
+        val tv = com.betteranime.app.data.Perf.tv
+        if (!tv) IconButton(
             onClick = onMenu,
             modifier = Modifier
                 .align(Alignment.CenterStart)
@@ -135,7 +138,7 @@ fun BATopBar(onMenu: () -> Unit, onSearch: () -> Unit, transparent: Boolean = fa
         val customLogo = com.betteranime.app.data.Appearance.logo
         if (customLogo != null) Image(remember(customLogo) { customLogo.asImageBitmap() }, "Better Anime", logoModifier, contentScale = ContentScale.Fit)
         else Image(painterResource(R.drawable.logo_text), "Better Anime", logoModifier, contentScale = ContentScale.Fit)
-        IconButton(
+        if (!tv) IconButton(
             onClick = onSearch,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -236,6 +239,7 @@ fun CompactCoverLabel(title: String, modifier: Modifier = Modifier, episode: Int
  * Card de obra (modelo enviado): capa em pé, título embaixo, linha "Dub | Leg" e menu ⋮.
  * [subtitle] troca a linha de áudio (ex.: "Episódio 5"); [progress] desenha a barra de quanto já foi visto.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun CatalogPoster(
     ref: CatalogRef, onClick: () -> Unit, modifier: Modifier = Modifier, cardWidth: Dp = 103.dp,
@@ -252,8 +256,11 @@ fun CatalogPoster(
     var menu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val wide = if (expand) Modifier.fillMaxWidth() else Modifier.width(cardWidth)
     Column(modifier.then(wide)) {
+        val tv = com.betteranime.app.data.Perf.tv
         Box(
-            Modifier.fillMaxWidth().aspectRatio(2f / 3f).focusRing(RoundedCornerShape(4.dp)).clip(RoundedCornerShape(4.dp)).clickable(onClick = onClick)
+            Modifier.fillMaxWidth().aspectRatio(2f / 3f).focusRing(RoundedCornerShape(4.dp)).clip(RoundedCornerShape(4.dp))
+                // TV: segurar OK na capa abre o menu (o botão ⋮ não para o controle: antes cada capa pedia dois cliques para passar).
+                .then(if (tv) Modifier.combinedClickable(onClick = onClick, onLongClick = { menu = true }) else Modifier.clickable(onClick = onClick))
         ) {
             CatalogCover(ref, Modifier.matchParentSize())
             if (progress != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x99000000))) {
@@ -269,7 +276,7 @@ fun CatalogPoster(
             Text(subtitle ?: audio.orEmpty(), color = Color(0xFFA3A3AE), fontSize = 12.sp, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Box {
-                Box(Modifier.size(width = 26.dp, height = 24.dp).clip(RoundedCornerShape(12.dp)).clickable { menu = true },
+                Box(Modifier.size(width = 26.dp, height = 24.dp).focusProperties { canFocus = !tv }.clip(RoundedCornerShape(12.dp)).clickable { menu = true },
                     contentAlignment = Alignment.CenterEnd) {
                     Icon(androidx.compose.material.icons.Icons.Filled.MoreVert, "Mais opções de ${ref.title}",
                         tint = Color(0xFFD8D8E0), modifier = Modifier.size(20.dp))

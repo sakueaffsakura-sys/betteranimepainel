@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -402,6 +404,7 @@ private fun ContinueCard(entry: WatchEntry, cardWidth: Dp, onClick: () -> Unit, 
         extraActions = listOf("Tirar de Continue assistindo" to onRemove))
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ReleaseCardContent(
     title: String, episode: Int, cardWidth: Dp, art: @Composable (Modifier) -> Unit,
@@ -418,7 +421,9 @@ private fun ReleaseCardContent(
             .width(cardWidth)
             .aspectRatio(248f / 159f)
             .focusRing(RoundedCornerShape(6.dp))
-            .clickable(enabled = onOpenDetail != null, onClick = onPlay)
+            // TV: segurar OK abre o menu do cartão; o ⋮ não para o controle (um clique por cartão).
+            .then(if (com.betteranime.app.data.Perf.tv) Modifier.combinedClickable(enabled = onOpenDetail != null, onClick = onPlay, onLongClick = { menu = true })
+                else Modifier.clickable(enabled = onOpenDetail != null, onClick = onPlay))
     ) {
         art(Modifier.matchParentSize())
 
@@ -430,6 +435,7 @@ private fun ReleaseCardContent(
             Box(
                 Modifier
                     .size(menuSize)
+                    .focusProperties { canFocus = !com.betteranime.app.data.Perf.tv }
                     .background(Color(0xCC202025), RoundedCornerShape(3.dp))
                     .clickable { menu = true },
                 contentAlignment = Alignment.Center

@@ -288,11 +288,11 @@ private fun MaintenanceScreen(message: String, onRetry: () -> Unit) {
 
 /** O que mudou nesta versão (aparece uma vez depois de atualizar). */
 private val WHATS_NEW = listOf(
+    "TV: a pesquisa dos episódios só abre o teclado quando você aperta OK nela",
+    "TV: o botão Temporada abre a lista e volta para o lugar certo",
+    "TV: ao abrir uma obra o controle já vai para os episódios",
+    "TV: um clique por capa; segure OK numa capa para ver mais opções",
     "TV mais leve e fluida: menos travadas no menu, nas capas e no player",
-    "Na TV o vídeo vai direto para a tela, sem engasgar com os botões por cima",
     "Instala também em TV Box com Android 7",
-    "Segure ◀ ▶ no controle para avançar ou voltar mais rápido",
-    "Salas ao vivo na tela inicial: veja quem está assistindo junto agora",
-    "Trocar de perfil pela setinha do nome, igual ao TikTok",
-    "Seu e-mail fica escondido no perfil (toque no olho para ver)",
+    "Salas ao vivo na tela inicial e troca de perfil igual ao TikTok",
 )

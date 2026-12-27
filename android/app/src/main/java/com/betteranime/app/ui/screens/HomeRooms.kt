@@ -67,6 +67,8 @@ internal fun LiveRoomsSection(cardWidth: Dp, refreshKey: Int) {
         }
     }
     val list = rooms ?: return // Ainda carregando pela primeira vez: não ocupa espaço.
+    // TV: sem salas, não ocupa o topo da tela inicial com o aviso (no celular o aviso convida a criar uma).
+    if (list.isEmpty() && com.betteranime.app.data.Perf.tv) return
     Spacer(Modifier.height(24.dp))
     Row(Modifier.fillMaxWidth().padding(end = 15.dp), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.padding(start = 15.dp).weight(1f)) {

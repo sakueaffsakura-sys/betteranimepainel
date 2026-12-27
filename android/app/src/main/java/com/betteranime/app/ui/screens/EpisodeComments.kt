@@ -17,6 +17,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.border
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,19 +90,25 @@ fun LazyListScope.commentItems(state: CommentsState, onSend: () -> Unit, onDelet
                     Text("✕", color = BAColors.TextDim, fontSize = 14.sp, modifier = Modifier.clickable { state.replyTo = null }.padding(4.dp))
                 }
             }
+            // TV: passar pelo campo com o controle não abre o teclado (abre ao apertar OK).
+            val tv = com.betteranime.app.data.Perf.tv
+            var draftFocused by remember { mutableStateOf(false) }
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(BAColors.Surface).padding(start = 12.dp, end = 4.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(BAColors.Surface)
+                    .then(if (tv && draftFocused) Modifier.border(3.dp, Color.White, RoundedCornerShape(6.dp)) else Modifier)
+                    .padding(start = 12.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
-                    if (state.draft.isEmpty()) Text(if (state.replyTo != null) "Escreva sua resposta…" else "Escreva um comentário…", color = BAColors.TextDim, fontSize = 14.sp)
+                    if (state.draft.isEmpty()) Text((if (state.replyTo != null) "Escreva sua resposta…" else "Escreva um comentário…") +
+                        if (tv && draftFocused) " (aperte OK)" else "", color = BAColors.TextDim, fontSize = 14.sp)
                     BasicTextField(
                         value = state.draft, onValueChange = { state.draft = it.take(500) },
                         textStyle = TextStyle(color = Color(0xFFE2E2E8), fontSize = 14.sp),
                         cursorBrush = SolidColor(Color.White), maxLines = 4,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send, showKeyboardOnFocus = !tv),
                         keyboardActions = KeyboardActions(onSend = { onSend() }),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { draftFocused = it.isFocused }
                     )
                 }
                 Box(Modifier.size(44.dp).clip(CircleShape).clickable(enabled = !state.posting && state.draft.isNotBlank(), onClick = onSend),

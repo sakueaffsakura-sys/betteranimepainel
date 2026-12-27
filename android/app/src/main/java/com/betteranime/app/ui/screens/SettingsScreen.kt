@@ -237,6 +237,7 @@ private fun SuggestionDialog(onClose: () -> Unit) {
                     if (text.isEmpty()) Text(when (kind) { "anime" -> "Qual anime você quer ver aqui?"; "problema" -> "O que aconteceu?"; else -> "Conte sua ideia" },
                         color = Color(0xFF8E93A6), fontSize = 14.sp)
                     androidx.compose.foundation.text.BasicTextField(text, { text = it.take(600) },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(showKeyboardOnFocus = !com.betteranime.app.data.Perf.tv),
                         textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White), modifier = Modifier.fillMaxWidth())
                 }
