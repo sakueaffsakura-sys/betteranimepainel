@@ -1,5 +1,9 @@
 package com.betteranime.app.ui.screens
 
+import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.Campaign
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -91,11 +95,11 @@ fun NoticesScreen(onBack: () -> Unit) {
 @Composable
 private fun NoticeCard(n: Cloud.Notice, isNew: Boolean) {
     val room = n.roomLink?.takeIf { !n.stale }
-    val (emoji, ring) = when (n.kind) {
-        "vip" -> "👑" to Color(0xFFF5C542)
-        "sala" -> "🍿" to Color(0xFF2A4CF0)
-        "social" -> "👥" to Color(0xFF34D399)
-        else -> "📣" to Color(0xFF6E95F5)
+    val (icon, ring) = when (n.kind) {
+        "vip" -> Icons.Filled.WorkspacePremium to Color(0xFFF5C542)
+        "sala" -> Icons.Outlined.LiveTv to Color(0xFF5B8CFF)
+        "social" -> Icons.Outlined.Group to Color(0xFF34D399)
+        else -> Icons.Outlined.Campaign to Color(0xFF6E95F5)
     }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (isNew) Color(0xFF171B2E) else Color(0xFF15161F))
@@ -108,7 +112,7 @@ private fun NoticeCard(n: Cloud.Notice, isNew: Boolean) {
         verticalAlignment = Alignment.Top
     ) {
         Box(Modifier.size(42.dp).clip(CircleShape).background(ring.copy(alpha = 0.16f)).border(1.5.dp, ring.copy(alpha = 0.6f), CircleShape),
-            contentAlignment = Alignment.Center) { Text(emoji, fontSize = 20.sp) }
+            contentAlignment = Alignment.Center) { Icon(icon, null, tint = ring, modifier = Modifier.size(22.dp)) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

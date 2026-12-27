@@ -9,11 +9,23 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.MilitaryTech
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -40,7 +52,7 @@ internal object Levels {
     }
 }
 
-private data class Medal(val emoji: String, val name: String, val how: String, val done: Boolean)
+private data class Medal(val icon: ImageVector, val color: Color, val name: String, val how: String, val done: Boolean)
 
 /** Nível e conquistas da conta (calculados no celular com a lista do perfil em uso). */
 @Composable
@@ -55,16 +67,16 @@ internal fun LevelCard(verified: Boolean) {
     val next = Levels.startOf(lvl + 1)
     val progress by animateFloatAsState(((episodes - start).toFloat() / (next - start).coerceAtLeast(1)).coerceIn(0f, 1f), label = "nível")
     val medals = listOf(
-        Medal("🎬", "Primeiro episódio", "Assista 1 episódio", episodes >= 1),
-        Medal("🔟", "Dez de uma vez", "Assista 10 episódios", episodes >= 10),
-        Medal("🍿", "Maratona", "Assista 50 episódios", episodes >= 50),
-        Medal("💯", "Centenário", "Assista 100 episódios", episodes >= 100),
-        Medal("🏆", "Quinhentos", "Assista 500 episódios", episodes >= 500),
-        Medal("🧭", "Explorador", "Assista 10 animes diferentes", animes >= 10),
-        Medal("❤️", "Colecionador", "Tenha 10 favoritos", favs >= 10),
-        Medal("✅", "Até o fim", "Complete 5 animes", done >= 5),
-        Medal("👑", "VIP", "Seja VIP", AppState.isVip),
-        Medal("✔️", "Verificado", "Tenha a conta verificada", verified),
+        Medal(Icons.Outlined.PlayCircle, Color(0xFF5B8CFF), "Primeiro episódio", "Assista 1 episódio", episodes >= 1),
+        Medal(Icons.Outlined.Bolt, Color(0xFFFFB547), "Dez de uma vez", "Assista 10 episódios", episodes >= 10),
+        Medal(Icons.Outlined.LiveTv, Color(0xFFFF6B8B), "Maratona", "Assista 50 episódios", episodes >= 50),
+        Medal(Icons.Outlined.MilitaryTech, Color(0xFF9D7BFF), "Centenário", "Assista 100 episódios", episodes >= 100),
+        Medal(Icons.Outlined.EmojiEvents, Color(0xFFF5C542), "Quinhentos", "Assista 500 episódios", episodes >= 500),
+        Medal(Icons.Outlined.Explore, Color(0xFF34D399), "Explorador", "Assista 10 animes diferentes", animes >= 10),
+        Medal(Icons.Filled.Favorite, Color(0xFFFF5C7A), "Colecionador", "Tenha 10 favoritos", favs >= 10),
+        Medal(Icons.Outlined.TaskAlt, Color(0xFF4FD1C5), "Até o fim", "Complete 5 animes", done >= 5),
+        Medal(Icons.Filled.WorkspacePremium, Color(0xFFF5C542), "VIP", "Seja VIP", AppState.isVip),
+        Medal(Icons.Filled.Verified, Color(0xFF3D9BFF), "Verificado", "Tenha a conta verificada", verified),
     )
     val got = medals.count { it.done }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xCC14151F))
@@ -93,8 +105,11 @@ internal fun LevelCard(verified: Boolean) {
                 Column(Modifier.width(78.dp).clip(RoundedCornerShape(12.dp)).background(if (m.done) Color(0x332A4CF0) else Color(0x14FFFFFF))
                     .clickable { android.widget.Toast.makeText(context, (if (m.done) "Conquistada: " else "Para ganhar: ") + m.how, android.widget.Toast.LENGTH_SHORT).show() }
                     .padding(vertical = 10.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(m.emoji, fontSize = 26.sp, modifier = Modifier.alpha(if (m.done) 1f else 0.3f))
-                    Spacer(Modifier.height(4.dp))
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(if (m.done) m.color.copy(alpha = 0.18f) else Color(0x0FFFFFFF)),
+                        contentAlignment = Alignment.Center) {
+                        Icon(m.icon, null, tint = if (m.done) m.color else Color(0xFF5C6072), modifier = Modifier.size(23.dp))
+                    }
+                    Spacer(Modifier.height(6.dp))
                     Text(m.name, color = if (m.done) Color.White else Color(0xFF7D8193), fontSize = 11.sp, textAlign = TextAlign.Center,
                         lineHeight = 13.sp, maxLines = 2)
                 }

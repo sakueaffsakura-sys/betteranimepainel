@@ -1,5 +1,6 @@
 package com.betteranime.app.ui.screens
 
+import androidx.compose.material.icons.filled.WorkspacePremium
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -176,8 +177,12 @@ private fun WelcomeScreen(onLogin: () -> Unit, onPlans: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                Text("👑 Conheça o VIP", color = Navy, fontSize = 13.5.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable(onClick = onPlans).padding(vertical = 4.dp))
+                Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onPlans).padding(vertical = 4.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.WorkspacePremium, null, tint = Navy, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("Conheça o VIP", color = Navy, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                }
                 Spacer(Modifier.height(4.dp))
                 val ctx = LocalContext.current
                 Text("Política de privacidade", color = MutedGray, fontSize = 12.sp,

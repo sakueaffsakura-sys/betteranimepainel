@@ -1,0 +1,4 @@
+# Perfil de otimização do Better Anime: o Android já instala o código do app compilado
+# (abre mais rápido, rola e responde aos toques sem engasgar desde o primeiro uso).
+HSPLcom/betteranime/app/**;->**(**)**
+Lcom/betteranime/app/**;

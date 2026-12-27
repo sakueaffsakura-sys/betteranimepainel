@@ -102,7 +102,7 @@ internal fun TvLoginScreen(onEmail: () -> Unit, onPlans: () -> Unit) {
                 Spacer(Modifier.height(28.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     TvButton("Entrar com email e senha", Modifier.focusRequester(first), onEmail)
-                    TvButton("👑 Conheça o VIP", Modifier, onPlans)
+                    TvButton("Conheça o VIP", Modifier, onPlans)
                     TvButton("Novo código", Modifier) { round++ }
                 }
             }
@@ -144,7 +144,8 @@ internal fun scanTvCode(context: android.content.Context, onCode: (String) -> Un
                 val c = Regex("[?&]c=([A-Za-z0-9]{6})").find(raw)?.groupValues?.get(1) ?: raw.takeIf { Regex("^[A-Za-z0-9]{6}$").matches(it) }
                 if (c != null) onCode(c.uppercase()) else onError("Esse QR Code não é da TV do Better Anime.")
             }
-            .addOnFailureListener { onError("Não foi possível abrir a câmera. Digite o código que aparece na TV.") }
+            // Primeira vez: o Google ainda está baixando o leitor (uns segundos).
+            .addOnFailureListener { onError("Preparando o leitor de QR… tente de novo em alguns segundos ou digite o código da TV.") }
     }.onFailure { onError("Leitor de QR indisponível neste celular. Digite o código.") }
 }
 

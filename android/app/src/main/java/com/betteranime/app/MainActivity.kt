@@ -62,6 +62,15 @@ class MainActivity : ComponentActivity() {
         // O gerenciador de downloads abre o banco em outra linha de execução: a primeira tela aparece antes.
         val app = applicationContext
         Thread({ runCatching { com.betteranime.app.data.Downloads.manager(app) } }, "downloads-init").start()
+        // Lê já em segundo plano os dados guardados maiores (detalhes, capas, agenda): ao tocar num anime
+        // ou abrir a pesquisa, a tela não espera o arquivo carregar.
+        Thread({
+            listOf("catalog_details_v29", "episode_artwork_v28", "catalog_profile_v24", "schedule_live_v24",
+                "home_verified_routes_v44", "online_detail_bookmarks", "search", "player_prefs").forEach { name ->
+                runCatching { app.getSharedPreferences(name, 0).contains("_") }
+            }
+            runCatching { com.betteranime.app.data.SearchApiSource.approved(app) }
+        }, "prefs-warm").start()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)

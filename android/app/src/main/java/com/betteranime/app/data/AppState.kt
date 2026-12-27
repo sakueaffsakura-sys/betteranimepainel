@@ -117,6 +117,8 @@ object AppState {
     val profiles = mutableStateListOf<Cloud.ViewerProfile>()
     /** Mostra a tela "Quem vai assistir?" (ao abrir o app com 2+ perfis, ou pelo menu). */
     var choosingProfile by mutableStateOf(false)
+    /** Como abrir a tela de perfis: 0 = escolher, 1 = adicionar perfil, 2 = gerenciar perfis. */
+    var profileFlowStart = 0
     private var profilesChecked = false
     /** Dono da biblioteca guardada no aparelho: a conta (perfil principal) ou conta:perfil. */
     private val libraryOwner get() = profileId?.takeIf { it != Cloud.userId }?.let { "${Cloud.userId}:$it" } ?: Cloud.userId.orEmpty()

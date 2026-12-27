@@ -88,10 +88,13 @@ private sealed interface ProfileStep {
 /** "Quem vai assistir?": escolher, criar, editar e apagar perfis. Cada perfil tem a sua lista. */
 @Composable
 fun ProfilesFlow() {
-    var step by remember { mutableStateOf<ProfileStep>(ProfileStep.Pick) }
+    // Vindo do "Mudar de perfil" do perfil: já abre em "Adicionar" ou em "Gerenciar".
+    val start = remember { AppState.profileFlowStart.also { AppState.profileFlowStart = 0 } }
+    var step by remember { mutableStateOf<ProfileStep>(if (start == 1) ProfileStep.Edit(null) else ProfileStep.Pick) }
     LaunchedEffect(Unit) { AppState.refreshProfiles(askOnStart = false) }
     when (val s = step) {
         ProfileStep.Pick -> ProfilePickScreen(
+            startManaging = start == 2,
             onEdit = { p, pin -> step = ProfileStep.Edit(p, pin) },
             onAdd = { step = ProfileStep.Edit(null) },
             onClose = { AppState.choosingProfile = false }
@@ -123,10 +126,10 @@ private fun ProfileBackground(content: @Composable BoxScope.() -> Unit) {
 private enum class AfterPin { Enter, Edit, Delete }
 
 @Composable
-private fun ProfilePickScreen(onEdit: (Cloud.ViewerProfile, String?) -> Unit, onAdd: () -> Unit, onClose: () -> Unit) {
+private fun ProfilePickScreen(startManaging: Boolean = false, onEdit: (Cloud.ViewerProfile, String?) -> Unit, onAdd: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var managing by remember { mutableStateOf(false) }
+    var managing by remember { mutableStateOf(startManaging) }
     var switching by remember { mutableStateOf<String?>(null) }
     var locked by remember { mutableStateOf<Pair<Cloud.ViewerProfile, AfterPin>?>(null) }
     var deleting by remember { mutableStateOf<Cloud.ViewerProfile?>(null) }
@@ -246,7 +249,7 @@ private fun ProfilePickScreen(onEdit: (Cloud.ViewerProfile, String?) -> Unit, on
 
 /** Pede a senha de 4 números do perfil. [onUnlocked] recebe a senha (ou null se foi tirada por "Esqueci a senha"). */
 @Composable
-private fun PinDialog(profile: Cloud.ViewerProfile, onDismiss: () -> Unit, onUnlocked: (String?) -> Unit) {
+internal fun PinDialog(profile: Cloud.ViewerProfile, onDismiss: () -> Unit, onUnlocked: (String?) -> Unit) {
     val scope = rememberCoroutineScope()
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
