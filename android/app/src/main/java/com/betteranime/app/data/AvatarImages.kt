@@ -121,8 +121,12 @@ object BannerImages {
                 val ratio = if (w > 0 && h > 0) w.toFloat() / h else null
                 val tw = if (w > 0) minOf(w, 720) else 720
                 val th = if (w > 0 && h > 0) (tw.toLong() * h / w).toInt().coerceAtLeast(1) else 405
+                // Android 8.1+ já devolve o quadro no tamanho certo; no 7/8.0 pega o quadro e reduz.
                 val frame = runCatching {
-                    r.getScaledFrameAtTime(400_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, tw, th)
+                    if (android.os.Build.VERSION.SDK_INT >= 27)
+                        r.getScaledFrameAtTime(400_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, tw, th)
+                    else r.getFrameAtTime(400_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                        ?.let { b -> if (b.width > tw) Bitmap.createScaledBitmap(b, tw, th, true).also { if (it !== b) b.recycle() } else b }
                 }.getOrNull() ?: runCatching { r.frameAtTime }.getOrNull()
                 frame?.let { b -> jpg.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 82, it) } }
                 ratio?.let { meta.writeText(it.toString()) }

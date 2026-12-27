@@ -959,9 +959,11 @@ object PlayerPip {
     var inPip by mutableStateOf(false)
     var eligible = false; private set
 
-    private fun supported(activity: Activity) =
+    // Janelinha do vídeo só no Android 8+ (no 7 o app funciona igual, só sem a janelinha).
+    private fun supported(activity: Activity) = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
         activity.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
 
+    @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.O)
     private fun params(autoEnter: Boolean): android.app.PictureInPictureParams =
         android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16, 9)).apply {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
@@ -979,7 +981,8 @@ object PlayerPip {
     /** Android 8–11: chamado quando a pessoa aperta Início com o vídeo tocando. */
     fun enter(activity: Activity) {
         if (!eligible || inPip || !supported(activity)) return
-        runCatching { activity.enterPictureInPictureMode(params(true)) }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O)
+            runCatching { activity.enterPictureInPictureMode(params(true)) }
     }
 }
 
