@@ -1,5 +1,9 @@
 package com.betteranime.app.ui.screens
 
+import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.Redeem
+import androidx.compose.material.icons.outlined.HourglassTop
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -94,7 +98,7 @@ private fun PlanArt(url: String, modifier: Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
         val b = bmp
         if (b != null) Image(remember(b) { b.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-        else if (url.isBlank()) Text("👑", fontSize = 96.sp)
+        else if (url.isBlank()) Icon(Icons.Filled.WorkspacePremium, null, tint = Color(0xFFF5C542), modifier = Modifier.size(96.dp))
     }
 }
 
@@ -200,10 +204,10 @@ fun VipScreen(onBack: () -> Unit) {
                         Spacer(Modifier.height(14.dp))
                         Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xCC1A1608))
                             .border(1.dp, Gold.copy(alpha = 0.5f), RoundedCornerShape(14.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("👑", fontSize = 26.sp); Spacer(Modifier.width(12.dp))
+                            Icon(Icons.Filled.WorkspacePremium, null, tint = Gold, modifier = Modifier.size(30.dp)); Spacer(Modifier.width(12.dp))
                             Column {
                                 Text("VIP ativo até ${dateBR(until)}", color = Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                Text(if (daysLeft != null && daysLeft <= 3) "⚠ Vence em $daysLeft dia(s). Renove para não perder."
+                                Text(if (daysLeft != null && daysLeft <= 3) "Vence em $daysLeft dia(s). Renove para não perder."
                                     else "Faltam ${daysLeft ?: 0} dia(s). Renovar soma mais dias.", color = Color(0xFFE7DDBE), fontSize = 13.sp)
                             }
                         }
@@ -275,7 +279,8 @@ fun VipScreen(onBack: () -> Unit) {
                             Spacer(Modifier.height(6.dp))
                             items.forEach {
                                 Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(when (it.kind) { "assinatura" -> "💳"; "codigo" -> "🎁"; else -> "⏳" }, fontSize = 18.sp)
+                                    Icon(when (it.kind) { "assinatura" -> Icons.Outlined.CreditCard; "codigo" -> Icons.Outlined.Redeem; else -> Icons.Outlined.HourglassTop },
+                                        null, tint = Gold, modifier = Modifier.size(22.dp))
                                     Spacer(Modifier.width(10.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(when (it.kind) { "assinatura" -> "Plano ${it.plan}"; "codigo" -> "Código ${it.plan} · ${it.days} dia(s)"; else -> "Teste grátis" },

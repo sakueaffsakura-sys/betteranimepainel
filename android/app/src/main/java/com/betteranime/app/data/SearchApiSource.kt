@@ -32,8 +32,12 @@ internal object SearchApiSource {
             CatalogRef(title, path)
         }).distinctBy { it.path }
 
+    private val marks = Regex("\\p{M}+")
+    private val spaces = Regex("\\s+")
     private fun folded(value: String) = Normalizer.normalize(value, Normalizer.Form.NFD)
-        .replace(Regex("\\p{M}+"), "").lowercase(Locale.ROOT).trim().replace(Regex("\\s+"), " ")
+        .replace(marks, "").lowercase(Locale.ROOT).trim().replace(spaces, " ")
+    /** Título "dobrado" (sem acento, minúsculo) para comparar na pesquisa sem refazer a cada letra. */
+    fun fold(value: String) = folded(value)
 
     fun matches(title: String, query: String): Boolean =
         query.isNotBlank() && folded(title).contains(folded(query))

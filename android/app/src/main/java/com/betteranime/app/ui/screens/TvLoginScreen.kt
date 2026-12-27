@@ -102,7 +102,7 @@ internal fun TvLoginScreen(onEmail: () -> Unit, onPlans: () -> Unit) {
                 Spacer(Modifier.height(28.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     TvButton("Entrar com email e senha", Modifier.focusRequester(first), onEmail)
-                    TvButton("👑 Conheça o VIP", Modifier, onPlans)
+                    TvButton("Conheça o VIP", Modifier, onPlans)
                     TvButton("Novo código", Modifier) { round++ }
                 }
             }

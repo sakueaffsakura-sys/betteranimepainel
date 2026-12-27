@@ -162,7 +162,7 @@ private fun CommentRow(c: Cloud.Comment, state: CommentsState, onDelete: (Cloud.
             }
             Spacer(Modifier.height(2.dp))
             if (c.spoiler && c.id !in state.revealed && c.userId != Cloud.userId) {
-                Text("⚠ Spoiler — toque para ver", color = Color(0xFFFFB3B8), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                Text("Spoiler — toque para ver", color = Color(0xFFFFB3B8), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0x33E5484D)).clickable { state.revealed.add(c.id) }
                         .padding(horizontal = 10.dp, vertical = 6.dp))
             } else Text(c.body, color = Color(0xFFDADAE0), fontSize = 14.sp, lineHeight = 19.sp)

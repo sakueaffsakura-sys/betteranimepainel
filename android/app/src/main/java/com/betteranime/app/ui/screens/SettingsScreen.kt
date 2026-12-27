@@ -227,7 +227,7 @@ private fun SuggestionDialog(onClose: () -> Unit) {
         text = {
             Column {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("ideia" to "💡 Ideia", "anime" to "🎬 Anime", "problema" to "🐞 Problema").forEach { (k, l) ->
+                    listOf("ideia" to "Ideia", "anime" to "Anime", "problema" to "Problema").forEach { (k, l) ->
                         Box(Modifier.clip(RoundedCornerShape(14.dp)).background(if (kind == k) BAColors.Underline else Color(0x22FFFFFF))
                             .clickable { kind = k }.padding(horizontal = 10.dp, vertical = 6.dp)) { Text(l, color = Color.White, fontSize = 13.sp) }
                     }

@@ -20,7 +20,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material.icons.outlined.Handshake
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Shield
@@ -111,6 +116,9 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
     var showGallery by remember { mutableStateOf(false) }
     var showBanners by remember { mutableStateOf(false) }
     var editMenu by remember { mutableStateOf(false) }
+    // "Mudar de perfil" (setinha ao lado do nome), no modelo do TikTok.
+    var switchSheet by remember { mutableStateOf(false) }
+    if (switchSheet) ProfileSwitchSheet(onDismiss = { switchSheet = false })
     // 0 = fechado, 1 = digitar o código da TV, 2 = já abre a câmera para ler o QR.
     var tvDialog by remember { mutableIntStateOf(0) }
     if (tvDialog > 0) TvApproveDialog(onClose = { tvDialog = 0 }, scanFirst = tvDialog == 2)
@@ -220,7 +228,9 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                             Spacer(Modifier.width(10.dp))
                             Box(Modifier.size(34.dp).clip(CircleShape).background(Brush.verticalGradient(listOf(Color(0xFFFFD45C), Color(0xFFE2A21B))))
                                 .border(2.dp, Color(0xFFFFF1B8), CircleShape).clickable { com.betteranime.app.ui.SiteNav.vip() },
-                                contentAlignment = Alignment.Center) { Text("👑", fontSize = 16.sp) }
+                                contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.WorkspacePremium, "Meu VIP", tint = Color(0xFF5A3A00), modifier = Modifier.size(19.dp))
+                            }
                         }
                         Spacer(Modifier.weight(1f))
                         Box {
@@ -236,33 +246,28 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                         RoundButton(Icons.Filled.Menu, "Menu", onClick = onMenu)
                     }
                     Column(Modifier.fillMaxWidth().padding(top = 40.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.Bottom) {
+                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.Bottom) {
                         Column(Modifier.weight(1f)) {
                             // Nome do perfil em uso; a setinha troca de perfil.
-                            Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { AppState.choosingProfile = true }.padding(end = 4.dp),
+                            Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { switchSheet = true }.padding(end = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Text(AppState.profileName.ifBlank { AppState.displayName }, color = Color.White, fontSize = 31.sp,
                                     fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                                 if (card?.verified == true) { Spacer(Modifier.width(6.dp)); VerifiedBadge(22.dp) }
-                                Icon(Icons.Filled.ArrowDropDown, "Trocar perfil", tint = Color.White, modifier = Modifier.size(30.dp))
+                                Icon(Icons.Filled.KeyboardArrowDown, "Mudar de perfil", tint = Color.White, modifier = Modifier.size(28.dp))
                             }
                             val handle = "@" + AppState.email.substringBefore('@').ifBlank { AppState.displayName }
                             Text(handle, color = Color(0xFFB9BCCB), fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { copy("Usuário", handle) })
-                            Spacer(Modifier.height(16.dp))
-                            // Números: Seguindo, Seguidores e episódios assistidos.
-                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                Stat(card?.following, "Seguindo") { com.betteranime.app.ui.SiteNav.open("/amigos") }
-                                Stat(card?.followers, "Seguidores") { com.betteranime.app.ui.SiteNav.open("/amigos") }
-                                Stat(AppState.watched.values.sumOf { it.size }, "Assistidos") { com.betteranime.app.ui.SiteNav.history() }
-                            }
                         }
                         // Foto com o "+" para trocar e o balão VIP para quem é VIP.
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            val bubble = if (AppState.isVip) "VIP 👑" else null
-                            if (bubble != null) {
-                                Box(Modifier.offset(x = 6.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xF2EEF0F7)).padding(horizontal = 14.dp, vertical = 7.dp)) {
-                                    Text(bubble, color = Color(0xFF1B1D2A), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            if (AppState.isVip) {
+                                Row(Modifier.offset(x = 6.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xF2EEF0F7)).padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.WorkspacePremium, null, tint = Color(0xFFC98A0B), modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("VIP", color = Color(0xFF1B1D2A), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 Spacer(Modifier.height(6.dp))
                             }
@@ -285,6 +290,15 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                                 ) { Icon(Icons.Filled.Add, "Trocar foto", tint = Color.White, modifier = Modifier.size(22.dp)) }
                             }
                         }
+                    }
+                    // Números: Seguindo, Seguidores e episódios assistidos (linha inteira: a foto não corta mais nenhum).
+                    val watchedCount by remember { derivedStateOf { AppState.watched.values.sumOf { it.size } } }
+                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Stat(card?.following, "Seguindo") { com.betteranime.app.ui.SiteNav.open("/amigos") }
+                        StatDivider()
+                        Stat(card?.followers, "Seguidores") { com.betteranime.app.ui.SiteNav.open("/amigos") }
+                        StatDivider()
+                        Stat(watchedCount, "Assistidos") { com.betteranime.app.ui.SiteNav.history() }
                     }
                     Row(Modifier.padding(start = 20.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.clip(RoundedCornerShape(14.dp)).clickable { com.betteranime.app.ui.SiteNav.vip() }) { StatusChip() }
@@ -317,14 +331,14 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                 Label(Icons.Filled.Email, buildAnnotatedString { append("Email "); withStyle(SpanStyle(color = LabelDim)) { append("(não editável)") } })
                 Field(AppState.email, {}, "Email", readOnly = true, trailing = Icons.Outlined.ContentCopy, onTrailing = { copy("Email", AppState.email) })
                 Spacer(Modifier.height(22.dp))
-                // Código de parceiro (de quem indicou o app): uma vez por conta.
-                Label(Icons.Outlined.Redeem, "Código de parceiro")
+                // Resgatar código (de parceiro): uma vez por conta.
+                Label(Icons.Outlined.Redeem, "Resgatar código")
                 if (usedCode != null) {
                     Field(usedCode.orEmpty(), {}, "Código", readOnly = true)
-                    Text("Código já usado nesta conta. Obrigado por apoiar o parceiro!", color = Color(0xFF8E93A6), fontSize = 12.sp,
+                    Text("Código já resgatado nesta conta. Obrigado pelo apoio!", color = Color(0xFF8E93A6), fontSize = 12.sp,
                         modifier = Modifier.padding(top = 6.dp))
                 } else Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { Field(refCode, { refCode = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(20) }, "Ex.: OTTAKU") }
+                    Box(Modifier.weight(1f)) { Field(refCode, { refCode = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(20) }, "Digite o código") }
                     Spacer(Modifier.width(10.dp))
                     Box(Modifier.height(56.dp).clip(RoundedCornerShape(14.dp)).background(if (refCode.length >= 3 && !refBusy) SaveBlueEnd else Color(0x332A4CF0))
                         .clickable(enabled = refCode.length >= 3 && !refBusy) {
@@ -332,11 +346,11 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                             scope.launch {
                                 val r = runCatching { Cloud.useReferral(refCode) }.getOrElse { "Sem conexão. Tente de novo." }
                                 refBusy = false
-                                if (r.isBlank()) { usedCode = refCode; toast("Código $refCode ativado!") } else toast(r)
+                                if (r.isBlank()) { usedCode = refCode; toast("Código $refCode resgatado!") } else toast(r)
                             }
                         }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
                         if (refBusy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                        else Text("Usar", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        else Text("Resgatar", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 Spacer(Modifier.height(22.dp))
@@ -458,13 +472,16 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
 /** Selo da equipe (Parceiro, Uploader ou Moderador). */
 @Composable
 internal fun RoleChip(role: String) {
-    val (label, color) = when (role) {
-        "parceiro" -> "🤝 PARCEIRO" to Color(0xFF34D399)
-        "uploader" -> "⬆ UPLOADER" to Color(0xFF60A5FA)
-        else -> "🛡 MODERADOR" to Color(0xFFF472B6)
+    val (label, color, icon) = when (role) {
+        "parceiro" -> Triple("PARCEIRO", Color(0xFF34D399), Icons.Outlined.Handshake)
+        "uploader" -> Triple("UPLOADER", Color(0xFF60A5FA), Icons.Outlined.CloudUpload)
+        else -> Triple("MODERADOR", Color(0xFFF472B6), Icons.Outlined.Shield)
     }
-    Box(Modifier.clip(RoundedCornerShape(14.dp)).background(color.copy(alpha = 0.16f))
-        .border(1.dp, color.copy(alpha = 0.6f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 5.dp)) {
+    Row(Modifier.clip(RoundedCornerShape(14.dp)).background(color.copy(alpha = 0.16f))
+        .border(1.dp, color.copy(alpha = 0.6f), RoundedCornerShape(14.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(15.dp))
+        Spacer(Modifier.width(5.dp))
         Text(label, color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
@@ -482,14 +499,22 @@ private fun StatusChip() {
             .padding(horizontal = 12.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(if (vip) "👑 VIP" else "MEMBRO", color = if (vip) Gold else BAColors.AccentLight, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Icon(if (vip) Icons.Filled.WorkspacePremium else Icons.Outlined.PersonOutline, null, tint = if (vip) Gold else BAColors.AccentLight,
+            modifier = Modifier.size(15.dp))
+        Spacer(Modifier.width(5.dp))
+        Text(if (vip) "VIP" else "MEMBRO", color = if (vip) Gold else BAColors.AccentLight, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         if (until != null) Text("  ·  até $until", color = Color(0xFFD9C27A), fontSize = 12.sp)
     }
 }
 
 @Composable
+private fun StatDivider() {
+    Box(Modifier.padding(horizontal = 16.dp).width(1.dp).height(26.dp).background(Color(0x33FFFFFF)))
+}
+
+@Composable
 private fun Stat(value: Int?, label: String, onClick: () -> Unit) {
-    Column(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 2.dp)) {
+    Column(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 2.dp, horizontal = 2.dp)) {
         Text(value?.let { java.text.NumberFormat.getIntegerInstance(java.util.Locale("pt", "BR")).format(it) } ?: "–",
             color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Text(label, color = Color(0xFFB9BCCB), fontSize = 13.sp, maxLines = 1, softWrap = false)

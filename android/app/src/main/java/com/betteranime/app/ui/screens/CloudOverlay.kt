@@ -1,5 +1,9 @@
 package com.betteranime.app.ui.screens
 
+import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
 import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -205,7 +209,7 @@ private fun NotificationsDialog(context: Context) {
     n.roomLink?.let { link ->
         AlertDialog(
             onDismissRequest = {},
-            icon = { Text("🍿", fontSize = 34.sp) },
+            icon = { Icon(Icons.Outlined.LiveTv, null, tint = Color(0xFF5B8CFF), modifier = Modifier.size(36.dp)) },
             title = { Text(n.about, fontWeight = FontWeight.Bold) },
             text = { Text(n.message) },
             confirmButton = { TextButton(onClick = { done(); com.betteranime.app.ui.SiteNav.open(link) }) { Text("Entrar", fontWeight = FontWeight.Bold) } },
@@ -215,7 +219,7 @@ private fun NotificationsDialog(context: Context) {
         return
     }
     val vip = n.kind == "vip"
-    val crown: (@Composable () -> Unit)? = if (vip) { { Text("👑", fontSize = 34.sp) } } else null
+    val crown: (@Composable () -> Unit)? = if (vip) { { Icon(Icons.Filled.WorkspacePremium, null, tint = Color(0xFFF5C542), modifier = Modifier.size(36.dp)) } } else null
     AlertDialog(
         onDismissRequest = {},
         icon = crown,
