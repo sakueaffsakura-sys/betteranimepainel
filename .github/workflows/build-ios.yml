@@ -5,6 +5,10 @@ on:
     branches: [main, ios-app]
     paths: ["ios/**", ".github/workflows/build-ios.yml"]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Máquina Mac do GitHub (macos-15-intel, macos-15, macos-26)"
+        default: macos-15-intel
 
 permissions:
   contents: read
@@ -15,7 +19,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: ${{ github.event.inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
