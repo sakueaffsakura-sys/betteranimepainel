@@ -730,6 +730,34 @@ object Cloud {
         Unit
     }
 
+    /** Sala pública acontecendo agora (para a tela inicial). */
+    data class LiveRoom(val id: String, val title: String, val animeTitle: String, val art: String, val episodeLabel: String,
+                        val movie: Boolean, val ownerName: String, val ownerAvatar: String, val ownerVerified: Boolean,
+                        val ownerHere: Boolean, val people: Int)
+
+    /**
+     * Salas públicas ao vivo: dono na sala ou alguém assistindo nos últimos 2 min.
+     * Ordem: mais gente primeiro; empate, a que tem o dono presente. Null = sem conexão.
+     */
+    suspend fun liveRooms(): List<LiveRoom>? = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureToken()
+            val a = JSONArray(http("POST", "/rest/v1/rpc/list_rooms", JSONObject().put("p_mine", false).toString(), prefer = ""))
+            (0 until a.length()).mapNotNull { i ->
+                val o = a.optJSONObject(i) ?: return@mapNotNull null
+                val id = o.optString("id")
+                if (!uuid.matches(id)) return@mapNotNull null
+                val here = o.optBoolean("owner_here")
+                val people = maxOf(o.optInt("people"), if (here) 1 else 0)
+                fun str(k: String) = o.optString(k).takeIf { it != "null" }.orEmpty()
+                LiveRoom(id, str("title").ifBlank { "Assistindo " + str("anime_title") }.take(80), str("anime_title").take(120),
+                    str("backdrop").ifBlank { str("poster") }, str("episode_label").take(40), o.optBoolean("movie"),
+                    str("owner_name").ifBlank { "Alguém" }.take(30), str("owner_avatar"), o.optBoolean("owner_verified"), here, people)
+            }.filter { it.ownerHere || it.people > 0 }
+                .sortedWith(compareByDescending<LiveRoom> { it.people }.thenByDescending { it.ownerHere })
+        }.getOrNull()
+    }
+
     /** Cria uma sala para assistir junto e devolve o id. */
     suspend fun createRoom(animeId: String, animeTitle: String, poster: String, episodeId: String, episodeLabel: String,
                            movie: Boolean, language: String, positionSec: Long, public: Boolean): String = withContext(Dispatchers.IO) {

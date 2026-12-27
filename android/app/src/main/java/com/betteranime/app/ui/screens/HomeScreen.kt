@@ -117,6 +117,10 @@ fun HomeScreen(
                 val onlineBanners = catalog.banners
                 val onlinePopular = catalog.popular
                 val onlineReleases = catalog.releases
+                // Capa de cada lançamento pelo título: um mapa só (antes juntava as listas e procurava em cada card).
+                val heroByTitle = remember(onlinePopular, onlineBanners) {
+                    (onlineBanners.asReversed() + onlinePopular.asReversed()).associateBy { it.title }
+                }
                 var refreshEpoch by remember { mutableIntStateOf(0) }
                 val homeLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
                 LaunchedEffect(Unit) {
@@ -211,8 +215,10 @@ fun HomeScreen(
                 }
 
                 // ---------- Continue assistindo ----------
-                val continuing = AppState.history.filter { !it.hidden && it.positionMs > 0 && it.positionMs < it.durationMs }
-                    .distinctBy { it.ref.path }
+                // Recalcula só quando o histórico muda (antes refazia a cada atualização da tela).
+                val continuing by remember { androidx.compose.runtime.derivedStateOf {
+                    AppState.history.filter { !it.hidden && it.positionMs > 0 && it.positionMs < it.durationMs }.distinctBy { it.ref.path }
+                } }
                 if (continuing.isNotEmpty()) {
                     if (bannerCount > 0) Spacer(Modifier.height(43.dp))
                     HomeSectionTitle("CONTINUE ASSISTINDO")
@@ -228,6 +234,9 @@ fun HomeScreen(
                     }
                 }
 
+                // ---------- Salas ao vivo (assistir junto) ----------
+                LiveRoomsSection(cardWidth = (releaseWidth * 0.86f).coerceIn(200.dp, 320.dp), refreshKey = pullTick)
+
                 // ---------- Lançamentos ----------
                 Spacer(Modifier.height(24.dp))
                 HomeSectionTitle("LANÇAMENTOS")
@@ -237,8 +246,8 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (onlineReleases.isNotEmpty()) {
-                        items(onlineReleases, key = { it.key }) { rel ->
-                            val detailHero = (onlinePopular + onlineBanners).firstOrNull { it.title == rel.title }
+                        items(onlineReleases, key = { it.key }, contentType = { "lancamento" }) { rel ->
+                            val detailHero = heroByTitle[rel.title]
                             val ref = rel.detailPath?.let { CatalogRef(rel.title, it, imageUrl = detailHero?.imageUrl.orEmpty()) }
                             ReleaseCardContent(
                                 title = rel.title, episode = rel.episode, cardWidth = releaseWidth,
