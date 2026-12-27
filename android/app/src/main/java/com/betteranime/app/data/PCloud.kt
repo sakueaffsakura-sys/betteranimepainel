@@ -154,14 +154,28 @@ object PCloud {
             val mainName = files.entries.firstOrNull { it.value == fileId }?.key ?: return@runCatching null
             val base = hlsDir ?: return@runCatching null
             val out = java.io.File(base, "${code.takeLast(12)}_$fileId").apply { deleteRecursively(); mkdirs() }
-            fun rewriteMedia(text: String): String = text.lineSequence().joinToString("\n") { raw ->
-                val line = raw.trim()
-                if (line.isEmpty() || line.startsWith("#")) raw
-                else {
+            // Troca cada pedaço pelo endereço pcloud://seg/... Se faltar um pedaço (vídeo ainda subindo),
+            // toca até ali em vez de não abrir nada; o resto entra sozinho quando terminar de subir.
+            fun rewriteMedia(text: String): String {
+                val out = ArrayList<String>()
+                val pending = ArrayList<String>()
+                for (raw in text.lineSequence()) {
+                    val line = raw.trim()
+                    if (line.isEmpty()) continue
+                    if (line.startsWith("#")) {
+                        val perSegment = line.startsWith("#EXTINF") || line.startsWith("#EXT-X-BYTERANGE") ||
+                            line.startsWith("#EXT-X-DISCONTINUITY") || line.startsWith("#EXT-X-PROGRAM-DATE-TIME")
+                        if (perSegment) pending += raw else if (line != "#EXT-X-ENDLIST") out += raw
+                        continue
+                    }
                     val name = line.substringBefore('?').substringAfterLast('/')
-                    val id = files[name] ?: error("pedaço $name não está na pasta do pCloud")
-                    "pcloud://seg/$code/$id"
+                    val id = files[name] ?: runCatching { files[java.net.URLDecoder.decode(name.replace("+", "%2B"), "UTF-8")] }.getOrNull() ?: break
+                    out += pending; pending.clear()
+                    out += "pcloud://seg/$code/$id"
                 }
+                require(out.any { it.startsWith("pcloud://") }) { "nenhum pedaço do vídeo está na pasta do pCloud" }
+                out += "#EXT-X-ENDLIST"
+                return out.joinToString("\n")
             }
             val main = download(directUrl)
             require(main.trimStart().startsWith("#EXTM3U")) { "não é um playlist M3U8" }
