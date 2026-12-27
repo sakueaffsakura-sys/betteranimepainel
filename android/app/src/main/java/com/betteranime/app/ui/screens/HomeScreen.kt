@@ -96,6 +96,7 @@ fun HomeScreen(
     val posterWidth = ((screenWidth - 50.dp) / 3f).coerceIn(85.dp, 150.dp)
     val releaseWidth = ((screenWidth - 30.dp) * 0.77f).coerceIn(190.dp, 360.dp)
     val bannerHeight = ((screenWidth - 30.dp) * 0.565f).coerceIn(130.dp, 260.dp)
+    val homeScroll = rememberScrollState()
     var pulling by remember { mutableStateOf(false) }
     var pullTick by remember { mutableIntStateOf(0) }
     StripedScreen {
@@ -108,7 +109,7 @@ fun HomeScreen(
             Column(
                 Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(homeScroll)
                     .navigationBarsPadding()
             ) {
                 Spacer(Modifier.height(24.dp))
@@ -164,7 +165,9 @@ fun HomeScreen(
                     if (!AppState.slideAutoPlay) return@LaunchedEffect
                     while (true) {
                         delay(4000)
-                        if (!pager.isScrollInProgress && bannerCount > 1 && !bannerFocused)
+                        // Modo leve: com a tela rolada para baixo (banner fora da vista), não troca o banner à toa.
+                        val bannerVisible = !com.betteranime.app.data.Perf.lite || homeScroll.value < 600
+                        if (!pager.isScrollInProgress && bannerCount > 1 && !bannerFocused && bannerVisible)
                             pager.animateScrollToPage((pager.currentPage + 1) % bannerCount)
                     }
                 }
