@@ -216,7 +216,7 @@ fun HomeScreen(
 
                 // ---------- Continue assistindo ----------
                 // Recalcula só quando o histórico muda (antes refazia a cada atualização da tela).
-                val continuing by remember { derivedStateOf {
+                val continuing by remember { androidx.compose.runtime.derivedStateOf {
                     AppState.history.filter { !it.hidden && it.positionMs > 0 && it.positionMs < it.durationMs }.distinctBy { it.ref.path }
                 } }
                 if (continuing.isNotEmpty()) {
