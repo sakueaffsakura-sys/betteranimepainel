@@ -167,8 +167,11 @@ object HeroSource {
     }.getOrNull()
 
     private fun sampleFor(width: Int, height: Int): Int {
+        // Modo leve (TV/pouca memória): até 800 px de altura. Capa grande do TMDB (1170 px) ocupa 1/4 da memória
+        // e chega à placa de vídeo bem mais rápido; banners (720 px) ficam iguais.
+        val maxH = if (Perf.lite) 800 else 1280
         var sample = 1
-        while (width / sample > 1280 || height / sample > 1280) sample *= 2
+        while (width / sample > 1280 || height / sample > maxH) sample *= 2
         return sample
     }
 

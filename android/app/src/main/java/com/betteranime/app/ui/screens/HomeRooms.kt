@@ -153,6 +153,8 @@ private fun LiveRoomCard(room: Cloud.LiveRoom, width: Dp) {
 /** Bolinha vermelha piscando (ao vivo). */
 @Composable
 private fun LiveDot() {
+    // TV/modo leve: bolinha fixa (piscando, a tela inicial inteira era redesenhada o tempo todo).
+    if (com.betteranime.app.data.Perf.lite) { Box(Modifier.size(8.dp).clip(CircleShape).background(LiveRed)); return }
     val pulse = rememberInfiniteTransition(label = "ao vivo")
     val a = pulse.animateFloat(1f, 0.25f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "pisca")
     // Lê a animação só no desenho: pisca sem recompor a tela inicial a cada quadro.

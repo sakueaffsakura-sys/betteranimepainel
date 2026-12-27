@@ -633,7 +633,8 @@ private fun EpisodeVideo(
                     lastSaved = now
                     if (player.isPlaying) AppState.recordPlayback(latestRef, latestEpisode, language, pos, dur)
                 }
-                delay(if (controls || seeking || watchIntro) 250 else 1_000)
+                // TV/modo leve: com os controles escondidos, confere a abertura 2x por segundo (antes 4x, redesenhando o player).
+                delay(if (controls || seeking) 250 else if (watchIntro) (if (com.betteranime.app.data.Perf.lite) 500L else 250L) else 1_000)
             }
         }
     }
@@ -743,17 +744,24 @@ private fun EpisodeVideo(
         }
         .focusable()) {
         if (player != null) {
+            // TV: SurfaceView (o vídeo vai direto para a tela, sem passar pela placa de vídeo do app). Com TextureView
+            // cada quadro era copiado e redesenhado junto com os botões, o que travava TV Box fraca. Na TV o zoom
+            // usa o modo "preencher" do player; no celular continua o zoom de 1,2x.
             AndroidView(factory = { ctx ->
-                (LayoutInflater.from(ctx).inflate(R.layout.ba_player_view, null, false) as PlayerView).apply {
+                (LayoutInflater.from(ctx).inflate(if (tvRemote) R.layout.ba_player_view_tv else R.layout.ba_player_view, null, false) as PlayerView).apply {
                     useController = false
                     this.player = player
                 }
-            }, modifier = Modifier.matchParentSize().graphicsLayer {
+            }, modifier = Modifier.matchParentSize().then(if (tvRemote) Modifier else Modifier.graphicsLayer {
                 scaleX = if (zoomed) 1.2f else 1f
                 scaleY = if (zoomed) 1.2f else 1f
-            }, onReset = null, onRelease = { it.player = null; it.keepScreenOn = false },
+            }), onReset = null, onRelease = { it.player = null; it.keepScreenOn = false },
                 // Tela ligada enquanto o vídeo toca (antes o celular podia apagar no meio do episódio).
-                update = { it.player = player; it.keepScreenOn = playing || buffering })
+                update = {
+                    it.player = player; it.keepScreenOn = playing || buffering
+                    if (tvRemote) it.resizeMode = if (zoomed) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                        else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                })
         }
         // Marca d'água: logo azul no canto nos primeiros segundos do episódio; depois some e o vídeo segue limpo.
         val markMs = com.betteranime.app.data.Watermark.seconds * 1000L

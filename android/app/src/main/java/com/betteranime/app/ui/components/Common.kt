@@ -69,7 +69,9 @@ import androidx.compose.ui.graphics.asImageBitmap
  */
 @Composable
 fun StripedScreen(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().background(BAColors.Background)) {
+    // As listras já pintam a tela toda (fundo opaco): sem cor por baixo, uma pintura a menos por quadro.
+    val custom = com.betteranime.app.data.Appearance.background != null
+    Box(Modifier.fillMaxSize().then(if (custom) Modifier.background(BAColors.Background) else Modifier)) {
         AppBackground(Modifier.matchParentSize())
         content()
     }
@@ -90,7 +92,9 @@ fun AppBackground(modifier: Modifier = Modifier) {
 @Composable
 fun StripesBackground(modifier: Modifier = Modifier) {
     val stripe = com.betteranime.app.data.Appearance.stripeColor
-    Box(modifier.graphicsLayer().drawWithCache {
+    // Camada própria guardada como imagem pronta: as ~300 listras são desenhadas uma vez só, e não a cada
+    // quadro em que algo se mexe por cima (rolar, foco do controle, banner). Na TV isso era o mais pesado.
+    Box(modifier.graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen).drawWithCache {
         val w = size.width; val h = size.height
         val top = Brush.verticalGradient(listOf(Color(0xFF0E1A33), Color(0xFF0B1328), BAColors.Background), endY = h)
         val gap = 4.5.dp.toPx(); val line = 1.2.dp.toPx()

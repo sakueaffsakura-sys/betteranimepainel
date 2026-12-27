@@ -91,16 +91,22 @@ object PlayerFactory {
                 if (mediaItem.localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8) hls.createMediaSource(mediaItem)
                 else other.createMediaSource(mediaItem)
         }
+        // Modo leve (TV Box/pouca memória): até 50 s à frente e no máximo 40 MB na memória. Antes guardava até
+        // 2 min de vídeo (dezenas de MB) e a TV Box parava para limpar memória, travando imagem e controle.
+        val lite = Perf.lite
         val load = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* mínimo à frente */ 40_000,
-                /* máximo à frente */ 120_000,
-                /* para começar */ 1_000,
-                /* para voltar após travar */ 2_000
+                /* mínimo à frente */ if (lite) 20_000 else 40_000,
+                /* máximo à frente */ if (lite) 50_000 else 120_000,
+                /* para começar */ if (lite) 1_500 else 1_000,
+                /* para voltar após travar */ if (lite) 3_000 else 2_000
             )
-            .setPrioritizeTimeOverSizeThresholds(true)
+            .apply { if (lite) setTargetBufferBytes(40 * 1024 * 1024) }
+            .setPrioritizeTimeOverSizeThresholds(!lite)
             .build()
-        return ExoPlayer.Builder(app)
+        // Se o decodificador de vídeo da TV Box falhar ao abrir, tenta o próximo do aparelho em vez de dar erro.
+        val renderers = androidx.media3.exoplayer.DefaultRenderersFactory(app).setEnableDecoderFallback(true)
+        return ExoPlayer.Builder(app, renderers)
             .setMediaSourceFactory(sources)
             .setLoadControl(load)
             // Foco de áudio: pausa em ligação ou quando outro app toca som e volta depois.

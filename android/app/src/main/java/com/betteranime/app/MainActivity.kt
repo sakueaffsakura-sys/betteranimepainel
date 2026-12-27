@@ -47,6 +47,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         com.betteranime.app.data.CrashReporter.install(this)
+        // Modo leve na TV e em aparelho com pouca memória (decidido uma vez, antes da primeira tela).
+        com.betteranime.app.data.Perf.init(this)
         com.betteranime.app.data.Net.start(this)
         com.betteranime.app.data.DataSaver.init(this)
         if (savedInstanceState == null) takeOpenPath(intent)
@@ -80,5 +82,7 @@ class MainActivity : ComponentActivity() {
                 BetterAnimeApp()
             }
         }
+        // Modo leve: as telas já pintam o próprio fundo; sem o fundo da janela, a TV Box pinta a tela uma vez a menos por quadro.
+        if (com.betteranime.app.data.Perf.lite) window.setBackgroundDrawable(null)
     }
 }

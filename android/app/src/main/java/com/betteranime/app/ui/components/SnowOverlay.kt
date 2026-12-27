@@ -24,6 +24,8 @@ import kotlin.random.Random
 @Composable
 fun SnowOverlay(modifier: Modifier = Modifier) {
     if (Appearance.seasonal != "natal") return
+    // Na TV a neve redesenhava a tela inteira sem parar e deixava o controle lento: lá fica desligada.
+    if (com.betteranime.app.data.Perf.tv) return
     val flake: ImageBitmap = ImageBitmap.imageResource(R.drawable.snowflake)
     val context = androidx.compose.ui.platform.LocalContext.current
     val lowEnd = remember {
