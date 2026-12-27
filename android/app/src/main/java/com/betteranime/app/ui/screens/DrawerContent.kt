@@ -49,6 +49,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -80,6 +83,9 @@ private val SocialGrey = Color(0xFF9A98AA)
 @Composable
 fun DrawerContent(current: Route, onNavigate: (Route) -> Unit, onLogout: () -> Unit) {
     val context = LocalContext.current
+    // Trocar perfil pelo menu: a mesma janela "Mudar de perfil" do perfil (sem sair da tela).
+    var switchSheet by remember { mutableStateOf(false) }
+    if (switchSheet) ProfileSwitchSheet(onDismiss = { switchSheet = false })
     fun openLink(key: String) {
         val url = AppState.socialLinks[key].orEmpty()
         if (url.isBlank()) { Toast.makeText(context, "Link ainda não configurado.", Toast.LENGTH_SHORT).show(); return }
@@ -110,7 +116,7 @@ fun DrawerContent(current: Route, onNavigate: (Route) -> Unit, onLogout: () -> U
                     Column(Modifier.fillMaxWidth()) {
                         // ---------- Perfil ----------
                         Row(
-                            Modifier.fillMaxWidth().clickable { AppState.choosingProfile = true }
+                            Modifier.fillMaxWidth().clickable { switchSheet = true }
                                 .padding(start = 16.dp, top = 20.dp, end = 14.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -122,7 +128,7 @@ fun DrawerContent(current: Route, onNavigate: (Route) -> Unit, onLogout: () -> U
                                 Text(AppState.profileName, color = NameColor, fontSize = 19.sp, fontWeight = FontWeight.Bold,
                                     lineHeight = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Spacer(Modifier.height(4.dp))
-                                Text("@" + AppState.email.substringBefore('@').ifBlank { AppState.displayName },
+                                Text(com.betteranime.app.data.Privacy.handle(AppState.displayName),
                                     color = HandleColor, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -195,7 +201,7 @@ fun DrawerContent(current: Route, onNavigate: (Route) -> Unit, onLogout: () -> U
                                 thumbContent = null
                             )
                         }
-                        DrawerItem(Icons.Outlined.SwitchAccount, "Trocar perfil", false) { AppState.choosingProfile = true }
+                        DrawerItem(Icons.Outlined.SwitchAccount, "Trocar perfil", false) { switchSheet = true }
                         DrawerItem(Icons.Outlined.Person, "Conta", current == Route.Account) { onNavigate(Route.Account) }
                         DrawerItem(Icons.Outlined.Settings, "Definições", current == Route.Settings) { onNavigate(Route.Settings) }
                         DrawerItem(Icons.AutoMirrored.Outlined.Login, "Deslogar", false) { onLogout() }

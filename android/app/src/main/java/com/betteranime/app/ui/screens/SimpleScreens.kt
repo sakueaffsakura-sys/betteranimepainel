@@ -158,15 +158,27 @@ fun SearchScreen(onBack: () -> Unit, onOpenAnime: (CatalogRef) -> Unit) {
         }
         loading = false
     }
-    // Recalcula só quando o termo ou os resultados mudam (antes refazia a cada recomposição).
+    // Recalcula só quando o termo ou os resultados mudam. Aceita as palavras em qualquer ordem
+    // ("piece one" acha One Piece) e põe primeiro o nome igual, depois o que começa com o termo.
     val results = remember(term, remote, entries) {
         val needle = SearchApiSource.fold(term)
-        val local = if (needle.isEmpty()) emptyList() else entries.filter { it.first.contains(needle) }.map { SearchHit(it.second) }
+        val words = needle.split(' ').filter { it.isNotBlank() }
+        val local = if (words.isEmpty()) emptyList() else entries.filter { (t, _) -> words.all { t.contains(it) } }.map { SearchHit(it.second) }
+        fun rank(title: String): Int {
+            val t = SearchApiSource.fold(title)
+            return when {
+                t == needle -> 0
+                t.startsWith(needle) -> 1
+                t.split(' ').any { it.startsWith(needle) } -> 2
+                t.contains(needle) -> 3
+                else -> 4
+            }
+        }
         if (term.isBlank()) emptyList() else (remote + local).groupBy { it.ref.path }.values.map { hits ->
             val first = hits.first()
             val artwork = hits.firstOrNull { it.ref.title == first.ref.title && it.ref.imageUrl.isNotBlank() }?.ref?.imageUrl.orEmpty()
             first.copy(ref = first.ref.copy(imageUrl = artwork))
-        }
+        }.map { it to rank(it.ref.title) }.sortedBy { it.second }.map { it.first }
     }
 
 

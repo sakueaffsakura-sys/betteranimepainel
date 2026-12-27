@@ -31,6 +31,9 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.ui.draw.blur
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Keyboard
@@ -256,7 +259,7 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                                 if (card?.verified == true) { Spacer(Modifier.width(6.dp)); VerifiedBadge(22.dp) }
                                 Icon(Icons.Filled.KeyboardArrowDown, "Mudar de perfil", tint = Color.White, modifier = Modifier.size(28.dp))
                             }
-                            val handle = "@" + AppState.email.substringBefore('@').ifBlank { AppState.displayName }
+                            val handle = com.betteranime.app.data.Privacy.handle(AppState.displayName)
                             Text(handle, color = Color(0xFFB9BCCB), fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { copy("Usuário", handle) })
                         }
@@ -328,8 +331,8 @@ fun AccountScreen(onMenu: () -> Unit, onSearch: () -> Unit) {
                 Field(name, { name = it.take(30) }, "Nome de usuário", trailing = Icons.Outlined.ContentCopy, onTrailing = { copy("Nome", name) },
                     focus = nameFocus)
                 Spacer(Modifier.height(22.dp))
-                Label(Icons.Filled.Email, buildAnnotatedString { append("Email "); withStyle(SpanStyle(color = LabelDim)) { append("(não editável)") } })
-                Field(AppState.email, {}, "Email", readOnly = true, trailing = Icons.Outlined.ContentCopy, onTrailing = { copy("Email", AppState.email) })
+                Label(Icons.Filled.Email, buildAnnotatedString { append("Email "); withStyle(SpanStyle(color = LabelDim)) { append("(privado)") } })
+                PrivateEmailField(AppState.email, onCopy = { copy("Email", AppState.email) })
                 Spacer(Modifier.height(22.dp))
                 // Resgatar código (de parceiro): uma vez por conta.
                 Label(Icons.Outlined.Redeem, "Resgatar código")
@@ -599,6 +602,34 @@ private fun Field(
                 Icon(trailing, "Copiar", tint = LabelBlue, modifier = Modifier.size(24.dp))
             }
         } else Spacer(Modifier.width(10.dp))
+    }
+}
+
+/**
+ * Email protegido: aparece picado e borrado (de••••@g•••.com). O olho mostra o email inteiro
+ * por 8 segundos e esconde sozinho; o botão de copiar copia o email certo.
+ */
+@Composable
+private fun PrivateEmailField(email: String, onCopy: () -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(shown) { if (shown) { kotlinx.coroutines.delay(8_000); shown = false } }
+    val masked = remember(email) { com.betteranime.app.data.Privacy.maskEmail(email) }
+    val blur by androidx.compose.animation.core.animateDpAsState(if (shown) 0.dp else 3.dp, label = "blur")
+    Row(
+        Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(14.dp)).background(ReadOnlyBg)
+            .border(1.5.dp, FieldBorder, RoundedCornerShape(14.dp)).padding(start = 18.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(if (shown) email else masked, color = FieldText, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).then(if (blur > 0.dp) Modifier.blur(blur) else Modifier)
+                .semantics { contentDescription = if (shown) "Email $email" else "Email escondido" })
+        Box(Modifier.size(44.dp).clip(CircleShape).clickable { shown = !shown }, contentAlignment = Alignment.Center) {
+            Icon(if (shown) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                if (shown) "Esconder email" else "Mostrar email", tint = LabelBlue, modifier = Modifier.size(23.dp))
+        }
+        Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onCopy), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.ContentCopy, "Copiar email", tint = LabelBlue, modifier = Modifier.size(22.dp))
+        }
     }
 }
 
