@@ -599,7 +599,7 @@ private fun Field(
                 textStyle = TextStyle(color = FieldText, fontSize = 17.sp),
                 cursorBrush = SolidColor(Color.White),
                 visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-                keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else KeyboardType.Text, autoCorrect = false,
+                keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else KeyboardType.Text, autoCorrectEnabled = false,
                     showKeyboardOnFocus = !tv)
             )
         }
