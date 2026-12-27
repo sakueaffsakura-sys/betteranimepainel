@@ -1,5 +1,6 @@
 package com.betteranime.app.ui.screens
 
+import com.betteranime.app.ui.components.tvFieldEscape
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -239,7 +240,7 @@ private fun SuggestionDialog(onClose: () -> Unit) {
                     androidx.compose.foundation.text.BasicTextField(text, { text = it.take(600) },
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(showKeyboardOnFocus = !com.betteranime.app.data.Perf.tv),
                         textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp),
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White), modifier = Modifier.fillMaxWidth())
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White), modifier = Modifier.fillMaxWidth().tvFieldEscape())
                 }
             }
         },

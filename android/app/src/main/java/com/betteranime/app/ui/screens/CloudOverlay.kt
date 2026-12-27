@@ -288,7 +288,8 @@ private fun MaintenanceScreen(message: String, onRetry: () -> Unit) {
 
 /** O que mudou nesta versão (aparece uma vez depois de atualizar). */
 private val WHATS_NEW = listOf(
-    "TV: a pesquisa dos episódios só abre o teclado quando você aperta OK nela",
+    "TV: a pesquisa de episódios virou um botão; desça direto para os episódios ou aperte OK para pesquisar",
+    "TV: as setas ▲ ▼ sempre saem dos campos de texto (o controle não fica mais preso)",
     "TV: o botão Temporada abre a lista e volta para o lugar certo",
     "TV: ao abrir uma obra o controle já vai para os episódios",
     "TV: um clique por capa; segure OK numa capa para ver mais opções",

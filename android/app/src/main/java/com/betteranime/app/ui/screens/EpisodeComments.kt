@@ -1,5 +1,6 @@
 package com.betteranime.app.ui.screens
 
+import com.betteranime.app.ui.components.tvFieldEscape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -108,7 +109,7 @@ fun LazyListScope.commentItems(state: CommentsState, onSend: () -> Unit, onDelet
                         cursorBrush = SolidColor(Color.White), maxLines = 4,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send, showKeyboardOnFocus = !tv),
                         keyboardActions = KeyboardActions(onSend = { onSend() }),
-                        modifier = Modifier.fillMaxWidth().onFocusChanged { draftFocused = it.isFocused }
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { draftFocused = it.isFocused }.tvFieldEscape()
                     )
                 }
                 Box(Modifier.size(44.dp).clip(CircleShape).clickable(enabled = !state.posting && state.draft.isNotBlank(), onClick = onSend),

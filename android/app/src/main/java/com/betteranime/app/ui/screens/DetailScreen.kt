@@ -2,6 +2,7 @@ package com.betteranime.app.ui.screens
 
 import androidx.compose.material.icons.filled.Share
 import com.betteranime.app.ui.components.focusRing
+import com.betteranime.app.ui.components.tvFieldEscape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -345,26 +346,38 @@ private fun DetailContent(
 
             // ---------------- Pesquisa ----------------
             if (!movie) item {
-                // TV: o teclado só abre quando a pessoa aperta OK na pesquisa. Antes abria sozinho ao passar por ela
-                // com o controle (parecia que o app pulava para outra tela) e não dava para chegar aos episódios.
-                val fieldFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-                val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-                val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
-                var editing by remember { mutableStateOf(false) }
-                var fieldFocused by remember { mutableStateOf(false) }
-                LaunchedEffect(editing) {
-                    if (tv && editing) {
-                        kotlinx.coroutines.delay(40)
-                        runCatching { fieldFocus.requestFocus() }
-                        keyboard?.show()
+                if (tv) {
+                    // TV: a pesquisa é só um botão. Descer passa direto para os episódios; a janela de pesquisa
+                    // (com o teclado) só abre se a pessoa apertar OK nele. Voltar fecha e aplica o que foi digitado.
+                    var searching by remember { mutableStateOf(false) }
+                    val buttonFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+                    var refocus by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+                    LaunchedEffect(refocus) { if (refocus > 0) { kotlinx.coroutines.delay(120); runCatching { buttonFocus.requestFocus() } } }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 10.dp)
+                            .focusRequester(buttonFocus)
+                            .focusRing(RoundedCornerShape(8.dp), grow = 1.01f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { searching = true }
+                            .background(BAColors.SearchField, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 10.dp)
+                            .height(47.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Filled.Search, null, tint = Color(0xFF9A9AA0), modifier = Modifier.size(26.dp))
+                        Spacer(Modifier.width(14.dp))
+                        Text(if (query.isBlank()) "Pesquisar episódio (aperte OK)" else "Pesquisa: $query",
+                            color = if (query.isBlank()) Color(0xFF8E8E94) else Color.White, fontSize = 16.sp, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        if (query.isNotBlank()) Text("OK para mudar", color = Color(0xFF8E8E94), fontSize = 13.sp)
                     }
-                }
-                Row(
+                    if (searching) TvEpisodeSearchDialog(query) { result -> query = result; searching = false; refocus++ }
+                } else Row(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 10.dp, vertical = 10.dp)
-                        .then(if (tv && !editing) Modifier.focusRing(RoundedCornerShape(8.dp), grow = 1.01f)
-                            .clip(RoundedCornerShape(8.dp)).clickable { editing = true } else Modifier)
                         .background(BAColors.SearchField, RoundedCornerShape(8.dp))
                         .padding(horizontal = 10.dp)
                         .height(47.dp),
@@ -373,23 +386,12 @@ private fun DetailContent(
                     Icon(Icons.Filled.Search, null, tint = Color(0xFF9A9AA0), modifier = Modifier.size(26.dp))
                     Spacer(Modifier.width(14.dp))
                     Box(Modifier.weight(1f)) {
-                        if (query.isEmpty()) Text(if (tv && !editing) "Pesquisar episódio (OK)" else "Pesquisa", color = Color(0xFF8E8E94), fontSize = 16.sp)
+                        if (query.isEmpty()) Text("Pesquisa", color = Color(0xFF8E8E94), fontSize = 16.sp)
                         BasicTextField(
                             value = query, onValueChange = { query = it }, singleLine = true,
                             textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
                             cursorBrush = SolidColor(Color.White),
-                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = {
-                                keyboard?.hide()
-                                if (tv) { editing = false; focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }
-                            }),
                             modifier = Modifier.fillMaxWidth()
-                                .focusRequester(fieldFocus)
-                                .focusProperties { canFocus = !tv || editing }
-                                .onFocusChanged { f ->
-                                    if (tv && fieldFocused && !f.isFocused) editing = false
-                                    fieldFocused = f.isFocused
-                                }
                         )
                     }
                 }
@@ -448,6 +450,35 @@ private fun DetailContent(
         }
     }
 
+}
+
+/** TV: janela de pesquisa de episódio (abre só com OK no botão). Voltar ou "Pesquisar" aplicam; "Limpar" tira o filtro. */
+@Composable
+private fun TvEpisodeSearchDialog(initial: String, onDone: (String) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    val field = remember { androidx.compose.ui.focus.FocusRequester() }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(80); runCatching { field.requestFocus() }; keyboard?.show() }
+    AlertDialog(
+        onDismissRequest = { onDone(text.trim()) },
+        containerColor = Color(0xFF16171F),
+        title = { Text("Pesquisar episódio", color = Color.White) },
+        text = {
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(BAColors.SearchField).padding(horizontal = 12.dp, vertical = 14.dp)) {
+                if (text.isEmpty()) Text("Número ou nome do episódio", color = Color(0xFF8E8E94), fontSize = 16.sp)
+                BasicTextField(
+                    value = text, onValueChange = { text = it.take(60) }, singleLine = true,
+                    textStyle = TextStyle(color = Color.White, fontSize = 17.sp),
+                    cursorBrush = SolidColor(Color.White),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keyboard?.hide(); onDone(text.trim()) }),
+                    modifier = Modifier.fillMaxWidth().focusRequester(field).tvFieldEscape()
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onDone(text.trim()) }) { Text("Pesquisar", color = Color.White) } },
+        dismissButton = { TextButton(onClick = { onDone("") }) { Text("Limpar", color = Color(0xFFFF6B7A)) } },
+    )
 }
 
 @Composable
