@@ -31,7 +31,7 @@ fun RemoteArt(url: String, title: String, modifier: Modifier = Modifier, skeleto
     Box(modifier.background(BAColors.Surface), contentAlignment = Alignment.Center) {
         val image = bitmap
         if (image != null) Image(remember(image) { image.asImageBitmap() }, title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else if (loading && skeleton) ArtworkSkeleton(Modifier.fillMaxSize())
+        else if (loading && (skeleton || com.betteranime.app.data.Perf.lite)) ArtworkSkeleton(Modifier.fillMaxSize())
         else if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
         else Text("Imagem indisponível", color = BAColors.TextDim, fontSize = 10.sp)
     }

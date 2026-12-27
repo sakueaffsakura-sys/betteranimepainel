@@ -23,7 +23,7 @@ object ArtCache {
     ) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
-    private val permits = Semaphore(6)
+    private val permits by lazy { Semaphore(if (Perf.lite) 3 else 6) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val inFlight = ConcurrentHashMap<String, Deferred<Bitmap?>>()
     private val writes = AtomicInteger()
@@ -41,7 +41,8 @@ object ArtCache {
         val app = context.applicationContext
         // Economia de dados: não baixa antes da hora (cada capa vem só quando aparece na tela).
         if (DataSaver.active) return
-        urls.filter { it.isNotBlank() }.distinct().forEach { url -> scope.launch { load(app, url) } }
+        // Modo leve: adianta só as primeiras (o resto vem quando aparece), sem ocupar o processador na abertura.
+        urls.filter { it.isNotBlank() }.distinct().take(if (Perf.lite) 8 else Int.MAX_VALUE).forEach { url -> scope.launch { load(app, url) } }
     }
 
     /** Pedidos simultâneos da mesma URL (card + prefetch) compartilham um único download. */

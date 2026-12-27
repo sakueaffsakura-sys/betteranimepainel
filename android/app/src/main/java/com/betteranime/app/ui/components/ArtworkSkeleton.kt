@@ -21,6 +21,11 @@ import androidx.compose.ui.unit.dp
 /** Placeholder cinza, com pulsação discreta. Sem ícones ou texto de progresso fictício. */
 @Composable
 fun ArtworkSkeleton(modifier: Modifier = Modifier) {
+    if (com.betteranime.app.data.Perf.lite) {
+        Box(modifier.drawBehind { drawRoundRect(Color(0xFF2A2A30), cornerRadius = CornerRadius(4.dp.toPx())) }
+            .semantics { contentDescription = "Carregando imagem" })
+        return
+    }
     val transition = rememberInfiniteTransition(label = "Carregamento de imagem")
     val blend by transition.animateFloat(
         initialValue = 0f,

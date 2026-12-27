@@ -192,9 +192,10 @@ private fun BetterAnimeContent(nav: AppNavigator) {
         if (route != Route.Home) com.betteranime.app.ui.components.BannerAd()
         }
     }
-    if (tv) Box(Modifier.fillMaxSize().background(BAColors.Background)) {
+    if (tv) Box(Modifier.fillMaxSize()) {
         androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
-            androidx.compose.foundation.layout.Spacer(Modifier.width(com.betteranime.app.ui.components.TvRailWidth))
+            // Fundo só na faixa do menu (antes pintava a tela inteira por baixo das telas, que já têm fundo).
+            androidx.compose.foundation.layout.Spacer(Modifier.width(com.betteranime.app.ui.components.TvRailWidth).fillMaxSize().background(BAColors.Background))
             Box(Modifier.weight(1f).fillMaxSize()) { screen() }
         }
         com.betteranime.app.ui.components.TvNavRail(route, railFocus, onNavigate = { nav.goTopLevel(it) }, onSearch = { nav.push(Route.Search) })
