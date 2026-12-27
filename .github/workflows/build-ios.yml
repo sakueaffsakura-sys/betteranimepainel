@@ -33,7 +33,10 @@ jobs:
           swift --version
 
       - name: XcodeGen
-        run: brew install xcodegen
+        run: |
+          curl -sSL -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q xcodegen.zip -d "$RUNNER_TEMP/xg"
+          echo "$RUNNER_TEMP/xg/xcodegen/bin" >> "$GITHUB_PATH"
 
       - name: Gerar projeto
         working-directory: ios
