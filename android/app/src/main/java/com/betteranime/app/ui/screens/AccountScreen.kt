@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.border
 import androidx.compose.ui.focus.onFocusChanged
+import com.betteranime.app.ui.components.tvFieldEscape
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -595,6 +596,7 @@ private fun Field(
                 value = value, onValueChange = onChange, readOnly = readOnly, singleLine = true,
                 modifier = Modifier.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
                     .onFocusChanged { fieldFocused = it.isFocused }
+                    .tvFieldEscape()
                     .semantics { contentDescription = hint },
                 textStyle = TextStyle(color = FieldText, fontSize = 17.sp),
                 cursorBrush = SolidColor(Color.White),

@@ -19,6 +19,10 @@ import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.invalidateDraw
 import kotlinx.coroutines.launch
+import androidx.compose.ui.composed
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.focus.FocusEventModifierNode
@@ -88,6 +92,22 @@ private class FocusRingNode(var shape: Shape, var grow: Float) : Modifier.Node()
         val inner = androidx.compose.ui.geometry.Size((size.width - w).coerceAtLeast(0f), (size.height - w).coerceAtLeast(0f))
         val outline = shape.createOutline(inner, layoutDirection, this)
         translate(w / 2, w / 2) { drawOutline(outline, Color.White, style = Stroke(w)) }
+    }
+}
+
+/**
+ * TV: as setas ▲ ▼ sempre saem do campo de texto. Com alguns controles o campo "engolia" a seta e o foco
+ * ficava preso nele. No celular não muda nada.
+ */
+fun Modifier.tvFieldEscape(): Modifier = if (!com.betteranime.app.data.Perf.tv) this else this.composed {
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    onPreviewKeyEvent { e ->
+        if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        when (e.key) {
+            androidx.compose.ui.input.key.Key.DirectionDown -> focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
+            androidx.compose.ui.input.key.Key.DirectionUp -> focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Up)
+            else -> false
+        }
     }
 }
 

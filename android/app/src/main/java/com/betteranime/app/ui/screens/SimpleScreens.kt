@@ -1,5 +1,6 @@
 package com.betteranime.app.ui.screens
 
+import com.betteranime.app.ui.components.tvFieldEscape
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Mic
 import android.widget.Toast
@@ -209,7 +210,8 @@ fun SearchScreen(onBack: () -> Unit, onOpenAnime: (CatalogRef) -> Unit) {
                         singleLine = true,
                         textStyle = TextStyle(color = Color.White, fontSize = 17.sp),
                         cursorBrush = SolidColor(accent),
-                        modifier = Modifier.fillMaxWidth()
+                        // TV: ▼ sai do campo para os resultados (antes o controle podia ficar preso no campo).
+                        modifier = Modifier.fillMaxWidth().tvFieldEscape()
                     )
                 }
                 if (query.isEmpty()) {
