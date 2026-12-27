@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalConfiguration
@@ -203,12 +204,23 @@ private fun DetailContent(
     isNew: (Int) -> Boolean = { false },
     cover: @Composable (Modifier) -> Unit
 ) {
+    val context = LocalContext.current
     val coverWidth = (LocalConfiguration.current.screenWidthDp.dp * 0.36f).coerceIn(102.dp, 180.dp)
     // Filme não tem temporada: some o seletor de temporada, a ordenação e a pesquisa; a linha vira "Assistir filme".
     val movie = releaseDay.startsWith("Filme")
 
     var numberAsc by remember { mutableStateOf(true) }
     var statusAsc by remember { mutableStateOf(true) }
+    // TV: ao abrir a obra, o controle já fica no primeiro episódio (antes precisava apertar uma seta primeiro).
+    val tv = remember { com.betteranime.app.ui.components.Tv.isTv(context) }
+    val firstEpisodeFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var tvFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(tv, episodeList.isNotEmpty()) {
+        if (tv && episodeList.isNotEmpty() && !tvFocused) {
+            kotlinx.coroutines.delay(200)
+            if (runCatching { firstEpisodeFocus.requestFocus() }.isSuccess) tvFocused = true
+        }
+    }
     var query by remember(selectedSeason) { mutableStateOf("") }
 
     val episodes = episodeList
@@ -355,6 +367,7 @@ private fun DetailContent(
                         Modifier
                             .fillMaxWidth()
                             .height(58.dp)
+                            .then(if (ep === episodes.firstOrNull()) Modifier.focusRequester(firstEpisodeFocus) else Modifier)
                             .focusRing(RoundedCornerShape(4.dp), grow = 1.02f)
                             .clickable { onEpisode(ep) }
                             .padding(horizontal = 14.dp),

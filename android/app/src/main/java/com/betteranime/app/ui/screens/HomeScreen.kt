@@ -46,6 +46,10 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -154,11 +158,13 @@ fun HomeScreen(
                 val bannerCount = onlineBanners.size
                 val pager = rememberPagerState(pageCount = { bannerCount })
                 val slideScope = rememberCoroutineScope()
+                // TV: com o controle em cima do banner, ele não passa sozinho e ◀ ▶ trocam o banner.
+                var bannerFocused by remember { mutableStateOf(false) }
                 LaunchedEffect(pager, AppState.slideAutoPlay, bannerCount) {
                     if (!AppState.slideAutoPlay) return@LaunchedEffect
                     while (true) {
                         delay(4000)
-                        if (!pager.isScrollInProgress && bannerCount > 1)
+                        if (!pager.isScrollInProgress && bannerCount > 1 && !bannerFocused)
                             pager.animateScrollToPage((pager.currentPage + 1) % bannerCount)
                     }
                 }
@@ -175,6 +181,19 @@ fun HomeScreen(
                             Modifier
                                 .fillMaxSize()
                                 .focusRing(RoundedCornerShape(8.dp), grow = 1.01f)
+                                .onFocusChanged { bannerFocused = it.hasFocus }
+                                .onPreviewKeyEvent { e ->
+                                    if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                    val to = when (e.key) {
+                                        androidx.compose.ui.input.key.Key.DirectionLeft -> pager.currentPage - 1
+                                        androidx.compose.ui.input.key.Key.DirectionRight -> pager.currentPage + 1
+                                        else -> return@onPreviewKeyEvent false
+                                    }
+                                    // No primeiro banner, ◀ vai para o menu; no último, ▶ não sai do banner.
+                                    if (to < 0) return@onPreviewKeyEvent false
+                                    if (to < bannerCount) slideScope.launch { pager.animateScrollToPage(to) }
+                                    true
+                                }
                                 .clickable {
                                     if (remote != null) onOpenRemote(CatalogRef(remote.title, remote.path, imageUrl = remote.imageUrl))
                                 }

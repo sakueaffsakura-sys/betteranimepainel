@@ -138,6 +138,9 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
     val context = LocalContext.current
     val activity = context.findActivity()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    // TV já é sempre deitada: lá o voltar sai do player (antes tentava girar a tela e não saía).
+    val tvMode = remember { com.betteranime.app.ui.components.Tv.isTv(context) }
+    val rotates = landscape && !tvMode
     // Modo janela (picture-in-picture): só o vídeo, sem controles.
     val inPip = PlayerPip.inPip
     var detail by remember(ref.path, episode.season) { mutableStateOf(DetailSource.snapshot(context, ref, episode.season)) }
@@ -211,7 +214,7 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
             if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
             else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }
-    BackHandler(enabled = landscape) { toggleFullscreen() }
+    BackHandler(enabled = rotates) { toggleFullscreen() }
     LaunchedEffect(activity, landscape) {
         activity?.window?.let { window ->
             val bars = WindowCompat.getInsetsController(window, window.decorView)
@@ -243,7 +246,7 @@ fun CatalogPlayerScreen(ref: CatalogRef, episode: CatalogEpisode, language: Stri
             EpisodeVideo(
                 ref = playbackRef, episode = current, language = selectedLanguage,
                 landscape = landscape, modifier = modifier,
-                onBack = { if (landscape) toggleFullscreen() else onBack() },
+                onBack = { if (rotates) toggleFullscreen() else onBack() },
                 onNext = next?.let { ep -> { playEpisode(ep, selectedLanguage) } },
                 episodes = episodes, onPickEpisode = { ep -> playEpisode(ep, selectedLanguage) },
                 onLanguage = { lang, pos -> carryPosition = pos; selectedLanguage = lang },
@@ -472,6 +475,11 @@ private fun EpisodeVideo(
     androidx.activity.compose.BackHandler(enabled = locked || panel != PlayerPanel.None) {
         if (panel != PlayerPanel.None) panel = PlayerPanel.None else lockHint++
     }
+    // TV: com os controles na tela, o primeiro voltar só esconde os controles (o segundo sai do player).
+    val tvRemote = remember { com.betteranime.app.ui.components.Tv.isTv(context) }
+    androidx.activity.compose.BackHandler(enabled = tvRemote && controls && !locked && panel == PlayerPanel.None && error == null && player != null) {
+        controls = false
+    }
 
     fun retry() {
         player?.let { AppState.recordPlayback(latestRef, latestEpisode, language, it.currentPosition, it.duration) }
@@ -694,12 +702,14 @@ private fun EpisodeVideo(
         else if (p.playWhenReady && p.playbackState != Player.STATE_ENDED) p.pause()
         else { if (p.playbackState == Player.STATE_ENDED) p.seekTo(0); p.play() }
     }
-    fun seekKey(side: Int) {
+    // Segurar ◀ ▶ acelera: 10 s, depois 30 s, depois 1 min por passo.
+    fun seekKey(side: Int, repeat: Int = 0) {
         val p = player ?: return
         if (duration <= 0) return
-        seekFlashSeconds = if (seekFlashSide == side) seekFlashSeconds + 10 else 10
+        val step = when { repeat > 24 -> 60; repeat > 8 -> 30; else -> 10 }
+        seekFlashSeconds = if (seekFlashSide == side) seekFlashSeconds + step else step
         seekFlashSide = side; seekFlashKey++
-        seekTo(p.currentPosition + side * 10_000L)
+        seekTo(p.currentPosition + side * step * 1000L)
     }
     Box(modifier.clipToBounds().background(Color.Black)
         .focusRequester(keyFocus)
@@ -709,14 +719,14 @@ private fun EpisodeVideo(
             when (e.key) {
                 androidx.compose.ui.input.key.Key.MediaPlayPause, androidx.compose.ui.input.key.Key.MediaPlay,
                 androidx.compose.ui.input.key.Key.MediaPause -> { togglePlayKey(); touch++; true }
-                androidx.compose.ui.input.key.Key.MediaFastForward -> { seekKey(1); true }
-                androidx.compose.ui.input.key.Key.MediaRewind -> { seekKey(-1); true }
+                androidx.compose.ui.input.key.Key.MediaFastForward -> { seekKey(1, e.nativeKeyEvent.repeatCount); true }
+                androidx.compose.ui.input.key.Key.MediaRewind -> { seekKey(-1, e.nativeKeyEvent.repeatCount); true }
                 androidx.compose.ui.input.key.Key.MediaNext -> { onNext?.invoke(); onNext != null }
                 else -> if (!controls && panel == PlayerPanel.None) when (e.key) {
                     androidx.compose.ui.input.key.Key.DirectionCenter, androidx.compose.ui.input.key.Key.Enter,
                     androidx.compose.ui.input.key.Key.NumPadEnter -> { togglePlayKey(); controls = true; touch++; true }
-                    androidx.compose.ui.input.key.Key.DirectionLeft -> { seekKey(-1); true }
-                    androidx.compose.ui.input.key.Key.DirectionRight -> { seekKey(1); true }
+                    androidx.compose.ui.input.key.Key.DirectionLeft -> { seekKey(-1, e.nativeKeyEvent.repeatCount); true }
+                    androidx.compose.ui.input.key.Key.DirectionRight -> { seekKey(1, e.nativeKeyEvent.repeatCount); true }
                     androidx.compose.ui.input.key.Key.DirectionUp, androidx.compose.ui.input.key.Key.DirectionDown -> { controls = true; touch++; true }
                     else -> false
                 } else {
