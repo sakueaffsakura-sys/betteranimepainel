@@ -21,6 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.layout.width
 import com.betteranime.app.ui.screens.AccountScreen
 import com.betteranime.app.ui.screens.AnimeListScreen
 import com.betteranime.app.ui.screens.CalendarScreen
@@ -133,30 +135,33 @@ private fun BetterAnimeContent(nav: AppNavigator) {
 
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // TV: menu fixo de ícones à esquerda (no lugar do menu de arrastar do celular).
+    val tv = remember { com.betteranime.app.ui.components.Tv.isTv(context) }
+    val railFocus = remember { androidx.compose.ui.focus.FocusRequester() }
 
     BackHandler(enabled = drawerState.isOpen || nav.canGoBack) {
         if (drawerState.isOpen) scope.launch { drawerState.close() } else nav.back(route)
     }
+    // Voltar na tela inicial: na TV pergunta antes de sair; no celular, toque duas vezes para sair.
+    var exitAsk by remember { mutableStateOf(false) }
+    var lastBack by remember { mutableLongStateOf(0L) }
+    BackHandler(enabled = !drawerState.isOpen && !nav.canGoBack) {
+        if (tv) exitAsk = true
+        else {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - lastBack < 2000) activity?.finish()
+            else { lastBack = now; android.widget.Toast.makeText(context, "Toque em voltar de novo para sair", android.widget.Toast.LENGTH_SHORT).show() }
+        }
+    }
+    if (exitAsk) ExitDialog(onExit = { exitAsk = false; activity?.finish() }, onStay = { exitAsk = false })
 
-    val openMenu: () -> Unit = { scope.launch { drawerState.open() } }
+    val openMenu: () -> Unit = { if (tv) runCatching { railFocus.requestFocus() } else scope.launch { drawerState.open() } }
     val openSearch: () -> Unit = { nav.push(Route.Search) }
     val openAnime: (CatalogRef) -> Unit = { nav.push(Route.OnlineDetail(it)) }
     val resume: (com.betteranime.app.data.WatchEntry) -> Unit = { nav.push(Route.CatalogPlayer(it.ref, it.episode, it.language)) }
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        gesturesEnabled = route !is Route.OnlineDetail,
-        drawerContent = {
-            DrawerContent(
-                current = route,
-                onNavigate = {
-                    scope.launch { drawerState.close() }
-                    nav.goTopLevel(it)
-                },
-                onLogout = { AppState.logout() }
-            )
-        }
-    ) {
+    val screen: @Composable () -> Unit = {
         androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(BAColors.Background)) {
         com.betteranime.app.ui.components.OfflineBar()
         // Com a faixa "Sem internet" no topo, as telas não repetem o espaço da barra de status.
@@ -187,8 +192,47 @@ private fun BetterAnimeContent(nav: AppNavigator) {
         if (route != Route.Home) com.betteranime.app.ui.components.BannerAd()
         }
     }
+    if (tv) Box(Modifier.fillMaxSize().background(BAColors.Background)) {
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
+            androidx.compose.foundation.layout.Spacer(Modifier.width(com.betteranime.app.ui.components.TvRailWidth))
+            Box(Modifier.weight(1f).fillMaxSize()) { screen() }
+        }
+        com.betteranime.app.ui.components.TvNavRail(route, railFocus, onNavigate = { nav.goTopLevel(it) }, onSearch = { nav.push(Route.Search) })
+    } else ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = route !is Route.OnlineDetail,
+        drawerContent = {
+            DrawerContent(
+                current = route,
+                onNavigate = {
+                    scope.launch { drawerState.close() }
+                    nav.goTopLevel(it)
+                },
+                onLogout = { AppState.logout() }
+            )
+        }
+    ) { screen() }
     // Pedido de avaliação para quem ainda não avaliou (5 dias depois de instalar; só na tela inicial).
     com.betteranime.app.ui.components.RateRequest(active = route == Route.Home && !drawerState.isOpen)
+}
+
+/** TV: confirma antes de fechar o app pelo botão voltar (o foco já fica em "Continuar"). */
+@Composable
+private fun ExitDialog(onExit: () -> Unit, onStay: () -> Unit) {
+    val stay = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { delay(80); runCatching { stay.requestFocus() } }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onStay,
+        containerColor = androidx.compose.ui.graphics.Color(0xFF16171F),
+        title = { androidx.compose.material3.Text("Sair do Better Anime?", color = androidx.compose.ui.graphics.Color.White) },
+        text = { androidx.compose.material3.Text("Você pode voltar quando quiser: o app guarda onde você parou.", color = androidx.compose.ui.graphics.Color(0xFFB4B8C7)) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onExit) { androidx.compose.material3.Text("Sair", color = androidx.compose.ui.graphics.Color(0xFFFF6B7A)) } },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onStay, modifier = Modifier.focusRequester(stay)) {
+                androidx.compose.material3.Text("Continuar", color = androidx.compose.ui.graphics.Color.White)
+            }
+        },
+    )
 }
 
 /** Avisa o banco a cada 45 s que a conta está online (só com o app na tela). */
