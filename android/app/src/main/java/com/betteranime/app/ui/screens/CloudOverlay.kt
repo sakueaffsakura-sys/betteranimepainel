@@ -288,14 +288,12 @@ private fun MaintenanceScreen(message: String, onRetry: () -> Unit) {
 
 /** O que mudou nesta versão (aparece uma vez depois de atualizar). */
 private val WHATS_NEW = listOf(
-    "Tela VIP: planos, teste grátis, código VIP de sorteio e histórico",
-    "Nível e conquistas na sua Conta",
-    "Comentários com respostas, curtidas e aviso de spoiler",
-    "Ranking de quem mais assiste e convite para amigos",
-    "Filtros na pesquisa, busca por voz e \"Surpreenda-me\"",
-    "Top 10 nos populares e selo NOVO nos episódios",
-    "Avisos quando alguém responde ou segue você",
-    "Economia de dados, aviso de sem internet e vídeo que continua quando a internet volta",
-    "Barra de volume e timer para desligar no player",
-    "Funciona em TV Android, pelo controle remoto",
+    "TV: menu de ícones na esquerda, o controle já entra no episódio e o voltar sai do player",
+    "Agora instala também em TV Box com Android 7",
+    "Segure ◀ ▶ no controle para avançar ou voltar mais rápido",
+    "Salas ao vivo na tela inicial: veja quem está assistindo junto agora",
+    "Trocar de perfil pela setinha do nome, igual ao TikTok",
+    "Seu e-mail fica escondido no perfil (toque no olho para ver)",
+    "Pesquisa mais rápida, com o nome certo aparecendo primeiro",
+    "Toque em voltar duas vezes para sair do app",
 )

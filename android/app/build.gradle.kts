@@ -12,9 +12,10 @@ android {
 
     defaultConfig {
         applicationId = "com.betteranime.ofc.com"
-        minSdk = 26
+        // Android 7.0+: entra também nas TV Box mais simples (muitas ainda são Android 7).
+        minSdk = 24
         targetSdk = 37
-        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 77
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 78
         versionName = "${versionCode}.0"
     }
 
@@ -52,6 +53,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // java.time (datas) também no Android 7.
+        isCoreLibraryDesugaringEnabled = true
     }
     lint {
         textReport = true
@@ -71,6 +74,7 @@ android {
 
 dependencies {
     // Versões estáveis mais novas (dezembro de 2026).
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     val composeBom = platform("androidx.compose:compose-bom:2026.08.00")
     implementation(composeBom)
 
