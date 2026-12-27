@@ -238,7 +238,7 @@ enum TMDB {
     static func preferred(_ item: JSON) -> String {
         let original = item.str("poster_src").trimmed
         let srcset = item.str("poster_srcset").split(separator: ",").map {
-            String($0.trimmed.split(separator: " ").first ?? "")
+            String(String($0).trimmed.split(separator: " ").first ?? "")
         }.filter { file($0) != nil }
         guard let name = file(original) ?? srcset.first.flatMap(file) else { return "" }
         let same = srcset.filter { file($0) == name }

@@ -80,9 +80,12 @@ extension String {
         folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pt_BR"))
             .lowercased().split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
     }
-    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
     func matches(_ pattern: String) -> Bool { range(of: "^(?:\(pattern))$", options: .regularExpression) != nil }
     var urlQueryEncoded: String { addingPercentEncoding(withAllowedCharacters: .urlQueryValueAllowed) ?? self }
+}
+
+extension StringProtocol {
+    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 
 extension CharacterSet {
