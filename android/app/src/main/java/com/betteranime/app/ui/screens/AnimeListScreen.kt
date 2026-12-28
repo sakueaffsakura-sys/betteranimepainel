@@ -153,8 +153,10 @@ fun AnimeListScreen(onMenu: () -> Unit, onSearch: () -> Unit, onOpenAnime: (Cata
                     else if (currentList.value.size == lastFilteredCount) emptyStreak + 1 else 0
                 lastFilteredCount = currentList.value.size
             }
+            // TV: capas do tamanho das da Netflix (umas 6 por linha). Antes eram só 2 por linha e cada capa ocupava meia tela.
+            val tvGrid = com.betteranime.app.data.Perf.tv
             LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
+                columns = if (tvGrid) GridCells.Adaptive(128.dp) else GridCells.Fixed(2),
                 state = gridState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 9.dp, bottom = 24.dp),
@@ -206,7 +208,7 @@ fun AnimeListScreen(onMenu: () -> Unit, onSearch: () -> Unit, onOpenAnime: (Cata
                     CatalogPoster(anime, onClick = { onOpenAnime(anime) }, expand = true)
                 }
                 if (loading) {
-                    items(2) { ArtworkSkeleton(Modifier.fillMaxWidth().aspectRatio(103f / 160f)) }
+                    items(if (tvGrid) 6 else 2) { ArtworkSkeleton(Modifier.fillMaxWidth().aspectRatio(103f / 160f)) }
                 } else {
                     if (failure != null || incomplete) item(span = { GridItemSpan(maxLineSpan) }) {
                         Column {
