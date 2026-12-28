@@ -105,6 +105,15 @@ private fun BetterAnimeContent(nav: AppNavigator) {
             nav.push(Route.Site(pendingPath))
         }
     }
+    // Veio do "Continuar assistindo" da tela inicial da TV: abre o player no episódio (depois de entrar no perfil).
+    val pendingResume = SiteNav.pendingResume
+    LaunchedEffect(pendingResume, AppState.signedIn, AppState.choosingProfile) {
+        if (pendingResume != null && AppState.signedIn && !AppState.choosingProfile) {
+            SiteNav.pendingResume = null
+            AppState.history.firstOrNull { com.betteranime.app.data.WatchNext.key(it) == pendingResume }
+                ?.let { nav.push(Route.CatalogPlayer(it.ref, it.episode, it.language)) }
+        }
+    }
     // "Online" para os amigos enquanto o app está aberto (na página do site, o próprio site avisa).
     OnlineHeartbeat(paused = route is Route.Site)
     if (route is Route.Site) {

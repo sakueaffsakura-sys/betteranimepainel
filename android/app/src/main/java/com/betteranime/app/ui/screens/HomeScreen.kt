@@ -95,8 +95,10 @@ fun HomeScreen(
     onPlay: (CatalogRef, CatalogEpisode, String) -> Unit,
 ) {
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
-    val posterWidth = ((screenWidth - 50.dp) / 3f).coerceIn(85.dp, 150.dp)
-    val releaseWidth = ((screenWidth - 30.dp) * 0.77f).coerceIn(190.dp, 360.dp)
+    // TV: capas no tamanho de app de TV (umas 7 por tela), em vez de 3 por tela como no celular.
+    val tvHome = com.betteranime.app.data.Perf.tv
+    val posterWidth = if (tvHome) 124.dp else ((screenWidth - 50.dp) / 3f).coerceIn(85.dp, 150.dp)
+    val releaseWidth = if (tvHome) 270.dp else ((screenWidth - 30.dp) * 0.77f).coerceIn(190.dp, 360.dp)
     val bannerHeight = ((screenWidth - 30.dp) * 0.565f).coerceIn(130.dp, 260.dp)
     val homeScroll = rememberScrollState()
     var pulling by remember { mutableStateOf(false) }
