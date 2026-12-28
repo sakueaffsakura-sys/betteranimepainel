@@ -288,6 +288,7 @@ private fun MaintenanceScreen(message: String, onRetry: () -> Unit) {
 
 /** O que mudou nesta versão (aparece uma vez depois de atualizar). */
 private val WHATS_NEW = listOf(
+    "TV: capas da Lista de animes e dos Filmes no tamanho certo (umas 6 por linha)",
     "TV: a pesquisa de episódios virou um botão; desça direto para os episódios ou aperte OK para pesquisar",
     "TV: as setas ▲ ▼ sempre saem dos campos de texto (o controle não fica mais preso)",
     "TV: o botão Temporada abre a lista e volta para o lugar certo",
