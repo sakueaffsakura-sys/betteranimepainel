@@ -39,6 +39,10 @@ class MainActivity : ComponentActivity() {
 
     /** Notificação de convite: guarda a sala para o app abrir assim que estiver pronto. */
     private fun takeOpenPath(intent: android.content.Intent?) {
+        intent?.getStringExtra(com.betteranime.app.data.WatchNext.EXTRA_RESUME)?.let { key ->
+            intent.removeExtra(com.betteranime.app.data.WatchNext.EXTRA_RESUME)
+            if (key.length < 600) com.betteranime.app.ui.SiteNav.pendingResume = key
+        }
         val path = intent?.getStringExtra(com.betteranime.app.data.NotifyWorker.EXTRA_OPEN) ?: return
         intent.removeExtra(com.betteranime.app.data.NotifyWorker.EXTRA_OPEN)
         if (Regex("^/(sala|u)/[0-9a-f-]{36}$").matches(path)) com.betteranime.app.ui.SiteNav.pending = path

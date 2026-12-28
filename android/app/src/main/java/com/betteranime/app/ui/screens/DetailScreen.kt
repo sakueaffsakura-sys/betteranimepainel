@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -209,7 +212,9 @@ private fun DetailContent(
     cover: @Composable (Modifier) -> Unit
 ) {
     val context = LocalContext.current
-    val coverWidth = (LocalConfiguration.current.screenWidthDp.dp * 0.36f).coerceIn(102.dp, 180.dp)
+    // TV: capa menor, porque a coluna de informações ocupa só 42% da tela.
+    val tvLayout = remember { com.betteranime.app.ui.components.Tv.isTv(context) }
+    val coverWidth = if (tvLayout) 132.dp else (LocalConfiguration.current.screenWidthDp.dp * 0.36f).coerceIn(102.dp, 180.dp)
     // Filme não tem temporada: some o seletor de temporada, a ordenação e a pesquisa; a linha vira "Assistir filme".
     val movie = releaseDay.startsWith("Filme")
 
@@ -227,7 +232,8 @@ private fun DetailContent(
         // Na TV o cabeçalho ocupa a tela inteira e o 1º episódio ainda nem existe na lista (antes o foco
         // falhava e ia parar no menu da esquerda). Rola até os episódios, deixando a temporada e a pesquisa
         // à vista, e só então põe o controle no 1º episódio. Tenta de novo enquanto a lista monta.
-        val firstIndex = if (movie) 1 else 2
+        // Celular: cabeçalho(0) e pesquisa(1). TV: temporada(0) e pesquisa(1) na coluna da direita; filme sem eles.
+        val firstIndex = if (movie) (if (tv) 0 else 1) else 2
         if (listState.layoutInfo.visibleItemsInfo.none { it.index == firstIndex }) {
             runCatching {
                 listState.scrollToItem(firstIndex)
@@ -251,8 +257,214 @@ private fun DetailContent(
             if (statusAsc) sorted else sorted.sortedBy { isWatched(it.number) }
         }
 
+    // Cabeçalho (título, botões, capa e sinopse), linha de temporada/ordem e lista de episódios:
+    // no celular ficam um embaixo do outro; na TV ficam lado a lado (informações à esquerda, episódios à direita),
+    // como nos apps de TV, sem precisar rolar a tela inteira para chegar aos episódios.
+    val headerInfo: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title, color = Color(0xFFD5DDEA), fontSize = 17.sp, lineHeight = 21.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Ano - $year    Qualidade - $quality",
+                    color = Color(0xFFC8CDD8), fontSize = 11.sp, lineHeight = 15.sp
+                )
+                Text(
+                    if (releaseDay.startsWith("Filme")) "Tipo - $releaseDay" else "Dia de Lançamento- $releaseDay",
+                    color = Color(0xFFE2E6EE), fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(18.dp))
+                Box(
+                    Modifier
+                        .border(BorderStroke(1.dp, Color(0xFF8E96A8)), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text(genre, color = Color.White, fontSize = 14.sp)
+                }
+                Spacer(Modifier.height(24.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    val fav = favorite
+                    CircleButton(
+                        bg = if (fav) Color(0xFFA8262E) else Color(0x663F4468),
+                        ring = if (fav) Color(0xFFC95057) else Color.Transparent,
+                        onClick = onFavorite
+                    ) {
+                        Icon(Icons.Filled.Favorite, "Favorito", tint = Color.White, modifier = Modifier.size(26.dp))
+                    }
+                    val done = completed
+                    CircleButton(
+                        bg = if (done) Color(0xFF2E7D32) else Color(0x663F4468),
+                        ring = if (done) Color(0xFF66BB6A) else Color.Transparent,
+                        onClick = onCompleted
+                    ) {
+                        Icon(Icons.Filled.VisibilityOff, "Completo", tint = Color(0xFFDDE2EE), modifier = Modifier.size(26.dp))
+                    }
+                    CircleButton(bg = Color(0x663F4468), ring = Color.Transparent, onClick = onShare) {
+                        Icon(Icons.Filled.Share, "Compartilhar", tint = Color(0xFFDDE2EE), modifier = Modifier.size(24.dp))
+                    }
+                }
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                cover(Modifier.width(coverWidth).aspectRatio(263f / 368f))
+                Spacer(Modifier.height(12.dp))
+                Box(
+                    Modifier
+                        .border(BorderStroke(1.dp, Color(0xFF8E96A8)), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 9.dp, vertical = 8.dp)
+                ) {
+                    Text("Número Views: $views", color = Color.White, fontSize = 11.sp)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(34.dp))
+        Text(
+            description, color = Color(0xFF9DA4B4), fontSize = 12.sp,
+            lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 5.dp)
+        )
+    }
+    val seasonRow: @Composable () -> Unit = {
+        if (!movie) Row(
+            Modifier.fillMaxWidth().padding(end = 4.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (seasons.isNotEmpty()) SeasonSelector(seasons, selectedSeason, onSeason)
+            Spacer(Modifier.weight(1f))
+            SortButton(Icons.Filled.FormatListNumbered, "Ordem dos episódios", if (numberAsc) "ASC" else "DESC") { numberAsc = !numberAsc }
+            Spacer(Modifier.width(10.dp))
+            SortButton(Icons.Filled.Sort, "Ordenar por status de visualização", if (statusAsc) "ASC" else "DESC") { statusAsc = !statusAsc }
+        }
+    }
+    val episodeItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
+        // ---------------- Pesquisa ----------------
+        if (!movie) item {
+            if (tv) {
+                // TV: a pesquisa é só um botão. Descer passa direto para os episódios; a janela de pesquisa
+                // (com o teclado) só abre se a pessoa apertar OK nele. Voltar fecha e aplica o que foi digitado.
+                var searching by remember { mutableStateOf(false) }
+                val buttonFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+                var refocus by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+                LaunchedEffect(refocus) { if (refocus > 0) { kotlinx.coroutines.delay(120); runCatching { buttonFocus.requestFocus() } } }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 10.dp)
+                        .focusRequester(buttonFocus)
+                        .focusRing(RoundedCornerShape(8.dp), grow = 1.01f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { searching = true }
+                        .background(BAColors.SearchField, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp)
+                        .height(47.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.Search, null, tint = Color(0xFF9A9AA0), modifier = Modifier.size(26.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Text(if (query.isBlank()) "Pesquisar episódio (aperte OK)" else "Pesquisa: $query",
+                        color = if (query.isBlank()) Color(0xFF8E8E94) else Color.White, fontSize = 16.sp, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (query.isNotBlank()) Text("OK para mudar", color = Color(0xFF8E8E94), fontSize = 13.sp)
+                }
+                if (searching) TvEpisodeSearchDialog(query) { result -> query = result; searching = false; refocus++ }
+            } else Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 10.dp)
+                    .background(BAColors.SearchField, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 10.dp)
+                    .height(47.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.Search, null, tint = Color(0xFF9A9AA0), modifier = Modifier.size(26.dp))
+                Spacer(Modifier.width(14.dp))
+                Box(Modifier.weight(1f)) {
+                    if (query.isEmpty()) Text("Pesquisa", color = Color(0xFF8E8E94), fontSize = 16.sp)
+                    BasicTextField(
+                        value = query, onValueChange = { query = it }, singleLine = true,
+                        textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                        cursorBrush = SolidColor(Color.White),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        // ---------------- Episódios ----------------
+        if (episodeList.isEmpty() && loadingEpisodes) items(6, key = { "esqueleto$it" }) {
+            com.betteranime.app.ui.components.ArtworkSkeleton(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).height(50.dp))
+        }
+        if (episodeList.isEmpty() && !loadingEpisodes) item {
+            Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(episodeFailure ?: if (movie) "Filme indisponível no momento" else "Nenhum episódio disponível nesta temporada", color = BAColors.TextDim, fontSize = 13.sp)
+                    TextButton(onClick = onRetryEpisodes) { Text("Tentar novamente", color = Color(0xFF9AAAF0)) }
+                }
+            }
+        }
+        items(episodes, key = { "${it.season}:${it.number}" }) { ep ->
+            Column(Modifier.background(BAColors.Surface)) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(58.dp)
+                        .then(if (ep === episodes.firstOrNull()) Modifier.focusRequester(firstEpisodeFocus) else Modifier)
+                        .focusRing(RoundedCornerShape(4.dp), grow = 1.02f)
+                        .clickable { onEpisode(ep) }
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        if (!movie) "Episódio %02d".format(ep.number) else if (episodes.size > 1) "Parte ${ep.number}" else "Assistir filme",
+                        color = Color(0xFFD3D3D8),
+                        fontSize = 17.sp, modifier = Modifier.weight(1f, fill = false)
+                    )
+                    // Episódio que está nos Lançamentos da tela inicial: selo NOVO.
+                    if (!movie && isNew(ep.number)) {
+                        Spacer(Modifier.width(8.dp))
+                        Text("NOVO", color = Color.White, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFFE5484D)).padding(horizontal = 6.dp, vertical = 2.dp))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    val seen = isWatched(ep.number)
+                    Icon(
+                        Icons.Filled.Check, "Assistido",
+                        tint = if (seen) BAColors.Green else BAColors.CheckGrey,
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .clickable { toggleWatched(ep.number) }
+                    )
+                }
+                Box(Modifier.fillMaxWidth().height(1.5.dp).background(BAColors.Divider))
+            }
+        }
+        item { Spacer(Modifier.navigationBarsPadding().height(8.dp)) }
+    }
+
     Box(Modifier.fillMaxSize().background(BAColors.SurfaceDark)) {
-        LazyColumn(Modifier.fillMaxSize(), state = listState) {
+        if (tv) Row(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(0.42f).fillMaxHeight()) {
+                com.betteranime.app.ui.components.AppBackground(Modifier.matchParentSize())
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x22090D17), Color(0xBB0B0E1B)))))
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                        .padding(start = 18.dp, end = 14.dp, top = 22.dp, bottom = 20.dp)
+                ) { headerInfo() }
+            }
+            LazyColumn(
+                Modifier.weight(0.58f).fillMaxHeight(), state = listState,
+                contentPadding = PaddingValues(top = 14.dp, end = 10.dp)
+            ) {
+                if (!movie) item { Box(Modifier.padding(start = 8.dp, end = 6.dp, bottom = 4.dp)) { seasonRow() } }
+                episodeItems()
+            }
+        } else LazyColumn(Modifier.fillMaxSize(), state = listState) {
 
             // ---------------- Cabeçalho ----------------
             item {
@@ -264,189 +476,13 @@ private fun DetailContent(
                             .statusBarsPadding()
                             .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 20.dp)
                     ) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    title, color = Color(0xFFD5DDEA), fontSize = 17.sp, lineHeight = 21.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    "Ano - $year    Qualidade - $quality",
-                                    color = Color(0xFFC8CDD8), fontSize = 11.sp, lineHeight = 15.sp
-                                )
-                                Text(
-                                    if (releaseDay.startsWith("Filme")) "Tipo - $releaseDay" else "Dia de Lançamento- $releaseDay",
-                                    color = Color(0xFFE2E6EE), fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold
-                                )
-                                Spacer(Modifier.height(18.dp))
-                                Box(
-                                    Modifier
-                                        .border(BorderStroke(1.dp, Color(0xFF8E96A8)), RoundedCornerShape(6.dp))
-                                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                                ) {
-                                    Text(genre, color = Color.White, fontSize = 14.sp)
-                                }
-                                Spacer(Modifier.height(24.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    val fav = favorite
-                                    CircleButton(
-                                        bg = if (fav) Color(0xFFA8262E) else Color(0x663F4468),
-                                        ring = if (fav) Color(0xFFC95057) else Color.Transparent,
-                                        onClick = onFavorite
-                                    ) {
-                                        Icon(Icons.Filled.Favorite, "Favorito", tint = Color.White, modifier = Modifier.size(26.dp))
-                                    }
-                                    val done = completed
-                                    CircleButton(
-                                        bg = if (done) Color(0xFF2E7D32) else Color(0x663F4468),
-                                        ring = if (done) Color(0xFF66BB6A) else Color.Transparent,
-                                        onClick = onCompleted
-                                    ) {
-                                        Icon(Icons.Filled.VisibilityOff, "Completo", tint = Color(0xFFDDE2EE), modifier = Modifier.size(26.dp))
-                                    }
-                                    CircleButton(bg = Color(0x663F4468), ring = Color.Transparent, onClick = onShare) {
-                                        Icon(Icons.Filled.Share, "Compartilhar", tint = Color(0xFFDDE2EE), modifier = Modifier.size(24.dp))
-                                    }
-                                }
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                cover(Modifier.width(coverWidth).aspectRatio(263f / 368f))
-                                Spacer(Modifier.height(12.dp))
-                                Box(
-                                    Modifier
-                                        .border(BorderStroke(1.dp, Color(0xFF8E96A8)), RoundedCornerShape(14.dp))
-                                        .padding(horizontal = 9.dp, vertical = 8.dp)
-                                ) {
-                                    Text("Número Views: $views", color = Color.White, fontSize = 11.sp)
-                                }
-                            }
-                        }
-
-                        Spacer(Modifier.height(34.dp))
-                        Text(
-                            description, color = Color(0xFF9DA4B4), fontSize = 12.sp,
-                            lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 5.dp)
-                        )
+                        headerInfo()
                         Spacer(Modifier.height(24.dp))
-                        if (!movie) Row(
-                            Modifier.fillMaxWidth().padding(end = 4.dp),
-                            horizontalArrangement = Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (seasons.isNotEmpty()) SeasonSelector(seasons, selectedSeason, onSeason)
-                            Spacer(Modifier.weight(1f))
-                            SortButton(Icons.Filled.FormatListNumbered, "Ordem dos episódios", if (numberAsc) "ASC" else "DESC") { numberAsc = !numberAsc }
-                            Spacer(Modifier.width(10.dp))
-                            SortButton(Icons.Filled.Sort, "Ordenar por status de visualização", if (statusAsc) "ASC" else "DESC") { statusAsc = !statusAsc }
-                        }
+                        seasonRow()
                     }
                 }
             }
-
-            // ---------------- Pesquisa ----------------
-            if (!movie) item {
-                if (tv) {
-                    // TV: a pesquisa é só um botão. Descer passa direto para os episódios; a janela de pesquisa
-                    // (com o teclado) só abre se a pessoa apertar OK nele. Voltar fecha e aplica o que foi digitado.
-                    var searching by remember { mutableStateOf(false) }
-                    val buttonFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-                    var refocus by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-                    LaunchedEffect(refocus) { if (refocus > 0) { kotlinx.coroutines.delay(120); runCatching { buttonFocus.requestFocus() } } }
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 10.dp)
-                            .focusRequester(buttonFocus)
-                            .focusRing(RoundedCornerShape(8.dp), grow = 1.01f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { searching = true }
-                            .background(BAColors.SearchField, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 10.dp)
-                            .height(47.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Filled.Search, null, tint = Color(0xFF9A9AA0), modifier = Modifier.size(26.dp))
-                        Spacer(Modifier.width(14.dp))
-                        Text(if (query.isBlank()) "Pesquisar episódio (aperte OK)" else "Pesquisa: $query",
-                            color = if (query.isBlank()) Color(0xFF8E8E94) else Color.White, fontSize = 16.sp, maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        if (query.isNotBlank()) Text("OK para mudar", color = Color(0xFF8E8E94), fontSize = 13.sp)
-                    }
-                    if (searching) TvEpisodeSearchDialog(query) { result -> query = result; searching = false; refocus++ }
-                } else Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 10.dp)
-                        .background(BAColors.SearchField, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp)
-                        .height(47.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Filled.Search, null, tint = Color(0xFF9A9AA0), modifier = Modifier.size(26.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Box(Modifier.weight(1f)) {
-                        if (query.isEmpty()) Text("Pesquisa", color = Color(0xFF8E8E94), fontSize = 16.sp)
-                        BasicTextField(
-                            value = query, onValueChange = { query = it }, singleLine = true,
-                            textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
-                            cursorBrush = SolidColor(Color.White),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            }
-
-            // ---------------- Episódios ----------------
-            if (episodeList.isEmpty() && loadingEpisodes) items(6, key = { "esqueleto$it" }) {
-                com.betteranime.app.ui.components.ArtworkSkeleton(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).height(50.dp))
-            }
-            if (episodeList.isEmpty() && !loadingEpisodes) item {
-                Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(episodeFailure ?: if (movie) "Filme indisponível no momento" else "Nenhum episódio disponível nesta temporada", color = BAColors.TextDim, fontSize = 13.sp)
-                        TextButton(onClick = onRetryEpisodes) { Text("Tentar novamente", color = Color(0xFF9AAAF0)) }
-                    }
-                }
-            }
-            items(episodes, key = { "${it.season}:${it.number}" }) { ep ->
-                Column(Modifier.background(BAColors.Surface)) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(58.dp)
-                            .then(if (ep === episodes.firstOrNull()) Modifier.focusRequester(firstEpisodeFocus) else Modifier)
-                            .focusRing(RoundedCornerShape(4.dp), grow = 1.02f)
-                            .clickable { onEpisode(ep) }
-                            .padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            if (!movie) "Episódio %02d".format(ep.number) else if (episodes.size > 1) "Parte ${ep.number}" else "Assistir filme",
-                            color = Color(0xFFD3D3D8),
-                            fontSize = 17.sp, modifier = Modifier.weight(1f, fill = false)
-                        )
-                        // Episódio que está nos Lançamentos da tela inicial: selo NOVO.
-                        if (!movie && isNew(ep.number)) {
-                            Spacer(Modifier.width(8.dp))
-                            Text("NOVO", color = Color.White, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                                modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFFE5484D)).padding(horizontal = 6.dp, vertical = 2.dp))
-                        }
-                        Spacer(Modifier.weight(1f))
-                        val seen = isWatched(ep.number)
-                        Icon(
-                            Icons.Filled.Check, "Assistido",
-                            tint = if (seen) BAColors.Green else BAColors.CheckGrey,
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .clickable { toggleWatched(ep.number) }
-                        )
-                    }
-                    Box(Modifier.fillMaxWidth().height(1.5.dp).background(BAColors.Divider))
-                }
-            }
-            item { Spacer(Modifier.navigationBarsPadding().height(8.dp)) }
+            episodeItems()
         }
     }
 

@@ -405,7 +405,7 @@ object AppState {
         lastLibrary = ""
         prefs?.edit()?.remove("lib_changed")?.remove("lib_owner")?.remove("profiles")?.remove("profile_id")?.apply()
         profiles.clear(); profileId = null; choosingProfile = false; profilesChecked = false
-        appContext?.let { NotifyWorker.cancel(it) }
+        appContext?.let { NotifyWorker.cancel(it); WatchNext.clear(it) }
         Ads.reset(); signedIn = false; vipUntil = null; email = ""; avatarUrl = ""; bannerUrl = ""
         prefs?.edit()?.remove("banner")?.apply(); Cloud.clear(); persist() }
     fun updateSlideAutoPlay(value: Boolean) { slideAutoPlay = value; persist() }
@@ -421,14 +421,17 @@ object AppState {
         watched[key] = if (ep in set) set - ep else set + ep
         persist()
     }
-    fun clearHistory() { history.clear(); persist() }
+    fun clearHistory() { history.clear(); persist(); appContext?.let { WatchNext.clear(it) } }
     fun recordPlayback(ref: CatalogRef, ep: CatalogEpisode, language: String, position: Long, duration: Long) {
         if (position <= 0 || duration <= 0) return
         Ads.onProgress("${ref.path}:${ep.season}:${ep.number}", position, duration)
         history.removeAll { it.ref.path == ref.path && it.episode.number == ep.number && it.episode.season == ep.season && it.language == language }
-        history.add(0, WatchEntry(ref, ep, language, System.currentTimeMillis(), position, duration))
+        val entry = WatchEntry(ref, ep, language, System.currentTimeMillis(), position, duration)
+        history.add(0, entry)
         while (history.size > 100) history.removeAt(history.lastIndex)
         persistSoon()
+        // TV: "Continuar assistindo" da tela inicial da TV.
+        appContext?.let { WatchNext.publish(it, entry) }
     }
 
     // O player informa o progresso a cada 5 s: grava no máximo a cada 10 s (antes serializava
@@ -443,5 +446,6 @@ object AppState {
     fun hideContinue(entry: WatchEntry) {
         val index = history.indexOf(entry)
         if (index >= 0) { history[index] = entry.copy(hidden = true); persist() }
+        appContext?.let { WatchNext.remove(it, entry.ref.path) }
     }
 }

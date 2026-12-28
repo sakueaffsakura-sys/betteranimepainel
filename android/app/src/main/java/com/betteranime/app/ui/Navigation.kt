@@ -37,6 +37,11 @@ object SiteNav {
     var vip: () -> Unit = {}
     /** Abre o Histórico. */
     var history: () -> Unit = {}
+    /** Episódio a continuar (veio do "Continuar assistindo" da tela inicial da TV). */
+    private val resumeState = androidx.compose.runtime.mutableStateOf<String?>(null)
+    var pendingResume: String?
+        get() = resumeState.value
+        set(v) { resumeState.value = v }
     /** Página a abrir quando o app ficar pronto (ex.: tocou na notificação de convite). */
     private val pendingState = androidx.compose.runtime.mutableStateOf<String?>(null)
     var pending: String?

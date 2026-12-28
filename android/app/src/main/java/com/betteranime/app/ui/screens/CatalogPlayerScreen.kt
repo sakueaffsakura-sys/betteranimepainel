@@ -697,6 +697,11 @@ private fun EpisodeVideo(
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     LaunchedEffect(Unit) { runCatching { keyFocus.requestFocus() } }
     LaunchedEffect(controls) { if (!controls) runCatching { keyFocus.requestFocus() } }
+    // TV: painel aberto (episódios, idioma, velocidade) já recebe o controle, sem precisar de mais uma seta.
+    LaunchedEffect(panel) {
+        if (tvRemote && panel != PlayerPanel.None) { delay(150); runCatching { focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Enter) } }
+        else if (tvRemote) runCatching { keyFocus.requestFocus() }
+    }
     fun togglePlayKey() {
         val p = player ?: return
         if (error != null) retry()
@@ -722,13 +727,33 @@ private fun EpisodeVideo(
                 androidx.compose.ui.input.key.Key.MediaPause -> { togglePlayKey(); touch++; true }
                 androidx.compose.ui.input.key.Key.MediaFastForward -> { seekKey(1, e.nativeKeyEvent.repeatCount); true }
                 androidx.compose.ui.input.key.Key.MediaRewind -> { seekKey(-1, e.nativeKeyEvent.repeatCount); true }
-                androidx.compose.ui.input.key.Key.MediaNext -> { onNext?.invoke(); onNext != null }
+                androidx.compose.ui.input.key.Key.MediaNext, androidx.compose.ui.input.key.Key.ChannelUp -> { onNext?.invoke(); onNext != null }
+                // Canal ▼ / anterior: volta para o episódio anterior da lista.
+                androidx.compose.ui.input.key.Key.MediaPrevious, androidx.compose.ui.input.key.Key.ChannelDown -> {
+                    val prev = episodes.sortedWith(compareBy({ it.season }, { it.number }))
+                        .lastOrNull { it.season < episode.season || (it.season == episode.season && it.number < episode.number) }
+                    if (prev != null) onPickEpisode(prev)
+                    prev != null
+                }
+                // Tecla de legenda/áudio do controle: escolhe o idioma.
+                androidx.compose.ui.input.key.Key.Captions, androidx.compose.ui.input.key.Key.MediaAudioTrack -> {
+                    if (languages.size > 1) { panel = PlayerPanel.Language; true } else false
+                }
                 else -> if (!controls && panel == PlayerPanel.None) when (e.key) {
+                    // Durante a abertura, OK pula a abertura (o botão já aparece na tela); fora dela, pausa/continua.
                     androidx.compose.ui.input.key.Key.DirectionCenter, androidx.compose.ui.input.key.Key.Enter,
-                    androidx.compose.ui.input.key.Key.NumPadEnter -> { togglePlayKey(); controls = true; touch++; true }
+                    androidx.compose.ui.input.key.Key.NumPadEnter -> {
+                        if (inIntro && skipIntro != null && tvRemote) skipIntro() else { togglePlayKey(); controls = true }
+                        touch++; true
+                    }
                     androidx.compose.ui.input.key.Key.DirectionLeft -> { seekKey(-1, e.nativeKeyEvent.repeatCount); true }
                     androidx.compose.ui.input.key.Key.DirectionRight -> { seekKey(1, e.nativeKeyEvent.repeatCount); true }
-                    androidx.compose.ui.input.key.Key.DirectionUp, androidx.compose.ui.input.key.Key.DirectionDown -> { controls = true; touch++; true }
+                    // TV: ▼ abre a lista de episódios por cima do vídeo (sem sair do player); ▲ mostra os controles.
+                    androidx.compose.ui.input.key.Key.DirectionDown -> {
+                        if (tvRemote && episodes.size > 1) panel = PlayerPanel.Episodes else controls = true
+                        touch++; true
+                    }
+                    androidx.compose.ui.input.key.Key.DirectionUp -> { controls = true; touch++; true }
                     else -> false
                 } else {
                     touch++
@@ -896,7 +921,7 @@ private fun EpisodeVideo(
             ) {
                 Icon(Icons.Filled.SkipNext, null, tint = Color(0xFF111118), modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Pular abertura", color = Color(0xFF111118), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(if (tvRemote) "Pular abertura (OK)" else "Pular abertura", color = Color(0xFF111118), fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
         val nextAction = onNext
