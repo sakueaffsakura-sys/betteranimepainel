@@ -1,0 +1,6 @@
+---
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/betteranime/public_html/
+    - /bin/cp -R app assets storage uploads $DEPLOYPATH
+    - /bin/cp index.php instalar.php cron.php .htaccess .env.example LEIA-ME.md $DEPLOYPATH
