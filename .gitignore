@@ -1,0 +1,9 @@
+.env
+storage/cache/*
+storage/sessions/*
+storage/logs/*
+storage/cron.lock
+uploads/*
+!uploads/.htaccess
+!storage/.htaccess
+!storage/*/.gitkeep

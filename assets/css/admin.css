@@ -1,0 +1,53 @@
+/* Painel do Better Anime (dentro do site). */
+body.admin { background: #12131a; }
+.adm { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+.adm-side { background: #181922; border-right: 1px solid var(--line); padding: 18px 12px; position: sticky; top: 0; height: 100vh; overflow: auto; }
+.adm-side .logo { font-size: 20px; padding: 4px 10px 16px; }
+.adm-side nav a { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 10px; color: rgba(255, 255, 255, .72); font-size: 14.5px; }
+.adm-side nav a:hover { background: rgba(255, 255, 255, .05); color: #fff; }
+.adm-side nav a.on { background: var(--ba-soft); color: #fff; }
+.adm-side nav a .count { margin-left: auto; background: var(--red); color: #fff; border-radius: 999px; font-size: 11px; padding: 0 7px; font-weight: 700; }
+.adm-side .me { display: flex; gap: 10px; align-items: center; padding: 14px 10px; border-top: 1px solid var(--line); margin-top: 14px; font-size: 13.5px; }
+.adm-main { padding: 22px 28px 60px; min-width: 0; }
+.adm-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+.adm-top h1 { font-size: 24px; }
+.adm-menu-btn { display: none; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; margin-bottom: 22px; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.stat p { color: var(--dim); font-size: 13px; }
+.stat b { display: block; font-size: 26px; margin-top: 4px; }
+.box { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 18px; }
+.box h2 { font-size: 17px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+.box h2 small { font-weight: 400; color: var(--dim); font-size: 13px; }
+.table-wrap { overflow-x: auto; }
+table.t { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.t th { text-align: left; color: var(--dim); font-weight: 500; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.t td { padding: 10px; border-bottom: 1px solid rgba(255, 255, 255, .05); vertical-align: middle; }
+table.t tr:hover td { background: rgba(255, 255, 255, .02); }
+table.t .actions-cell { white-space: nowrap; text-align: right; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.form-grid .full { grid-column: 1 / -1; }
+.pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: rgba(255, 255, 255, .08); }
+.pill.green { background: rgba(34, 197, 94, .18); color: #86efac; }
+.pill.red { background: rgba(239, 68, 68, .18); color: #fca5a5; }
+.pill.blue { background: var(--ba-soft); color: var(--ba-text); }
+.pill.gold { background: rgba(243, 200, 75, .18); color: #fde68a; }
+.inline { display: inline; }
+.btn-xs { height: 28px; padding: 0 10px; font-size: 12.5px; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 10px; }
+.thumbs figure { margin: 0; position: relative; }
+.thumbs img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
+.thumbs form { position: absolute; top: 4px; right: 4px; }
+.searchbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.searchbar .input { max-width: 320px; }
+.tmdb-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; }
+.tmdb-results button { background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px; text-align: left; color: #fff; }
+.tmdb-results img { width: 100%; aspect-ratio: 2/3; object-fit: cover; border-radius: 8px; margin-bottom: 6px; }
+code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; background: rgba(255, 255, 255, .06); padding: 1px 6px; border-radius: 4px; word-break: break-all; }
+@media (max-width: 900px) {
+  .adm { grid-template-columns: 1fr; }
+  .adm-side { position: fixed; z-index: 80; left: -270px; width: 260px; transition: left .25s; }
+  .adm-side.open { left: 0; box-shadow: var(--shadow); }
+  .adm-menu-btn { display: inline-flex; }
+  .adm-main { padding: 16px; }
+}
