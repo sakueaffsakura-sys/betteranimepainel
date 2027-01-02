@@ -72,6 +72,29 @@ import kotlinx.coroutines.launch
 /** Azul dos mangás (o laranja dos prints virou o azul do Better Anime). */
 val MangaAccent = Color(0xFF3D7BFF)
 
+/**
+ * Formatos que o site usa (mesma lista do painel). Hentai fica fora do app por causa da Play Store;
+ * o servidor também já não manda obras +18 para o app.
+ */
+val MangaKinds: List<Pair<String, String>> = listOf(
+    "Manga" to "Mangá", "Manhwa" to "Manhwa", "Manhua" to "Manhua", "Webtoon" to "Webtoon", "Comic" to "Comic",
+    "HQ" to "HQ", "Shoujo" to "Shoujo", "Yaoi" to "Yaoi", "Yuri" to "Yuri", "One-shot" to "One-shot",
+    "Doujinshi" to "Doujinshi", "Novel" to "Novel", "English" to "Em inglês"
+)
+
+/** Formatos para os filtros: os que têm obras primeiro (ordem do site), depois o resto da lista fixa. */
+fun mangaKindFilters(home: Cloud.MangaHome?): List<Pair<String, String>> {
+    val have = home?.kinds.orEmpty().filter { it.first != "Hentai" }
+    return (have + MangaKinds.filter { k -> have.none { it.first == k.first } })
+}
+
+/** Etiqueta do formato na capa (modelo enviado): fundo preto, letras brancas em maiúsculas. */
+@Composable
+fun KindBadge(label: String, modifier: Modifier = Modifier) {
+    Text(label.uppercase(java.util.Locale("pt", "BR")), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp,
+        maxLines = 1, modifier = modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xE6000000)).padding(horizontal = 7.dp, vertical = 3.dp))
+}
+
 /** Dados dos mangás guardados enquanto o app está aberto (a Home e as telas mostram na hora). */
 object MangaRepo {
     var home by mutableStateOf<Cloud.MangaHome?>(null); private set
@@ -148,8 +171,7 @@ fun MangaCoverCard(card: Cloud.MangaCard, onClick: () -> Unit, modifier: Modifie
     Column(modifier.clip(RoundedCornerShape(6.dp)).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp))) {
             MangaArt(card.cover, Modifier.fillMaxSize())
-            Text(card.kindLabel, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(5.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xCC0D0E16)).padding(horizontal = 6.dp, vertical = 2.dp))
+            if (card.kindLabel.isNotBlank()) KindBadge(card.kindLabel, Modifier.padding(5.dp))
         }
         Spacer(Modifier.height(5.dp))
         Text(card.title, color = Color.White, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -245,8 +267,8 @@ fun MangaListScreen(onMenu: () -> Unit, onOpen: (Cloud.MangaCard) -> Unit, onCon
                         }
                     }
                 }
-                val kinds = MangaRepo.home?.kinds.orEmpty()
-                if (kinds.size > 1 && !savedOnly) item(span = { GridItemSpan(maxLineSpan) }, key = "kinds") {
+                val kinds = mangaKindFilters(MangaRepo.home)
+                if (!savedOnly) item(span = { GridItemSpan(maxLineSpan) }, key = "kinds") {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
                         item { MangaChip("Todos", kind == "") { kind = "" } }
                         items(kinds, key = { it.first }) { (k, label) -> MangaChip(label, kind == k) { kind = if (kind == k) "" else k } }
