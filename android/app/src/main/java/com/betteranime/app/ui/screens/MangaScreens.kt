@@ -36,6 +36,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.ui.focus.focusProperties
+import com.betteranime.app.ui.components.focusRing
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -130,6 +134,17 @@ object MangaRepo {
         library = l.copy(saved = if (on) listOf(card) + l.saved.filterNot { it.slug == card.slug } else l.saved.filterNot { it.slug == card.slug })
     }
 
+    /** Salvar / tirar dos salvos (aparece em Favoritos). Volta atrás se a internet falhar. */
+    fun toggleSave(card: Cloud.MangaCard, on: Boolean) {
+        val l = library ?: Cloud.MangaLibrary(emptyList(), emptyList())
+        library = l
+        setSaved(card, on)
+        val profile = AppState.profileId
+        scope.launch { runCatching { Cloud.mangaSave(profile, card.slug, on) }.onFailure { setSaved(card, !on) } }
+    }
+
+    fun isSaved(slug: String) = library?.saved?.any { it.slug == slug } == true
+
     fun forget(slug: String) {
         val l = library ?: return
         library = l.copy(reading = l.reading.filterNot { it.slug == slug })
@@ -190,131 +205,182 @@ private fun MangaChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Tela "Mangás": continuar lendo, busca, formatos, ordem e a grade de obras. */
+/**
+ * Capa de mangá no mesmo modelo das capas de anime (CatalogPoster): capa 2:3, etiqueta do formato,
+ * título, linha de baixo com o capítulo e o menu ⋮. [progress] desenha a barrinha do "Continuar lendo".
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun MangaListScreen(onMenu: () -> Unit, onOpen: (Cloud.MangaCard) -> Unit, onContinue: (Cloud.MangaCard) -> Unit) {
+fun MangaPoster(card: Cloud.MangaCard, onClick: () -> Unit, modifier: Modifier = Modifier, cardWidth: androidx.compose.ui.unit.Dp = 103.dp,
+                expand: Boolean = false, subtitle: String? = null, progress: Float? = null,
+                extraActions: List<Pair<String, () -> Unit>> = emptyList(), onDetails: (() -> Unit)? = null) {
+    var menu by remember { mutableStateOf(false) }
     val tv = com.betteranime.app.data.Perf.tv
-    var query by rememberSaveable { mutableStateOf("") }
-    var kind by rememberSaveable { mutableStateOf("") }
-    var order by rememberSaveable { mutableStateOf("recentes") }
-    var savedOnly by rememberSaveable { mutableStateOf(false) }
-    var items by remember { mutableStateOf<List<Cloud.MangaCard>>(emptyList()) }
-    var page by remember { mutableIntStateOf(0) }
-    var pages by remember { mutableIntStateOf(1) }
-    var total by remember { mutableIntStateOf(0) }
-    var loading by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var retry by remember { mutableIntStateOf(0) }
-    var forgetAsk by remember { mutableStateOf<Cloud.MangaCard?>(null) }
-    val searchFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { MangaRepo.loadHome() }
-    LaunchedEffect(AppState.profileId) { MangaRepo.loadLibrary() }
-
-    suspend fun load(p: Int) {
-        loading = true; error = null
-        runCatching { Cloud.mangaList(p, query.trim(), kind, order) }
-            .onSuccess { r -> MangaRepo.remember(r.items); items = if (p == 1) r.items else (items + r.items).distinctBy { it.slug }
-                page = p; pages = r.pages; total = r.total }
-            .onFailure { error = if (it is java.io.IOException) "Sem conexão. Toque para tentar de novo." else (it.message ?: "Não foi possível carregar.") }
-        loading = false
-    }
-    LaunchedEffect(query, kind, order, retry) {
-        if (query.isNotBlank()) delay(350)
-        items = emptyList(); page = 0
-        load(1)
-    }
-    val grid = rememberLazyGridState()
-    val nearEnd by remember { derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= grid.layoutInfo.totalItemsCount - 8 } }
-    LaunchedEffect(nearEnd, page, pages, loading, savedOnly) {
-        if (nearEnd && !loading && !savedOnly && page in 1 until pages) load(page + 1)
-    }
-    val shown = if (savedOnly) MangaRepo.library?.saved.orEmpty() else items
-    val reading = MangaRepo.library?.reading.orEmpty()
-    val width = LocalConfiguration.current.screenWidthDp
-
-    StripedScreen {
-        Column(Modifier.fillMaxSize()) {
-            BATopBar(onMenu, onSearch = { runCatching { searchFocus.requestFocus() } })
-            LazyVerticalGrid(
-                if (tv || width >= 600) GridCells.Adaptive(128.dp) else GridCells.Fixed(3), state = grid,
-                modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                item(span = { GridItemSpan(maxLineSpan) }, key = "title") {
-                    Column(Modifier.padding(top = 18.dp, bottom = 6.dp)) { PageTitle("Mangás", startPadding = 4) }
+    Column(modifier.then(if (expand) Modifier.fillMaxWidth() else Modifier.width(cardWidth))) {
+        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).focusRing(RoundedCornerShape(4.dp)).clip(RoundedCornerShape(4.dp))
+            .then(if (tv) Modifier.combinedClickable(onClick = onClick, onLongClick = { menu = true }) else Modifier.clickable(onClick = onClick))) {
+            MangaArt(card.cover, Modifier.matchParentSize())
+            if (card.kindLabel.isNotBlank()) KindBadge(card.kindLabel, Modifier.padding(5.dp))
+            if (progress != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x99000000))) {
+                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(BAColors.AccentLight))
+            }
+        }
+        Text(card.title, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, lineHeight = 17.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 7.dp).focusProperties { canFocus = false }.clickable(onClick = onClick))
+        Row(Modifier.fillMaxWidth().height(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(subtitle ?: card.lastN?.let { "Capítulo $it" }.orEmpty(), color = Color(0xFFA3A3AE), fontSize = 12.sp, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Box {
+                Box(Modifier.size(width = 26.dp, height = 24.dp).focusProperties { canFocus = !tv }.clip(RoundedCornerShape(12.dp)).clickable { menu = true },
+                    contentAlignment = Alignment.CenterEnd) {
+                    Icon(Icons.Filled.MoreVert, "Mais opções de ${card.title}", tint = Color(0xFFD8D8E0), modifier = Modifier.size(20.dp))
                 }
-                item(span = { GridItemSpan(maxLineSpan) }, key = "search") {
-                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(8.dp)).background(BAColors.SearchField)
-                        .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Search, null, tint = BAColors.IconGrey, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Box(Modifier.weight(1f)) {
-                            if (query.isEmpty()) Text("Buscar mangá, manhwa...", color = BAColors.TextDim, fontSize = 15.sp)
-                            BasicTextField(query, { query = it.take(80) }, singleLine = true,
-                                textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = SolidColor(Color.White),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { }),
-                                modifier = Modifier.fillMaxWidth().focusRequester(searchFocus).tvFieldEscape())
-                        }
-                        if (query.isNotEmpty()) Icon(Icons.Filled.Close, "Limpar", tint = BAColors.IconGrey,
-                            modifier = Modifier.size(20.dp).clickable { query = "" })
-                    }
-                }
-                item(span = { GridItemSpan(maxLineSpan) }, key = "order") {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
-                        item { MangaChip("Salvos", savedOnly) { savedOnly = !savedOnly } }
-                        listOf("recentes" to "Atualizados", "populares" to "Populares", "novos" to "Novos", "az" to "A–Z").forEach { (k, label) ->
-                            item { MangaChip(label, !savedOnly && order == k) { savedOnly = false; order = k } }
-                        }
-                    }
-                }
-                val kinds = mangaKindFilters(MangaRepo.home)
-                if (!savedOnly) item(span = { GridItemSpan(maxLineSpan) }, key = "kinds") {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
-                        item { MangaChip("Todos", kind == "") { kind = "" } }
-                        items(kinds, key = { it.first }) { (k, label) -> MangaChip(label, kind == k) { kind = if (kind == k) "" else k } }
-                    }
-                }
-                if (reading.isNotEmpty() && query.isBlank() && !savedOnly) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "reading") {
-                        Column(Modifier.padding(top = 10.dp)) {
-                            Text("CONTINUAR LENDO", color = Color.White, fontSize = 16.sp)
-                            Box(Modifier.padding(top = 3.dp, bottom = 10.dp).width(47.dp).height(2.dp).background(BAColors.Underline))
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                items(reading, key = { "r" + it.slug }) { c ->
-                                    MangaCoverCard(c, onClick = { onContinue(c) }, modifier = Modifier.width(if (tv) 120.dp else 100.dp),
-                                        subtitle = c.readN?.let { "Parou no cap. $it" }, onLongClick = { forgetAsk = c })
-                                }
-                            }
-                        }
-                    }
-                }
-                item(span = { GridItemSpan(maxLineSpan) }, key = "count") {
-                    Text(when {
-                        savedOnly -> if (shown.isEmpty()) "Toque no marcador de uma obra para salvar aqui." else "${shown.size} salvos"
-                        total > 0 -> "$total obras"
-                        else -> ""
-                    }, color = BAColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
-                }
-                items(shown, key = { it.slug }) { c -> MangaCoverCard(c, onClick = { onOpen(c) }) }
-                item(span = { GridItemSpan(maxLineSpan) }, key = "foot") {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
-                        when {
-                            loading -> CircularProgressIndicator(Modifier.size(26.dp), color = Color.White, strokeWidth = 2.dp)
-                            error != null -> Text(error!!, color = Color(0xFFFF8A8A), fontSize = 13.sp, modifier = Modifier.clickable { retry++ }.padding(8.dp))
-                            !savedOnly && items.isEmpty() && page >= 1 -> Text(if (query.isBlank()) "Nenhuma obra por aqui ainda." else "Nada encontrado para \"${query.trim()}\".",
-                                color = BAColors.TextDim, fontSize = 14.sp)
-                        }
-                    }
+                androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Color(0xFF22222C)) {
+                    @Composable fun item(label: String, action: () -> Unit) = androidx.compose.material3.DropdownMenuItem(
+                        text = { Text(label, color = Color.White, fontSize = 14.sp) }, onClick = { menu = false; action() })
+                    item("Ver detalhes", onDetails ?: onClick)
+                    val saved = MangaRepo.isSaved(card.slug)
+                    item(if (saved) "Remover dos favoritos" else "Adicionar aos favoritos") { MangaRepo.toggleSave(card, !saved) }
+                    extraActions.forEach { (label, action) -> item(label, action) }
                 }
             }
         }
     }
-    forgetAsk?.let { c ->
-        AlertDialog(onDismissRequest = { forgetAsk = null }, containerColor = Color(0xFF16171F),
-            title = { Text("Tirar do Continuar lendo?", color = Color.White) },
-            text = { Text(c.title, color = BAColors.TextSecondary) },
-            confirmButton = { TextButton(onClick = { MangaRepo.forget(c.slug); forgetAsk = null }) { Text("Tirar", color = Color(0xFFFF6B7A)) } },
-            dismissButton = { TextButton(onClick = { forgetAsk = null }) { Text("Cancelar", color = Color.White) } })
+}
+
+/** Letras A–Z e # (mesmo quadro da lista de animes). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun LetterPicker(letter: String?, onPick: (String?) -> Unit) {
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.5.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(9.5.dp), maxItemsInEachRow = 8) {
+        (listOf("#") + ('A'..'Z').map { it.toString() }).forEach { l ->
+            Box(Modifier.size(28.dp).background(if (letter == l) Color(0xFF2B4BD0) else BAColors.Accent)
+                .clickable { onPick(if (letter == l) null else l) }, contentAlignment = Alignment.Center) {
+                Text(l, color = Color.White, fontSize = 18.sp)
+            }
+        }
+    }
+}
+
+/** Barra azul "PESQUISA POR ..." (mesmo botão da lista de animes). */
+@Composable
+fun FilterBar(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(modifier.fillMaxWidth().height(33.dp).background(BAColors.Accent, RoundedCornerShape(2.dp)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center) {
+        Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 10.dp))
+    }
+}
+
+/** Tela "Mangás" no modelo das telas de Animes e Filmes: letras, gênero, formato e a grade de capas. */
+@Composable
+fun MangaListScreen(onMenu: () -> Unit, onSearch: () -> Unit, onOpen: (Cloud.MangaCard) -> Unit) {
+    val tv = com.betteranime.app.data.Perf.tv
+    var letter by rememberSaveable { mutableStateOf<String?>(null) }
+    var genre by rememberSaveable { mutableStateOf<String?>(null) }
+    var kind by rememberSaveable { mutableStateOf("") }
+    var pick by remember { mutableStateOf<String?>(null) } // "genero" | "formato"
+    var items by remember { mutableStateOf<List<Cloud.MangaCard>>(emptyList()) }
+    var page by remember { mutableIntStateOf(0) }
+    var pages by remember { mutableIntStateOf(1) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var retry by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { MangaRepo.loadHome() }
+    LaunchedEffect(AppState.profileId) { MangaRepo.loadLibrary() }
+
+    // Com letra escolhida a lista vai em ordem alfabética; sem letra, as atualizadas primeiro.
+    suspend fun load(p: Int) {
+        loading = true; error = null
+        runCatching { Cloud.mangaList(p, "", kind, if (letter != null) "az" else "recentes", letter.orEmpty(), genre.orEmpty()) }
+            .onSuccess { r -> MangaRepo.remember(r.items); items = if (p == 1) r.items else (items + r.items).distinctBy { it.slug }
+                page = p; pages = r.pages }
+            .onFailure { error = if (it is java.io.IOException) "Sem conexão." else (it.message ?: "Não foi possível carregar.") }
+        loading = false
+    }
+    LaunchedEffect(letter, genre, kind, retry) { items = emptyList(); page = 0; load(1) }
+    val grid = rememberLazyGridState()
+    val nearEnd by remember { derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= grid.layoutInfo.totalItemsCount - 7 } }
+    LaunchedEffect(nearEnd, page, pages, loading) { if (nearEnd && !loading && error == null && page in 1 until pages) load(page + 1) }
+
+    StripedScreen {
+        Column(Modifier.fillMaxSize()) {
+            BATopBar(onMenu, onSearch)
+            Text("MANGÁS", color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            LazyVerticalGrid(
+                columns = if (tv) GridCells.Adaptive(128.dp) else GridCells.Fixed(2), state = grid, modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 9.dp, bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "letras") { LetterPicker(letter) { letter = it } }
+                item(span = { GridItemSpan(maxLineSpan) }, key = "filtros") {
+                    Column(Modifier.padding(top = 10.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterBar(genre?.let { "GÊNERO: ${it.uppercase()}" } ?: "PESQUISA POR GÊNERO") { pick = "genero" }
+                        val kindName = mangaKindFilters(MangaRepo.home).firstOrNull { it.first == kind }?.second
+                        FilterBar(kindName?.let { "FORMATO: ${it.uppercase()}" } ?: "PESQUISA POR FORMATO") { pick = "formato" }
+                    }
+                }
+                if (items.isEmpty() && !loading && error == null) item(span = { GridItemSpan(maxLineSpan) }, key = "vazio") {
+                    Text("Nenhuma obra disponível.", color = BAColors.TextDim)
+                }
+                items(items, key = { it.slug }) { c -> MangaPoster(c, onClick = { onOpen(c) }, expand = true) }
+                if (loading) items(if (tv) 6 else 2, key = { "sk$it" }) { ArtworkSkeleton(Modifier.fillMaxWidth().aspectRatio(103f / 160f)) }
+                else if (error != null) item(span = { GridItemSpan(maxLineSpan) }, key = "erro") {
+                    Column {
+                        Text(error!!, color = BAColors.TextDim)
+                        TextButton(onClick = { retry++ }) { Text("Tentar novamente") }
+                    }
+                }
+                item(span = { GridItemSpan(maxLineSpan) }, key = "fim") { Spacer(Modifier.navigationBarsPadding().height(1.dp)) }
+            }
+        }
+    }
+
+    pick?.let { which ->
+        val options: List<Pair<String, String>> = if (which == "genero") MangaRepo.home?.genres.orEmpty().map { it to it } else mangaKindFilters(MangaRepo.home)
+        AlertDialog(
+            onDismissRequest = { pick = null },
+            confirmButton = { TextButton(onClick = { if (which == "genero") genre = null else kind = ""; pick = null }) { Text("Limpar") } },
+            title = { Text(if (which == "genero") "Gênero" else "Formato") },
+            text = {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                    if (options.isEmpty()) Text("Carregando…", color = BAColors.TextDim)
+                    options.forEach { (value, label) ->
+                        Text(label, color = Color.White, fontSize = 18.sp, modifier = Modifier.fillMaxWidth()
+                            .clickable { if (which == "genero") genre = value else kind = value; pick = null }.padding(vertical = 10.dp))
+                    }
+                }
+            }
+        )
+    }
+}
+
+/**
+ * "CONTINUAR LENDO" da tela inicial (igual ao "Continue assistindo"): capa com a barrinha de quanto já leu,
+ * capítulo onde parou e, no ⋮, tirar da lista.
+ */
+@Composable
+fun HomeContinueReading(posterWidth: androidx.compose.ui.unit.Dp, onContinue: (Cloud.MangaCard) -> Unit, onOpen: (Cloud.MangaCard) -> Unit) {
+    LaunchedEffect(AppState.profileId) { MangaRepo.loadLibrary() }
+    val reading = MangaRepo.library?.reading.orEmpty()
+    if (reading.isEmpty()) return
+    Spacer(Modifier.height(24.dp))
+    Column(Modifier.padding(start = 15.dp)) {
+        Text("CONTINUAR LENDO", color = Color.White, fontSize = 17.sp)
+        Box(Modifier.padding(top = 3.dp).width(47.dp).height(2.dp).background(BAColors.Underline))
+    }
+    Spacer(Modifier.height(17.dp))
+    LazyRow(contentPadding = PaddingValues(horizontal = 15.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(reading, key = { "ler" + it.slug }) { c ->
+            val read = c.readN?.toDoubleOrNull()
+            val last = c.lastN?.toDoubleOrNull()
+            val progress = if (read != null && last != null && last > 0) (read / last).toFloat() else null
+            MangaPoster(c, onClick = { onContinue(c) }, cardWidth = posterWidth, subtitle = c.readN?.let { "Capítulo $it" } ?: "Começar",
+                progress = progress, onDetails = { onOpen(c) }, extraActions = listOf("Tirar de Continuar lendo" to { MangaRepo.forget(c.slug) }))
+        }
     }
 }
 
@@ -334,7 +400,7 @@ fun HomeMangaRow(posterWidth: androidx.compose.ui.unit.Dp, onOpen: (Cloud.MangaC
     }
     Spacer(Modifier.height(14.dp))
     LazyRow(contentPadding = PaddingValues(horizontal = 15.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(list, key = { it.slug }) { c -> MangaCoverCard(c, onClick = { onOpen(c) }, modifier = Modifier.width(posterWidth)) }
+        items(list, key = { it.slug }) { c -> MangaPoster(c, onClick = { onOpen(c) }, cardWidth = posterWidth) }
     }
 }
 

@@ -95,6 +95,7 @@ fun HomeScreen(
     onPlay: (CatalogRef, CatalogEpisode, String) -> Unit,
     onOpenManga: (com.betteranime.app.data.Cloud.MangaCard) -> Unit = {},
     onMangas: () -> Unit = {},
+    onReadManga: (com.betteranime.app.data.Cloud.MangaCard) -> Unit = {},
 ) {
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     // TV: capas no tamanho de app de TV (umas 7 por tela), em vez de 3 por tela como no celular.
@@ -261,6 +262,9 @@ fun HomeScreen(
                         }
                     }
                 }
+
+                // ---------- Continuar lendo (mangás) ----------
+                HomeContinueReading(posterWidth, onContinue = onReadManga, onOpen = onOpenManga)
 
                 // ---------- Salas ao vivo (assistir junto) ----------
                 LiveRoomsSection(cardWidth = (releaseWidth * 0.86f).coerceIn(200.dp, 320.dp), refreshKey = pullTick)

@@ -694,7 +694,9 @@ object Cloud {
                             val reactions: MangaReactions)
     data class MangaHome(val latest: List<MangaCard>, val popular: List<MangaCard>, val news: List<MangaCard>,
                          /** (formato, nome para mostrar) */
-                         val kinds: List<Pair<String, String>>)
+                         val kinds: List<Pair<String, String>>,
+                         /** Gêneros das obras (para "Pesquisa por gênero"). */
+                         val genres: List<String> = emptyList())
     data class MangaPage(val items: List<MangaCard>, val total: Int, val page: Int, val pages: Int)
     data class MangaLibrary(val saved: List<MangaCard>, val reading: List<MangaCard>)
 
@@ -716,12 +718,15 @@ object Cloud {
         val d = JSONObject(get("/mangas/home")).getJSONObject("data")
         val kinds = d.optJSONArray("kinds") ?: JSONArray()
         MangaHome(mangaCards(d.optJSONArray("latest")), mangaCards(d.optJSONArray("popular")), mangaCards(d.optJSONArray("news")),
-            (0 until kinds.length()).map { kinds.getJSONObject(it) }.map { it.optString("kind") to it.optString("label").ifBlank { it.optString("kind") } })
+            (0 until kinds.length()).map { kinds.getJSONObject(it) }.map { it.optString("kind") to it.optString("label").ifBlank { it.optString("kind") } },
+            strings(d.optJSONArray("genres")))
     }
 
-    suspend fun mangaList(page: Int, q: String = "", kind: String = "", order: String = "recentes"): MangaPage = withContext(Dispatchers.IO) {
+    /** [letter]: "A".."Z" ou "#" (número/símbolo); [genre]: nome do gênero. */
+    suspend fun mangaList(page: Int, q: String = "", kind: String = "", order: String = "recentes", letter: String = "", genre: String = ""): MangaPage = withContext(Dispatchers.IO) {
         ensureToken()
-        val o = JSONObject(get("/mangas?page=$page&q=" + enc(q) + "&kind=" + enc(kind) + "&order=" + enc(order)))
+        val o = JSONObject(get("/mangas?page=$page&q=" + enc(q) + "&kind=" + enc(kind) + "&order=" + enc(order) +
+            (if (letter.isNotBlank()) "&letter=" + enc(letter) else "") + (if (genre.isNotBlank()) "&genre=" + enc(genre) else "")))
         MangaPage(mangaCards(o.optJSONArray("data")), o.optInt("total"), o.optInt("page", page), o.optInt("pages", 1))
     }
 
