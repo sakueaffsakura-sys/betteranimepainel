@@ -15,7 +15,7 @@ android {
         // Android 7.0+: entra também nas TV Box mais simples (muitas ainda são Android 7).
         minSdk = 24
         targetSdk = 37
-        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 84
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 85
         versionName = "${versionCode}.0"
     }
 

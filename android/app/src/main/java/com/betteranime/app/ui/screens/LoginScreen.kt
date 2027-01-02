@@ -97,7 +97,7 @@ fun SplashScreen() {
 
 private enum class AuthStep { WELCOME, LOGIN, REGISTER, PLANS, TV }
 
-/** Boas-vindas → Login → Registro, como nos prints. A conta fica no Supabase do BetterAnime Painel. */
+/** Boas-vindas → Login → Registro, como nos prints. A conta fica no servidor do Better Anime (a mesma do site). */
 @Composable
 fun AuthFlow() {
     // TV: abre direto no QR Code (digitar email e senha com o controle é ruim).

@@ -5,18 +5,17 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Obras próprias cadastradas no painel (aba Catálogo), para animes e filmes que a API não tem.
- * Ficam no Supabase; os detalhes vêm da função anime-api no mesmo formato da API, e os episódios
+ * Ficam no servidor do site (MySQL); os detalhes vêm de /api/app/v1/catalog no mesmo formato da API, e os episódios
  * são os players cadastrados (episode_media), que o player já junta pelo anime, temporada e episódio.
  */
 internal object CustomCatalog {
-    const val EDGE = "https://rexhwwqjmblsmwfyfnwo.supabase.co/functions/v1/anime-api"
     private val pathPattern = Regex("/anime/ba_[a-z0-9]{9}")
     private const val TTL = 5 * 60 * 1000L
 
     fun isCustom(path: String?): Boolean = path != null && pathPattern.matches(path)
 
-    /** Detalhes: obra própria pela função do Supabase; as demais direto na API. */
-    fun detailUrl(path: String, apiBase: String): String = if (isCustom(path)) "$EDGE?path=$path" else "$apiBase$path?v=3"
+    /** Detalhes: obra própria pelo servidor do Better Anime; as demais direto na API. */
+    fun detailUrl(path: String, apiBase: String): String = if (isCustom(path)) Cloud.catalogUrl(path) else "$apiBase$path?v=3"
 
     data class Work(val ref: CatalogRef, val alt: String, val movie: Boolean, val audio: String, val year: String, val genres: List<String>)
 

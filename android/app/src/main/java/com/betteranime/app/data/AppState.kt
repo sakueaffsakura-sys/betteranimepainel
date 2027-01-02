@@ -330,7 +330,7 @@ object AppState {
         prefs?.edit()?.putString("banner", bannerUrl)?.putString("email", email)?.putLong("vip", vipUntil ?: 0L)?.putString("avatar", avatarUrl)?.putString("name", displayName)?.apply()
     }
 
-    /** Cria a conta no Supabase do painel e entra. Retorna a mensagem de erro, ou null. */
+    /** Cria a conta no servidor do Better Anime e entra. Retorna a mensagem de erro, ou null. */
     suspend fun register(username: String, email: String, password: String): String? {
         val name = username.trim()
         if (name.length !in 3..30) return "O nome de usuário deve ter de 3 a 30 caracteres."

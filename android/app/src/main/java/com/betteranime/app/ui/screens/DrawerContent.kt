@@ -155,7 +155,7 @@ fun DrawerContent(current: Route, onNavigate: (Route) -> Unit, onLogout: () -> U
                         DrawerItem(Icons.Outlined.People, "Amigos", false) { onNavigate(Route.Site("/amigos")) }
                         DrawerItem(Icons.Outlined.EmojiEvents, "Ranking", false) { onNavigate(Route.Site("/ranking")) }
                         DrawerItem(Icons.Outlined.Notifications, "Avisos", current == Route.Notices) { onNavigate(Route.Notices) }
-                        DrawerItem(Icons.Outlined.WorkspacePremium, if (AppState.isVip) "Meu VIP" else "Seja VIP", current == Route.Vip) { onNavigate(Route.Vip) }
+                        DrawerItem(Icons.Outlined.WorkspacePremium, if (AppState.isVip) "Meu VIP" else "VIP", current == Route.Vip) { onNavigate(Route.Vip) }
                         if (com.betteranime.app.data.Downloads.ENABLED || com.betteranime.app.data.Downloads.items.isNotEmpty())
                             DrawerItem(Icons.Outlined.DownloadForOffline, "Downloads", current == Route.Downloads) { onNavigate(Route.Downloads) }
                         Spacer(Modifier.height(20.dp))

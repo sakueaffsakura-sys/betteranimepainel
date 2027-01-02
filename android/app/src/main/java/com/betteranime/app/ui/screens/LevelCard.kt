@@ -75,7 +75,7 @@ internal fun LevelCard(verified: Boolean) {
         Medal(Icons.Outlined.Explore, Color(0xFF34D399), "Explorador", "Assista 10 animes diferentes", animes >= 10),
         Medal(Icons.Filled.Favorite, Color(0xFFFF5C7A), "Colecionador", "Tenha 10 favoritos", favs >= 10),
         Medal(Icons.Outlined.TaskAlt, Color(0xFF4FD1C5), "Até o fim", "Complete 5 animes", done >= 5),
-        Medal(Icons.Filled.WorkspacePremium, Color(0xFFF5C542), "VIP", "Seja VIP", AppState.isVip),
+        Medal(Icons.Filled.WorkspacePremium, Color(0xFFF5C542), "VIP", "VIP", AppState.isVip),
         Medal(Icons.Filled.Verified, Color(0xFF3D9BFF), "Verificado", "Tenha a conta verificada", verified),
     )
     val got = medals.count { it.done }

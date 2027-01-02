@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.betteranime.app.data.Cloud
 import com.betteranime.app.ui.theme.BAColors
 
-/** Estado dos comentários de um episódio (do próprio app, guardados no Supabase). */
+/** Estado dos comentários de um episódio (os mesmos do site, guardados no servidor do Better Anime). */
 class CommentsState(val episodeKey: String) {
     var comments by mutableStateOf<List<Cloud.Comment>>(emptyList())
     var loading by mutableStateOf(false)
