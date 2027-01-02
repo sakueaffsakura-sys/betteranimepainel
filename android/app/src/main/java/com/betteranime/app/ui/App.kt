@@ -120,6 +120,20 @@ private fun BetterAnimeContent(nav: AppNavigator) {
         key(route) { com.betteranime.app.ui.screens.SiteScreen(route.path, onClose = { nav.back(route) }) }
         return
     }
+    // Leitor de mangá: tela cheia própria (sem menu nem banner).
+    if (route is Route.MangaReader) {
+        BackHandler(enabled = nav.canGoBack) { nav.back(route) }
+        key(route) {
+            com.betteranime.app.ui.screens.MangaReaderScreen(route.slug, route.n, route.page,
+                onBack = { nav.back(route) },
+                onOpenWork = {
+                    val work = Route.MangaDetail(route.slug)
+                    if (nav.stack.getOrNull(nav.stack.lastIndex - 1) == work) nav.back(route) else nav.replaceTop(work)
+                },
+                onHome = { nav.goTopLevel(Route.Home) })
+        }
+        return
+    }
     if (route is Route.CatalogPlayer) {
         BackHandler(enabled = nav.canGoBack) { nav.back(route) }
         // A cada N episódios assistidos, o anúncio aparece antes do próximo episódio começar.
@@ -189,7 +203,13 @@ private fun BetterAnimeContent(nav: AppNavigator) {
             holder.SaveableStateProvider(route.toString()) { key(route) { when (route) {
                 Route.Favorites -> LibraryScreen("Favoritos", AppState.favorites.toList(), openMenu, openSearch, openAnime)
                 Route.Completed -> LibraryScreen("Completos", AppState.completed.toList(), openMenu, openSearch, openAnime)
-                Route.Home -> HomeScreen(openMenu, openSearch, openAnime, resume, onPlay = { ref, episode, language -> nav.push(Route.CatalogPlayer(ref, episode, language)) })
+                Route.Home -> HomeScreen(openMenu, openSearch, openAnime, resume, onPlay = { ref, episode, language -> nav.push(Route.CatalogPlayer(ref, episode, language)) },
+                    onOpenManga = { nav.push(Route.MangaDetail(it.slug)) }, onMangas = { nav.goTopLevel(Route.Mangas) })
+                Route.Mangas -> com.betteranime.app.ui.screens.MangaListScreen(openMenu,
+                    onOpen = { nav.push(Route.MangaDetail(it.slug)) },
+                    onContinue = { c -> nav.push(Route.MangaReader(c.slug, c.readN ?: c.lastN ?: "1", c.readPage)) })
+                is Route.MangaDetail -> com.betteranime.app.ui.screens.MangaDetailScreen(route.slug, onBack = { nav.back(route) },
+                    onRead = { n, page -> nav.push(Route.MangaReader(route.slug, n, page)) })
                 Route.Season -> SeasonScreen(openMenu, openSearch, openAnime)
                 Route.AnimeList -> AnimeListScreen(openMenu, openSearch, openAnime)
                 Route.Films -> AnimeListScreen(openMenu, openSearch, openAnime, films = true)
@@ -202,7 +222,7 @@ private fun BetterAnimeContent(nav: AppNavigator) {
                 Route.Settings -> SettingsScreen(openMenu, openSearch, onDownloads = { nav.push(Route.Downloads) })
                 Route.Downloads -> DownloadsScreen(openMenu, openSearch) { ref, episode, language -> nav.push(Route.CatalogPlayer(ref, episode, language)) }
                 is Route.OnlineDetail -> OnlineDetailScreen(route.hero, onPlayer = { ep, language -> nav.push(Route.CatalogPlayer(route.hero, ep, language)) })
-                is Route.CatalogPlayer, is Route.Site -> Unit // Tratados na raiz exclusiva acima.
+                is Route.CatalogPlayer, is Route.Site, is Route.MangaReader -> Unit // Tratados na raiz exclusiva acima.
             } } }
             // Tema natalino: neve por cima das telas (não no player), sem bloquear toques.
             com.betteranime.app.ui.components.SnowOverlay(Modifier.matchParentSize())
@@ -221,7 +241,7 @@ private fun BetterAnimeContent(nav: AppNavigator) {
             modifier = Modifier.onFocusChanged { railFocused = it.hasFocus })
     } else ModalNavigationDrawer(
         drawerState = drawerState,
-        gesturesEnabled = route !is Route.OnlineDetail,
+        gesturesEnabled = route !is Route.OnlineDetail && route !is Route.MangaDetail,
         drawerContent = {
             DrawerContent(
                 current = route,

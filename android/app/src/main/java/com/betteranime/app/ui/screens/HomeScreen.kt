@@ -93,6 +93,8 @@ fun HomeScreen(
     onOpenRemote: (CatalogRef) -> Unit,
     onResume: (WatchEntry) -> Unit,
     onPlay: (CatalogRef, CatalogEpisode, String) -> Unit,
+    onOpenManga: (com.betteranime.app.data.Cloud.MangaCard) -> Unit = {},
+    onMangas: () -> Unit = {},
 ) {
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     // TV: capas no tamanho de app de TV (umas 7 por tela), em vez de 3 por tela como no celular.
@@ -330,6 +332,9 @@ fun HomeScreen(
                         }
                     }
                 }
+
+                // ---------- Últimos mangás ----------
+                HomeMangaRow(posterWidth, onOpen = onOpenManga, onAll = onMangas)
 
                 // ---------- Mais populares ----------
                 Spacer(Modifier.height(24.dp))

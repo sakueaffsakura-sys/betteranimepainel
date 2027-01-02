@@ -675,4 +675,104 @@ object Cloud {
             .put("language", language).put("position", positionSec.coerceAtLeast(0)).put("is_public", public).put("title", "")
         JSONObject(post("/rooms", body)).getString("id")
     }
+
+    // ---------- Mangás (as obras do site; o app não recebe as +18) ----------
+    data class MangaCard(val slug: String, val title: String, val cover: String, val banner: String, val kind: String,
+                         val kindLabel: String, val status: String, val genres: List<String>, val views: Int, val chapters: Int,
+                         val lastN: String?, val lastAt: Long?,
+                         /** Só no "Continuar lendo": capítulo e página onde parou. */
+                         val readN: String? = null, val readPage: Int = 0)
+    data class MangaChapterRef(val n: String, val title: String, val at: Long?)
+    /** [chapters] do mais novo para o mais antigo. */
+    data class MangaDetail(val card: MangaCard, val synopsis: String, val altTitles: List<String>, val chapters: List<MangaChapterRef>)
+    data class MangaLib(val saved: Boolean, val lastN: String?, val lastPage: Int, val read: Set<String>)
+    data class MangaReactions(val like: Int = 0, val love: Int = 0, val fire: Int = 0, val dislike: Int = 0, val total: Int = 0, val mine: String? = null) {
+        fun count(r: String) = when (r) { "like" -> like; "love" -> love; "fire" -> fire; "dislike" -> dislike; else -> 0 }
+    }
+    data class MangaChapter(val manga: MangaCard, val n: String, val title: String, val pages: List<String>, val text: String,
+                            val prev: String?, val next: String?, val index: Int, val count: Int, val commentsKey: String,
+                            val reactions: MangaReactions)
+    data class MangaHome(val latest: List<MangaCard>, val popular: List<MangaCard>, val news: List<MangaCard>,
+                         /** (formato, nome para mostrar) */
+                         val kinds: List<Pair<String, String>>)
+    data class MangaPage(val items: List<MangaCard>, val total: Int, val page: Int, val pages: Int)
+    data class MangaLibrary(val saved: List<MangaCard>, val reading: List<MangaCard>)
+
+    private fun strings(a: JSONArray?) = if (a == null) emptyList() else (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotBlank() } }
+    private fun JSONObject.str(k: String): String? = if (isNull(k)) null else optString(k).ifBlank { null }
+    private fun mangaCard(o: JSONObject) = MangaCard(
+        o.optString("slug"), o.optString("title").take(300), o.optString("cover"), o.optString("banner"), o.optString("kind"),
+        o.optString("kind_label").ifBlank { o.optString("kind") }, o.optString("status"), strings(o.optJSONArray("genres")),
+        o.optInt("views"), o.optInt("chapters"), o.str("last_n"), o.str("last_at")?.let { parseTime(it) },
+        o.str("read_n"), o.optInt("read_page"))
+    private fun mangaCards(a: JSONArray?) = if (a == null) emptyList() else (0 until a.length()).map { mangaCard(a.getJSONObject(it)) }
+    private fun reactions(o: JSONObject?) = if (o == null) MangaReactions() else
+        MangaReactions(o.optInt("like"), o.optInt("love"), o.optInt("fire"), o.optInt("dislike"), o.optInt("total"), o.str("mine"))
+    /** Perfil atual (o principal usa o id da conta). */
+    private fun mangaProfile(profile: String?) = profile?.ifBlank { null } ?: userId.orEmpty()
+
+    suspend fun mangaHome(): MangaHome = withContext(Dispatchers.IO) {
+        ensureToken()
+        val d = JSONObject(get("/mangas/home")).getJSONObject("data")
+        val kinds = d.optJSONArray("kinds") ?: JSONArray()
+        MangaHome(mangaCards(d.optJSONArray("latest")), mangaCards(d.optJSONArray("popular")), mangaCards(d.optJSONArray("news")),
+            (0 until kinds.length()).map { kinds.getJSONObject(it) }.map { it.optString("kind") to it.optString("label").ifBlank { it.optString("kind") } })
+    }
+
+    suspend fun mangaList(page: Int, q: String = "", kind: String = "", order: String = "recentes"): MangaPage = withContext(Dispatchers.IO) {
+        ensureToken()
+        val o = JSONObject(get("/mangas?page=$page&q=" + enc(q) + "&kind=" + enc(kind) + "&order=" + enc(order)))
+        MangaPage(mangaCards(o.optJSONArray("data")), o.optInt("total"), o.optInt("page", page), o.optInt("pages", 1))
+    }
+
+    suspend fun manga(slug: String, profile: String?): Pair<MangaDetail, MangaLib?> = withContext(Dispatchers.IO) {
+        ensureToken()
+        val o = JSONObject(get("/manga?slug=" + enc(slug) + "&profile=" + enc(mangaProfile(profile))))
+        val d = o.getJSONObject("data")
+        val list = d.optJSONArray("chapter_list") ?: JSONArray()
+        val chapters = (0 until list.length()).map { list.getJSONObject(it) }
+            .map { MangaChapterRef(it.optString("n"), it.optString("title"), it.str("at")?.let { t -> parseTime(t) }) }
+        val lib = o.optJSONObject("lib")?.let { l ->
+            MangaLib(l.optBoolean("saved"), l.str("last_n"), l.optInt("last_page"), strings(l.optJSONArray("read")).toSet())
+        }
+        MangaDetail(mangaCard(d), d.optString("synopsis"), strings(d.optJSONArray("alt_titles")), chapters) to lib
+    }
+
+    suspend fun mangaChapter(slug: String, n: String): MangaChapter = withContext(Dispatchers.IO) {
+        ensureToken()
+        val d = JSONObject(get("/manga/chapter?slug=" + enc(slug) + "&n=" + enc(n))).getJSONObject("data")
+        MangaChapter(mangaCard(d.getJSONObject("manga")), d.optString("n"), d.optString("title"), strings(d.optJSONArray("pages"))
+            .filter { it.startsWith("https://") }, d.optString("text"), d.str("prev"), d.str("next"), d.optInt("index"), d.optInt("count"),
+            d.optString("comments_key"), reactions(d.optJSONObject("reactions")))
+    }
+
+    /** Tocar na mesma reação de novo tira a reação. */
+    suspend fun mangaReact(slug: String, n: String, reaction: String): MangaReactions = withContext(Dispatchers.IO) {
+        ensureToken()
+        reactions(JSONObject(post("/manga/react", JSONObject().put("slug", slug).put("n", n).put("r", reaction))).optJSONObject("data"))
+    }
+
+    suspend fun mangaProgress(profile: String?, slug: String, n: String, page: Int) = withContext(Dispatchers.IO) {
+        ensureToken()
+        post("/manga/progress", JSONObject().put("profile", mangaProfile(profile)).put("slug", slug).put("n", n).put("page", page))
+        Unit
+    }
+
+    suspend fun mangaSave(profile: String?, slug: String, on: Boolean) = withContext(Dispatchers.IO) {
+        ensureToken()
+        post("/manga/save", JSONObject().put("profile", mangaProfile(profile)).put("slug", slug).put("on", on))
+        Unit
+    }
+
+    suspend fun mangaForget(profile: String?, slug: String) = withContext(Dispatchers.IO) {
+        ensureToken()
+        post("/manga/forget", JSONObject().put("profile", mangaProfile(profile)).put("slug", slug))
+        Unit
+    }
+
+    suspend fun mangaLibrary(profile: String?): MangaLibrary = withContext(Dispatchers.IO) {
+        ensureToken()
+        val d = JSONObject(get("/manga/library?profile=" + enc(mangaProfile(profile)))).getJSONObject("data")
+        MangaLibrary(mangaCards(d.optJSONArray("saved")), mangaCards(d.optJSONArray("reading")))
+    }
 }
