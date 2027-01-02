@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.outlined.CalendarViewMonth
 import androidx.compose.material.icons.outlined.Event
@@ -67,6 +68,7 @@ fun TvNavRail(current: Route, entry: FocusRequester, onNavigate: (Route) -> Unit
             RailItem(Icons.Outlined.CalendarViewMonth, "Temporada", Route.Season),
             RailItem(Icons.AutoMirrored.Outlined.FormatListBulleted, "Lista de animes", Route.AnimeList),
             RailItem(Icons.Outlined.Movie, "Filmes", Route.Films),
+            RailItem(Icons.AutoMirrored.Outlined.MenuBook, "Mangás", Route.Mangas),
             RailItem(Icons.Outlined.Event, "Calendário", Route.Calendar),
             RailItem(Icons.Outlined.Star, "Favoritos", Route.Favorites),
             RailItem(Icons.Outlined.History, "Histórico", Route.History),

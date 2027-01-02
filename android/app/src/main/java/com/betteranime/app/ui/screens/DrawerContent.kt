@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.outlined.CalendarViewMonth
@@ -149,6 +150,7 @@ fun DrawerContent(current: Route, onNavigate: (Route) -> Unit, onLogout: () -> U
                         DrawerItem(Icons.Outlined.CalendarViewMonth, "Temporada", current == Route.Season) { onNavigate(Route.Season) }
                         DrawerItem(Icons.AutoMirrored.Outlined.FormatListBulleted, "Lista de Animes", current == Route.AnimeList) { onNavigate(Route.AnimeList) }
                         DrawerItem(Icons.Outlined.Movie, "Filmes", current == Route.Films) { onNavigate(Route.Films) }
+                        DrawerItem(Icons.AutoMirrored.Outlined.MenuBook, "Mangás", current == Route.Mangas || current is Route.MangaDetail) { onNavigate(Route.Mangas) }
                         DrawerItem(Icons.Outlined.Event, "Calendário", current == Route.Calendar) { onNavigate(Route.Calendar) }
                         DrawerItem(Icons.Outlined.History, "Histórico", current == Route.History) { onNavigate(Route.History) }
                         DrawerItem(Icons.Outlined.Groups, "Assistir junto", false) { onNavigate(Route.Site("/salas")) }

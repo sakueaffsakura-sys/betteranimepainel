@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         com.betteranime.app.data.ArtCache.onTrimMemory(level)
+        com.betteranime.app.data.MangaImages.onTrimMemory(level)
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

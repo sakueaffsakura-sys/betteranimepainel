@@ -288,17 +288,8 @@ private fun MaintenanceScreen(message: String, onRetry: () -> Unit) {
 
 /** O que mudou nesta versão (aparece uma vez depois de atualizar). */
 private val WHATS_NEW = listOf(
-    "TV: página do anime em duas colunas — informações à esquerda, episódios à direita",
-    "TV: o episódio que você está vendo aparece em \"Continuar assistindo\" na tela inicial da TV",
-    "TV: no player, ▼ abre a lista de episódios; Canal +/− passa de episódio; OK pula a abertura",
-    "TV: capas da tela inicial menores, no tamanho de app de TV",
-    "TV: capas da Lista de animes e dos Filmes no tamanho certo (umas 6 por linha)",
-    "TV: a pesquisa de episódios virou um botão; desça direto para os episódios ou aperte OK para pesquisar",
-    "TV: as setas ▲ ▼ sempre saem dos campos de texto (o controle não fica mais preso)",
-    "TV: o botão Temporada abre a lista e volta para o lugar certo",
-    "TV: ao abrir uma obra o controle já vai para os episódios",
-    "TV: um clique por capa; segure OK numa capa para ver mais opções",
-    "TV mais leve e fluida: menos travadas no menu, nas capas e no player",
-    "Instala também em TV Box com Android 7",
-    "Salas ao vivo na tela inicial e troca de perfil igual ao TikTok",
+    "Mangás no app: manhwas, mangás e comics do Better Anime, no menu e na tela inicial",
+    "Leitor novo: páginas uma embaixo da outra, próximo capítulo sozinho (∞), modo páginas e zoom",
+    "Salve obras, continue de onde parou, reaja e comente cada capítulo",
+    "Sua conta agora é a mesma do site betteranime.org (login, lista e perfis)"
 )

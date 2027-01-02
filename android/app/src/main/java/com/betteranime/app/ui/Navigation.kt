@@ -21,6 +21,10 @@ sealed interface Route {
     data object Account : Route
     data object Settings : Route
     data object Downloads : Route
+    /** Mangás: lista, obra e leitor. */
+    data object Mangas : Route
+    data class MangaDetail(val slug: String) : Route
+    data class MangaReader(val slug: String, val n: String, val page: Int = 0) : Route
     data class OnlineDetail(val hero: CatalogRef) : Route
     data class CatalogPlayer(val ref: CatalogRef, val episode: CatalogEpisode, val language: String) : Route
     /** Página do site aberta dentro do app (salas para assistir junto, amigos, perfil público). */
