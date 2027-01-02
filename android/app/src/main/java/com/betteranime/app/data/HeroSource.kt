@@ -53,8 +53,9 @@ object HeroSource {
 
     internal fun imageAllowed(url: String): Boolean {
         val uri = Uri.parse(url)
-        // TMDB e as capas que o admin envia no painel (obras próprias, bucket público "appearance").
+        // TMDB e as capas que o admin envia no painel (pasta /uploads/ do site; as antigas ficaram no Supabase).
         return uri.scheme == "https" && ((uri.host == "image.tmdb.org" && uri.path?.startsWith("/t/p/") == true) ||
+            (uri.host == "betteranime.org" && uri.path?.startsWith("/uploads/") == true) ||
             (uri.host == "rexhwwqjmblsmwfyfnwo.supabase.co" && uri.path?.startsWith("/storage/v1/object/public/appearance/") == true))
     }
 

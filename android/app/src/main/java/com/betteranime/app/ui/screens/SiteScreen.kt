@@ -142,6 +142,8 @@ fun SiteScreen(path: String, onClose: () -> Unit) {
 
     // Microfone para o chat de voz: o site pede, o app pergunta ao Android uma vez.
     var pendingMic by remember { mutableStateOf<PermissionRequest?>(null) }
+    /** Explica para que serve o microfone antes de o Android perguntar. */
+    var askMic by remember { mutableStateOf(false) }
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         pendingMic?.let { if (ok) it.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else it.deny() }
         pendingMic = null
@@ -169,7 +171,6 @@ fun SiteScreen(path: String, onClose: () -> Unit) {
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.userAgentString = settings.userAgentString + " BetterAnimeApp"
-            data.token = Cloud.currentToken.orEmpty()
             if (modern) {
                 WebViewCompat.addWebMessageListener(this, "BANative", SITE_ORIGINS) { _, message, origin, isMainFrame, _ ->
                     if (!isMainFrame || origin.toString().trimEnd('/') !in SITE_ORIGINS) return@addWebMessageListener
@@ -206,7 +207,7 @@ fun SiteScreen(path: String, onClose: () -> Unit) {
                     if (!wantsMic || !isSite(request.origin.toString())) { request.deny(); return }
                     if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
                         request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
-                    else { pendingMic?.deny(); pendingMic = request; micLauncher.launch(Manifest.permission.RECORD_AUDIO) }
+                    else { pendingMic?.deny(); pendingMic = request; askMic = true }
                 }
                 override fun onShowCustomView(view: View, callback: CustomViewCallback) {
                     if (customView != null) { callback.onCustomViewHidden(); return }
@@ -221,24 +222,14 @@ fun SiteScreen(path: String, onClose: () -> Unit) {
                 }
                 override fun onHideCustomView() { hideCustom() }
             }
-            loadUrl(siteUrl(path))
         }
     }
 
-    // Token sempre atual: o app renova e entrega para a página (ela relê sozinha).
+    // A página abre já na conta e no perfil do app: um código de uso único (2 min) faz o login do site.
     LaunchedEffect(web) {
-        while (true) {
-            val token = Cloud.freshToken().orEmpty()
-            if (token.isNotEmpty() && token != data.token) {
-                data.token = token
-                web.evaluateJavascript("window.__baSet && window.__baSet(${JSONObject.quote(token)})", null)
-                if (modern) {
-                    script[0]?.remove()
-                    script[0] = WebViewCompat.addDocumentStartJavaScript(web, bridgeScript(data), SITE_ORIGINS)
-                }
-            }
-            delay(50_000)
-        }
+        val code = if (AppState.signedIn) Cloud.webLoginCode(AppState.profileId) else null
+        val target = if (path.startsWith("/")) path else "/$path"
+        web.loadUrl(if (code != null) "$SITE/entrar-app?c=" + Uri.encode(code) + "&next=" + Uri.encode(target) else siteUrl(path))
     }
 
     DisposableEffect(web) {
@@ -258,6 +249,15 @@ fun SiteScreen(path: String, onClose: () -> Unit) {
             else -> onClose()
         }
     }
+
+    if (askMic) AlertDialog(
+        onDismissRequest = { askMic = false; pendingMic?.deny(); pendingMic = null },
+        title = { Text("Conversar por voz na sala") },
+        text = { Text("Para falar com quem está na sala, o Better Anime usa o microfone só enquanto o chat de voz estiver ligado. " +
+            "O áudio vai direto para a sala e não é gravado.") },
+        confirmButton = { TextButton(onClick = { askMic = false; micLauncher.launch(Manifest.permission.RECORD_AUDIO) }) { Text("Continuar") } },
+        dismissButton = { TextButton(onClick = { askMic = false; pendingMic?.deny(); pendingMic = null }) { Text("Agora não") } },
+    )
 
     val title = titleOf(currentUrl)
     Box(Modifier.fillMaxSize().background(Color(0xFF0B0B10))) {

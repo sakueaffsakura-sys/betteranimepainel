@@ -72,7 +72,7 @@ fun TvNavRail(current: Route, entry: FocusRequester, onNavigate: (Route) -> Unit
             RailItem(Icons.Outlined.History, "Histórico", Route.History),
             RailItem(Icons.Outlined.Groups, "Assistir junto", Route.Site("/salas")),
             RailItem(Icons.Outlined.Notifications, "Avisos", Route.Notices),
-            RailItem(Icons.Outlined.WorkspacePremium, if (AppState.isVip) "Meu VIP" else "Seja VIP", Route.Vip),
+            RailItem(Icons.Outlined.WorkspacePremium, if (AppState.isVip) "Meu VIP" else "VIP", Route.Vip),
             RailItem(Icons.Outlined.Person, "Conta", Route.Account),
             RailItem(Icons.Outlined.Settings, "Definições", Route.Settings),
         )
