@@ -48,6 +48,9 @@ import com.betteranime.app.ui.components.tvFieldEscape
 import com.betteranime.app.ui.theme.BAColors
 import kotlinx.coroutines.delay
 
+/** Filtro com que a próxima pesquisa abre ("manga" quando vem da tela de Mangás). */
+var pendingSearchFilter: String? = null
+
 /** Resultado da pesquisa: anime (catálogo) ou mangá (obras do site). */
 private sealed class Found(val title: String, val key: String) {
     class Anime(val hit: SearchHit) : Found(hit.ref.title, "a:" + hit.ref.path)
@@ -78,7 +81,7 @@ private val SubText = Color(0xFF9A9AA4)
 @Composable
 fun SearchScreen(onBack: () -> Unit, onOpenAnime: (CatalogRef) -> Unit, onOpenManga: (Cloud.MangaCard) -> Unit = {}) {
     var query by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableStateOf("all") } // all | anime | manga
+    var filter by rememberSaveable { mutableStateOf(pendingSearchFilter.also { pendingSearchFilter = null } ?: "all") } // all | anime | manga
     var mangaKind by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
     val context = LocalContext.current

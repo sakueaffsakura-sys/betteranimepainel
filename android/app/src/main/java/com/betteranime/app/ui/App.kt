@@ -201,13 +201,15 @@ private fun BetterAnimeContent(nav: AppNavigator) {
         Box(Modifier.weight(1f).fillMaxSize().then(if (!com.betteranime.app.data.Net.online)
             Modifier.consumeWindowInsets(androidx.compose.foundation.layout.WindowInsets.statusBars) else Modifier)) {
             holder.SaveableStateProvider(route.toString()) { key(route) { when (route) {
-                Route.Favorites -> LibraryScreen("Favoritos", AppState.favorites.toList(), openMenu, openSearch, openAnime)
+                Route.Favorites -> LibraryScreen("Favoritos", AppState.favorites.toList(), openMenu, openSearch, openAnime,
+                    mangas = com.betteranime.app.ui.screens.MangaRepo.library?.saved.orEmpty(), onOpenManga = { nav.push(Route.MangaDetail(it.slug)) })
                 Route.Completed -> LibraryScreen("Completos", AppState.completed.toList(), openMenu, openSearch, openAnime)
                 Route.Home -> HomeScreen(openMenu, openSearch, openAnime, resume, onPlay = { ref, episode, language -> nav.push(Route.CatalogPlayer(ref, episode, language)) },
-                    onOpenManga = { nav.push(Route.MangaDetail(it.slug)) }, onMangas = { nav.goTopLevel(Route.Mangas) })
+                    onOpenManga = { nav.push(Route.MangaDetail(it.slug)) }, onMangas = { nav.goTopLevel(Route.Mangas) },
+                    onReadManga = { c -> nav.push(Route.MangaReader(c.slug, c.readN ?: "1", if (c.readN != null) c.readPage else 0)) })
                 Route.Mangas -> com.betteranime.app.ui.screens.MangaListScreen(openMenu,
-                    onOpen = { nav.push(Route.MangaDetail(it.slug)) },
-                    onContinue = { c -> nav.push(Route.MangaReader(c.slug, c.readN ?: c.lastN ?: "1", c.readPage)) })
+                    onSearch = { com.betteranime.app.ui.screens.pendingSearchFilter = "manga"; openSearch() },
+                    onOpen = { nav.push(Route.MangaDetail(it.slug)) })
                 is Route.MangaDetail -> com.betteranime.app.ui.screens.MangaDetailScreen(route.slug, onBack = { nav.back(route) },
                     onRead = { n, page -> nav.push(Route.MangaReader(route.slug, n, page)) })
                 Route.Season -> SeasonScreen(openMenu, openSearch, openAnime)

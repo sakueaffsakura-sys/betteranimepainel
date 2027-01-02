@@ -124,19 +124,32 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 }
 
 @Composable
-fun LibraryScreen(title: String, ids: List<CatalogRef>, onMenu: () -> Unit, onSearch: () -> Unit, onOpenAnime: (CatalogRef) -> Unit) {
+fun LibraryScreen(title: String, ids: List<CatalogRef>, onMenu: () -> Unit, onSearch: () -> Unit, onOpenAnime: (CatalogRef) -> Unit,
+                  mangas: List<com.betteranime.app.data.Cloud.MangaCard> = emptyList(), onOpenManga: ((com.betteranime.app.data.Cloud.MangaCard) -> Unit)? = null) {
+    // Favoritos: busca os mangás salvos do perfil (aparecem embaixo dos animes).
+    if (onOpenManga != null) LaunchedEffect(com.betteranime.app.data.AppState.profileId) { MangaRepo.loadLibrary() }
     StripedScreen {
         Column(Modifier.fillMaxSize().navigationBarsPadding()) {
             BATopBar(onMenu, onSearch)
             Spacer(Modifier.height(16.dp))
             PageTitle(title)
-            if (ids.isEmpty()) {
+            if (ids.isEmpty() && mangas.isEmpty()) {
                 Text("Nenhuma obra nesta lista.", color = BAColors.TextDim, modifier = Modifier.padding(25.dp))
             } else {
                 LazyVerticalGrid(columns = GridCells.Adaptive(118.dp),
                     contentPadding = PaddingValues(15.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    // Com mangás salvos, separa em "Animes" e "Mangás".
+                    if (mangas.isNotEmpty() && ids.isNotEmpty()) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, key = "h-animes") {
+                        Text("ANIMES", color = Color.White, fontSize = 16.sp)
+                    }
                     items(ids, key = { it.path }) { ref -> CatalogPoster(ref, onClick = { onOpenAnime(ref) }, expand = true) }
+                    if (mangas.isNotEmpty()) {
+                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, key = "h-mangas") {
+                            Text("MANGÁS", color = Color.White, fontSize = 16.sp, modifier = Modifier.padding(top = if (ids.isNotEmpty()) 10.dp else 0.dp))
+                        }
+                        items(mangas, key = { "m:" + it.slug }) { c -> MangaPoster(c, onClick = { onOpenManga?.invoke(c) }, expand = true) }
+                    }
                 }
             }
         }
