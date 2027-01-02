@@ -148,7 +148,7 @@ fun MangaReaderScreen(slug: String, startN: String, startPage: Int, onBack: () -
     val context = LocalContext.current
     val app = context.applicationContext
     val tv = com.betteranime.app.data.Perf.tv
-    LaunchedEffect(Unit) { MangaPrefs.load(app) }
+    remember { MangaPrefs.load(app) }
     val scope = rememberCoroutineScope()
     val chapters = remember { mutableStateListOf<Chap>() }
     val infos = remember { mutableStateMapOf<String, MangaImages.Info>() }
@@ -231,7 +231,7 @@ fun MangaReaderScreen(slug: String, startN: String, startPage: Int, onBack: () -
     // Capítulo e página que estão na tela.
     val position by remember {
         derivedStateOf {
-            if (paged) 0 to pager.currentPage
+            if (MangaPrefs.paged) 0 to pager.currentPage
             else when (val it = items.getOrNull(list.firstVisibleItemIndex)) {
                 is PageItem -> it.chap to it.page
                 is EndItem -> it.chap to ((chapters.getOrNull(it.chap)?.data?.pages?.size ?: 1) - 1).coerceAtLeast(0)
@@ -442,7 +442,7 @@ fun MangaReaderScreen(slug: String, startN: String, startPage: Int, onBack: () -
                                         onNext = { c.data.next?.let { n -> val i = items.indexOfFirst { it is HeaderItem && it.n == n }
                                             if (i >= 0) scope.launch { list.animateScrollToItem(i) } else openChapter(n) } },
                                         onWork = onOpenWork, onReact = { r -> react(c, r) },
-                                        onComments = if (infinite || !last) ({ commentsFor = c }) else null,
+                                        onComments = if (infinite || chapters.size > 1) ({ commentsFor = c }) else null,
                                         loadingNext = infinite && last && c.data.next != null)
                                 }
                             }
