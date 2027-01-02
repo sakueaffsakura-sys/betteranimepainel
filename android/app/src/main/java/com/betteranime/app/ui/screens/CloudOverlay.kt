@@ -288,6 +288,7 @@ private fun MaintenanceScreen(message: String, onRetry: () -> Unit) {
 
 /** O que mudou nesta versão (aparece uma vez depois de atualizar). */
 private val WHATS_NEW = listOf(
+    "Pesquisa nova: procure animes e mangás juntos, com filtros Tudo / Animes / Mangás e formatos (Manhwa, Comic, Shoujo, Yaoi...)",
     "Mangás no app: manhwas, mangás e comics do Better Anime, no menu e na tela inicial",
     "Leitor novo: páginas uma embaixo da outra, próximo capítulo sozinho (∞), modo páginas e zoom",
     "Salve obras, continue de onde parou, reaja e comente cada capítulo",

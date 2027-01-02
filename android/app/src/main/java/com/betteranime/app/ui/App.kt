@@ -217,7 +217,8 @@ private fun BetterAnimeContent(nav: AppNavigator) {
                 Route.History -> HistoryScreen(openMenu, openSearch, resume)
                 Route.Notices -> com.betteranime.app.ui.screens.NoticesScreen(onBack = { nav.back(route) })
                 Route.Vip -> com.betteranime.app.ui.screens.VipScreen(onBack = { nav.back(route) })
-                Route.Search -> SearchScreen(onBack = { nav.back(route) }, onOpenAnime = openAnime)
+                Route.Search -> SearchScreen(onBack = { nav.back(route) }, onOpenAnime = openAnime,
+                    onOpenManga = { nav.push(Route.MangaDetail(it.slug)) })
                 Route.Account -> AccountScreen(openMenu, openSearch)
                 Route.Settings -> SettingsScreen(openMenu, openSearch, onDownloads = { nav.push(Route.Downloads) })
                 Route.Downloads -> DownloadsScreen(openMenu, openSearch) { ref, episode, language -> nav.push(Route.CatalogPlayer(ref, episode, language)) }
